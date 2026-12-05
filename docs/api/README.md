@@ -18,13 +18,17 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. Member/profile/medical/email behavior and sole-admin operator recovery remain future work.
+- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation and member sign-in. Profile editing, medical data, email, and sole-admin operator recovery remain future work.
 
 ## Credential lifecycle
 
 Authorized in-person activation/recovery issuance returns a target-bound credential and expiry to the issuing staff caller. Sensitive responses require no-store handling; plaintext credentials are not logged or stored server-side. The local staff implementation returns setup/recovery credentials only to the authorized caller; no email delivery or real accounts were provisioned.
 
 Staff creation returns `staffId`. Administrator-assisted recovery for that staff account supplies the token used to establish the first password through the existing completion flow; there is still no HTTP bootstrap/sole-admin recovery.
+
+For local member onboarding, apply the local migrations first (see the [operator commands](staff-local.md#operator-foundation)). With an Admin or Reception session, send `POST /members` and use the returned `id` in `POST /members/{memberId}/activation`. Staff must verify the physical document before submitting `originalDocumentChecked: true`; the API records that confirmation, not a document image. Submit the DNI, code and new password to `POST /activation`, then sign in with `POST /sessions/member`. These paths are relative to `/api/v1`.
+
+The code expires after 72 hours, is single-use, locks after five failed attempts, and is replaced on reissue. Member login locks for 15 minutes after five failures and uses an opaque, hashed-at-rest session in a separate store from staff. A member session cannot authorize staff operations. Use only synthetic data in the local development flow; it does not validate legal consent or production readiness.
 
 Both email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
 
@@ -47,7 +51,7 @@ npm run check:api -- tests/fixtures/openapi/valid-3.1.json
 
 Positive/negative fixture tests execute the same public command: the valid 3.1 nullable type array passes; invalid schema, invalid version and unresolved references must return nonzero with diagnostics. This is empirical coverage of these cases, not certification of every OpenAPI/JSON Schema feature.
 
-The current suite has 35 tests, including public local CLI/Worker lifecycle and concurrency checks. Existing pins/configuration, documentation rejection and contract/validator checks remain. Schema assertions alone are not runtime proof.
+The suite covers public local CLI/Worker lifecycle and concurrency, tooling configuration, documentation checks, and contract and validator behavior. Schema assertions alone are not runtime proof.
 
 ## Readiness and limits
 

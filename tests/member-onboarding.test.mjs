@@ -24,7 +24,14 @@ async function local(t) {
   const bootstrap = cli('bootstrap', JSON.stringify(admin));
   assert.equal(bootstrap.status, 0);
   assert.equal(bootstrap.stderr, '');
-  const bundle = await build({ entryPoints: ['apps/api/src/index.ts'], bundle: true, format: 'esm', platform: 'browser', write: false });
+  const startTime = Date.now();
+  const bundle = await build({ stdin: { contents: `import { createStaffIdentityApp } from './apps/api/src/index.ts';
+    let time = ${startTime};
+    const app = createStaffIdentityApp({ now: () => time });
+    export default { fetch(request, env, ctx) {
+      if (new URL(request.url).pathname === '/__test_clock') { time = Number(request.headers.get('x-time')); return new Response(null, { status: 204 }); }
+      return app.fetch(request, env, ctx);
+    } };`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', write: false });
   worker = new Miniflare(convertV4MiniflareOptions({ name: 'local-identity', modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-12-04', host: '127.0.0.1', port: 0, d1Databases: { DB: 'synthetic-local-identity' }, resourcePersistencePath: dir }));
   const request = (path, body, cookie, method = 'POST', headers = {}) => worker.dispatchFetch(`http://127.0.0.1/api/v1${path}`, {
     method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: JSON.stringify(body)
@@ -39,7 +46,8 @@ async function local(t) {
     assert.equal((await request('/me/password', { currentPassword: admin.password, newPassword: permanentPassword }, temporary, 'PATCH')).status, 204);
     return login(admin.email, permanentPassword);
   };
-  return { request, temporary, change, login };
+  const setTime = time => worker.dispatchFetch('http://127.0.0.1/__test_clock', { headers: { 'x-time': String(time) } });
+  return { request, temporary, change, login, setTime };
 }
 
 async function expectJson(response, status, body) {
@@ -77,7 +85,7 @@ test('member registration protects staff access and atomically rejects invalid o
 });
 
 test('only authorized in-person issuance returns an eight-character member credential', async t => {
-  const { request, change, login } = await local(t);
+  const { request, change, login, setTime } = await local(t);
   const cookie = await change();
   const staff = async role => {
     const email = `${role.toLowerCase()}@example.test`;
@@ -104,6 +112,7 @@ test('only authorized in-person issuance returns an eight-character member crede
   }
   await expectJson(await request('/members/unknown/activation', identityCheck, cookie), 403, { code: 'identity_mismatch', message: 'Identity verification failed.' });
   const before = Date.now();
+  await setTime(before);
   const response = await request(path, identityCheck, reception);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -113,4 +122,93 @@ test('only authorized in-person issuance returns an eight-character member crede
   assert.equal(issued.dni, profile.dni);
   assert.equal(issued.code.length, 8);
   assert.ok(Date.parse(issued.expiresAt) >= before + 72 * 3600000 && Date.parse(issued.expiresAt) <= Date.now() + 72 * 3600000);
+});
+
+const badActivation = { code: 'invalid_activation', message: 'Invalid activation credential.' };
+const badLogin = { code: 'invalid_credentials', message: 'Invalid credentials.' };
+const locked = { code: 'locked', message: 'Try again later.' };
+async function issue(request, cookie, id) {
+  const response = await request(`/members/${id}/activation`, identityCheck, cookie);
+  assert.equal(response.status, 200);
+  return response.json();
+}
+async function noContent(response) {
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(await response.text(), '');
+}
+
+test('activation is targeted, reissued, locked on fifth failure, and single-use under concurrency', async t => {
+  const { request, change } = await local(t);
+  const cookie = await change();
+  const id = await registered(await request('/members', profile, cookie));
+  const other = { ...profile, dni: '00987655' };
+  await registered(await request('/members', other, cookie), other);
+  const first = await issue(request, cookie, id);
+  const current = await issue(request, cookie, id);
+  const activate = (dni, code) => request('/activation', { dni, code, password: permanentPassword });
+  await expectJson(await request('/activation', { dni: profile.dni, code: current.code, password: 'short' }), 400, invalid);
+  await expectJson(await activate(other.dni, current.code), 401, badActivation);
+  await expectJson(await activate(profile.dni, first.code), 401, badActivation);
+  for (let i = 0; i < 4; i++) await expectJson(await activate(profile.dni, '!!!!!!!!'), 401, badActivation);
+  await expectJson(await activate(profile.dni, current.code), 429, locked);
+  const fresh = await issue(request, cookie, id);
+  const results = await Promise.all([activate(profile.dni, fresh.code), activate(profile.dni, fresh.code)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [204, 401]);
+  await noContent(results.find(r => r.status === 204));
+  await expectJson(results.find(r => r.status === 401), 401, badActivation);
+  await expectJson(await activate(profile.dni, fresh.code), 401, badActivation);
+  await expectJson(await request(`/members/${id}/activation`, identityCheck, cookie), 409, { code: 'conflict', message: 'Member state or authorization changed.' });
+});
+
+test('activation expiry rejects at 72 hours but accepts just before', async t => {
+  const { request, change, setTime } = await local(t);
+  const cookie = await change();
+  const id = await registered(await request('/members', profile, cookie));
+  const issued = await issue(request, cookie, id);
+  const expires = Date.parse(issued.expiresAt);
+  const activate = () => request('/activation', { dni: profile.dni, code: issued.code, password: permanentPassword });
+  await setTime(expires);
+  await expectJson(await activate(), 401, badActivation);
+  await setTime(expires - 1);
+  await noContent(await activate());
+});
+
+test('member login conceals unknown and inactive accounts, locks without mutation and isolates staff sessions', async t => {
+  const { request, change, setTime } = await local(t);
+  const cookie = await change();
+  const id = await registered(await request('/members', profile, cookie));
+  const login = (dni, password) => request('/sessions/member', { dni, password });
+  await expectJson(await login('99999999', permanentPassword), 401, badLogin);
+  await expectJson(await login(profile.dni, permanentPassword), 401, badLogin);
+  const issued = await issue(request, cookie, id);
+  await noContent(await request('/activation', { dni: profile.dni, code: issued.code, password: permanentPassword }));
+  const now = Date.now();
+  await setTime(now);
+  for (let i = 0; i < 4; i++) await expectJson(await login(profile.dni, 'wrong'), 401, badLogin);
+  await expectJson(await login(profile.dni, permanentPassword), 429, locked);
+  await setTime(now + 899999);
+  await expectJson(await login(profile.dni, 'wrong'), 429, locked);
+  await setTime(now + 900000);
+  const success = await login(profile.dni, permanentPassword);
+  assert.equal(success.status, 204);
+  assert.equal(success.headers.get('cache-control'), 'no-store');
+  const memberCookie = success.headers.get('set-cookie');
+  assert.match(memberCookie, /^session=[0-9a-f]{64}; Path=\/api\/v1; Max-Age=28800; Secure; HttpOnly; SameSite=Strict$/);
+  await expectJson(await request('/members', { ...profile, dni: '00987656' }, memberCookie.split(';')[0]), 401, unauthorized);
+  await expectJson(await login('00123456', permanentPassword), 401, badLogin);
+  await expectJson(await login(profile.dni, 'wrong'), 401, badLogin);
+  await noContent(await login(profile.dni, permanentPassword));
+});
+
+test('concurrent failed member logins cannot evade the fifth-failure lock', async t => {
+  const { request, setTime } = await local(t);
+  const now = Date.now();
+  await setTime(now);
+  const login = () => request('/sessions/member', { dni: '88888888', password: 'wrong' });
+  const responses = await Promise.all(Array.from({ length: 5 }, login));
+  for (const response of responses) await expectJson(response, 401, badLogin);
+  await expectJson(await login(), 429, locked);
+  await setTime(now + 900000);
+  await expectJson(await login(), 401, badLogin);
 });

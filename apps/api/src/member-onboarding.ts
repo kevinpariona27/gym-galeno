@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
+import { hashPassword, validNewPassword, verifyPassword } from '@gym/db';
 import type { AppEnv } from './index.js';
 
 const dni = z.string().regex(/^[0-9]{8}$/);
@@ -32,8 +33,97 @@ async function sha256(value: string) {
 const codeHash = (memberId: string, code: string) => sha256(`member-activation:${memberId}:${code}`);
 const newCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(6)))).replaceAll('+', '-').replaceAll('/', '_');
 const activationLifetime = 72 * 60 * 60 * 1000;
+const activation = z.strictObject({ dni, code: z.string().length(8), password: z.string().refine(validNewPassword) });
+const login = z.strictObject({ dni, password: z.string().min(1) });
+const invalidActivation = { code: 'invalid_activation', message: 'Invalid activation credential.' };
+const invalidCredentials = { code: 'invalid_credentials', message: 'Invalid credentials.' };
+const locked = { code: 'locked', message: 'Try again later.' };
 
 export function registerMemberRoutes(app: Hono<AppEnv>, authenticate: MiddlewareHandler<AppEnv>, clock: () => number) {
+  app.post('/api/v1/activation', async c => {
+    const parsed = activation.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(invalid, 400);
+    const db = c.env.DB;
+    const record = await db.prepare(`SELECT members.id, member_activation.generation, member_activation.code_hash,
+      member_activation.expires_at, member_activation.failures, member_activation.consumed
+      FROM members JOIN member_activation ON member_activation.member_id = members.id WHERE members.dni = ?`)
+      .bind(parsed.data.dni).first<{ id: string; generation: string; code_hash: string; expires_at: number; failures: number; consumed: number }>();
+    if (!record || record.consumed || record.expires_at <= clock()) return c.json(invalidActivation, 401);
+    if (record.failures >= 5) return c.json(locked, 429);
+    const actual = await codeHash(record.id, parsed.data.code);
+    if (actual !== record.code_hash) {
+      const now = clock();
+      const result = await db.prepare(`UPDATE member_activation SET failures = failures + 1
+        WHERE member_id = ? AND generation = ? AND consumed = 0 AND expires_at > ? AND failures < 5`)
+        .bind(record.id, record.generation, now).run();
+      if (result.meta.changes !== 1) {
+        const current = await db.prepare('SELECT failures, consumed, expires_at FROM member_activation WHERE member_id = ? AND generation = ?')
+          .bind(record.id, record.generation).first<{ failures: number; consumed: number; expires_at: number }>();
+        if (current && !current.consumed && current.expires_at > clock() && current.failures >= 5) return c.json(locked, 429);
+      }
+      return c.json(invalidActivation, 401);
+    }
+    const credential = await hashPassword(parsed.data.password);
+    const now = clock();
+    const audit = crypto.randomUUID();
+    const result = await db.batch([
+      db.prepare(`UPDATE members SET password_salt = ?, password_hash = ? WHERE id = ? AND dni = ? AND password_hash IS NULL
+        AND EXISTS (SELECT 1 FROM member_activation WHERE member_id = ? AND generation = ? AND code_hash = ?
+          AND consumed = 0 AND expires_at > ? AND failures < 5)`)
+        .bind(credential.salt, credential.hash, record.id, parsed.data.dni, record.id, record.generation, actual, now),
+      db.prepare(`INSERT INTO member_identity_audit (id, actor_staff_id, member_id, action, created_at)
+        SELECT ?, NULL, ?, 'member_activation_complete', ? WHERE changes() = 1`).bind(audit, record.id, now),
+      db.prepare('UPDATE member_activation SET consumed = 1 WHERE member_id = ? AND generation = ? AND EXISTS (SELECT 1 FROM member_identity_audit WHERE id = ?)')
+        .bind(record.id, record.generation, audit)
+    ]);
+    if (result[0].meta.changes !== 1) {
+      const current = await db.prepare('SELECT failures, consumed, expires_at FROM member_activation WHERE member_id = ? AND generation = ?')
+        .bind(record.id, record.generation).first<{ failures: number; consumed: number; expires_at: number }>();
+      if (current && !current.consumed && current.expires_at > clock() && current.failures >= 5) return c.json(locked, 429);
+      return c.json(invalidActivation, 401);
+    }
+    return c.body(null, 204);
+  });
+
+  app.post('/api/v1/sessions/member', async c => {
+    const parsed = login.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(invalid, 400);
+    const db = c.env.DB;
+    const selector = await sha256(`member-login:${parsed.data.dni}`);
+    const attempt = await db.prepare('SELECT locked_until FROM member_login_attempts WHERE selector_hash = ?').bind(selector).first<{ locked_until: number }>();
+    if (attempt && attempt.locked_until > clock()) return c.json(locked, 429);
+    const account = await db.prepare('SELECT id, password_salt, password_hash FROM members WHERE dni = ?').bind(parsed.data.dni)
+      .first<{ id: string; password_salt: string | null; password_hash: string | null }>();
+    const valid = await verifyPassword(parsed.data.password, account?.password_salt ?? '0'.repeat(32), account?.password_hash ?? '0'.repeat(64));
+    if (!account?.password_hash || !valid) {
+      const now = clock();
+      const result = await db.prepare(`INSERT INTO member_login_attempts (selector_hash, failures, locked_until) VALUES (?, 1, 0)
+        ON CONFLICT(selector_hash) DO UPDATE SET
+        failures = CASE WHEN locked_until > 0 THEN 1 ELSE failures + 1 END,
+        locked_until = CASE WHEN locked_until > 0 THEN 0 WHEN failures + 1 >= 5 THEN ? ELSE 0 END
+        WHERE locked_until <= ?`).bind(selector, now + 900000, now).run();
+      if (result.meta.changes !== 1) return c.json(locked, 429);
+      return c.json(invalidCredentials, 401);
+    }
+    const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenHash = await sha256(token);
+    const now = clock();
+    const result = await db.batch([
+      db.prepare(`INSERT INTO member_sessions (token_hash, member_id, expires_at)
+        SELECT ?, id, ? FROM members WHERE id = ? AND dni = ? AND password_salt = ? AND password_hash = ?
+        AND NOT EXISTS (SELECT 1 FROM member_login_attempts WHERE selector_hash = ? AND locked_until > ?)`)
+        .bind(tokenHash, now + 28800000, account.id, parsed.data.dni, account.password_salt, account.password_hash, selector, now),
+      db.prepare('DELETE FROM member_login_attempts WHERE selector_hash = ? AND changes() = 1').bind(selector)
+    ]);
+    if (result[0].meta.changes !== 1) {
+      const current = await db.prepare('SELECT locked_until FROM member_login_attempts WHERE selector_hash = ?').bind(selector).first<{ locked_until: number }>();
+      if (current && current.locked_until > clock()) return c.json(locked, 429);
+      return c.json(invalidCredentials, 401);
+    }
+    c.header('Set-Cookie', `session=${token}; Path=/api/v1; Max-Age=28800; Secure; HttpOnly; SameSite=Strict`);
+    return c.body(null, 204);
+  });
+
   app.post('/api/v1/members', authenticate, allowedStaff, async c => {
     const parsed = registration.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(invalid, 400);
