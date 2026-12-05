@@ -29,6 +29,36 @@
       "failedAttemptLimit": 5,
       "lockoutMinutes": 15,
       "nonEnumeration": true
+    },
+    "localStaffSession": {
+      "classification": "technical choice, not business policy",
+      "lifetimeHours": 8,
+      "cookie": "session; Secure; HttpOnly; SameSite=Strict; Path=/api/v1",
+      "storage": "SHA-256 hash of opaque random token",
+      "passwordChangeGate": "A temporary-password session may change its own password only; staff-management paths return 403 with code password_change_required and message Password change required.",
+      "csrf": "Cookie-authenticated writes reject an Origin that does not match the request origin; requests without Origin are supported for local non-browser clients."
+    },
+    "localStaffRecovery": {
+      "classification": "technical choice, not business policy",
+      "selector": "A random selector identifies the target and a separate random secret authenticates the credential. Only the secret hash is stored. Failed attempts for a known selector share the target's normalized-email-hash login lockout counter; unknown selectors use a separate hashed-selector counter with the same 5 failures / 15 minutes response policy. Reissue does not clear lockout.",
+      "soleAdmin": "Conservatively deny HTTP recovery when the target is an Admin with a stored password and at most one Admin has a stored password; a passwordless Admin may receive first-setup credentials. The count includes credentialed Admins regardless of required-change state or lockout.",
+      "lifetimeMinutes": 30,
+      "singleUse": true
+    },
+    "password": {
+      "classification": "technical choice, not business policy",
+      "minLength": 15,
+      "maxLength": 128,
+      "algorithm": "PBKDF2-SHA256",
+      "iterations": 600000,
+      "randomSalt": true
+    },
+    "staffIdentity": {
+      "documentType": "Peruvian DNI",
+      "requiredOnCreate": true,
+      "firstAdminCliRequired": true,
+      "pattern": "^[0-9]{8}$",
+      "requirement": "B77"
     }
   },
   "paths": {
@@ -105,7 +135,7 @@
     "/staff": {
       "post": {
         "operationId": "createStaff",
-        "description": "Staff uses email login; staff who train require a separate member profile. The administrator uses the returned staffId to call /staff/{staffId}/assisted-recovery after in-person identity verification, delivers the token to the staff member, who chooses their first password using /recovery/completions. Sole-administrator recovery remains operator-only.",
+        "description": "Only a credential-ready administrator with a current session can create staff. Email is normalized by trimming and lowercasing and must be unique among staff; DNI is not globally unique. New staff has no password until first credential setup. Invalid input returns 400 invalid_request; missing or revoked session returns 401 unauthorized; denied role returns 403 forbidden; duplicate email returns 409 duplicate_email with message Staff email already exists. A concurrent credential or session change returns 409 conflict. Staff who train require a separate member profile. The administrator uses the returned staffId to call /staff/{staffId}/assisted-recovery after in-person identity verification, delivers the token to the staff member, who chooses their first password using /recovery/completions. Sole-administrator recovery remains operator-only.",
         "security": [
           {
             "sessionCookie": []
@@ -120,16 +150,21 @@
         "x-traceability": {
           "rules": [
             "B26",
-            "B54"
+            "B54",
+            "B77"
           ],
           "acceptance": [
             "A22",
-            "A48"
+            "A48",
+            "A58"
           ]
         },
         "responses": {
           "201": {
             "description": "Staff account created; first credential setup remains required.",
+            "headers": {
+              "Cache-Control": { "required": true, "description": "Do not cache identity responses.", "schema": { "type": "string", "const": "no-store" } }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -359,7 +394,7 @@
     "/sessions/staff": {
       "post": {
         "operationId": "staffLogin",
-        "description": "Email and password; unknown email and wrong password have identical responses. Five failed attempts lock account for 15 minutes. First administrator must change temporary password before ordinary privileged actions.",
+        "description": "Email and password; unknown email and wrong password have identical responses, including lockout behavior. Five failed attempts lock account for 15 minutes. Session grant atomically rechecks the verified staff identity, password salt and hash, and current account lock; if credentials changed it returns 401 invalid_credentials without a cookie, and if locked it returns 429 locked without a cookie. Only a successful grant clears failed attempts. First administrator must change temporary password before ordinary privileged actions. Technical session policy: 8-hour opaque hashed session; 403 password-change gate, and same-origin protection for cookie-authenticated writes.",
         "security": [],
         "x-authorization": {
           "roles": [
@@ -380,7 +415,19 @@
         },
         "responses": {
           "204": {
-            "description": "Completed without response body."
+            "description": "Staff session created without a response body.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Opaque session cookie: Secure; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=28800.",
+                "required": true,
+                "schema": { "type": "string" }
+              },
+              "Cache-Control": {
+                "description": "Sensitive response must not be cached.",
+                "required": true,
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error"
@@ -469,7 +516,7 @@
     "/recovery/completions": {
       "post": {
         "operationId": "completeRecovery",
-        "description": "Tokens are single-use and expire after 30 minutes. Five failed recovery attempts lock the account 15 minutes; reject without credential changes. Session invalidation on recovery is a proposed design choice (P08).",
+        "description": "Tokens are single-use and expire after 30 minutes. Unknown, incorrect, expired and consumed credentials return 401 invalid_recovery with message Invalid recovery credential. Five failed recovery attempts lock the account 15 minutes; subsequent attempts return 429 locked with message Try again later. Known-selector failures share the staff login account lock; unknown selectors use a hashed-selector lock. Success atomically replaces the password, consumes the token, revokes all target sessions, clears the account lock counter and audits the action. Session invalidation on recovery is a proposed design choice (P08).",
         "security": [],
         "x-authorization": {
           "roles": [
@@ -604,7 +651,7 @@
     "/staff/{staffId}/assisted-recovery": {
       "post": {
         "operationId": "assistStaffRecovery",
-        "description": "Admin verifies physical DNI against staff record in person. Sole-administrator recovery is operator-only; reception cannot assist staff recovery. Deliver this credential in person to the verified target. Only hashes of credentials are stored server-side; never log credentials or credential responses. This token supports first staff password setup as well as assisted recovery; submit it to /recovery/completions.",
+        "description": "Admin verifies physical DNI in person and compares the observed DNI against the staff record. Reject recovery of a credentialed Admin when at most one Admin has a stored password; passwordless Admin first setup is allowed. Identity mismatch returns 403 identity_mismatch, Identity verification failed. Sole-admin denial returns 403 operator_required, Operator recovery required. Reissue invalidates prior target tokens without clearing lockout. Sole-administrator recovery is operator-only; reception cannot assist staff recovery. Deliver this credential in person to the verified target. Only hashes of credentials are stored server-side; never log credentials or credential responses. This token supports first staff password setup as well as assisted recovery; submit it to /recovery/completions.",
         "security": [
           {
             "sessionCookie": []
@@ -669,7 +716,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/IdentityCheck"
+                "$ref": "#/components/schemas/StaffIdentityCheck"
               }
             }
           }
@@ -684,7 +731,7 @@
     "/me/password": {
       "patch": {
         "operationId": "changePassword",
-        "description": "Change own password; first administrator must change the temporary password before other privileged actions.",
+        "description": "Change own password; first administrator must change the temporary password before other privileged actions. Current password is verified; success atomically updates the credential, clears the required-change flag, revokes all staff sessions and records a non-secret audit. The caller must sign in again. Cross-origin cookie-authenticated writes are denied; absent Origin is allowed for local non-browser clients. A concurrent credential or session change returns 409 without side effects.",
         "security": [
           {
             "sessionCookie": []
@@ -712,19 +759,27 @@
         },
         "responses": {
           "204": {
-            "description": "Completed without response body."
+            "description": "Password changed; all sessions revoked and cookie cleared.",
+            "headers": {
+              "Set-Cookie": { "required": true, "description": "session=; Path=/api/v1; Max-Age=0; Secure; HttpOnly; SameSite=Strict", "schema": { "type": "string" } },
+              "Cache-Control": { "required": true, "description": "Sensitive response must not be cached.", "schema": { "type": "string", "const": "no-store" } }
+            }
           },
           "400": {
-            "$ref": "#/components/responses/Error"
+            "description": "Invalid request: code invalid_request, message Invalid request.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "401": {
-            "$ref": "#/components/responses/Error"
+            "description": "Missing/invalid session: unauthorized, Authentication required. Incorrect current password: invalid_credentials, Invalid credentials.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "Cross-origin request: cross_origin, Cross-origin request denied.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "409": {
-            "$ref": "#/components/responses/Error"
+            "description": "Concurrent credential/session update: conflict, Credential changed; sign in again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "429": {
             "$ref": "#/components/responses/Error"
@@ -1399,6 +1454,11 @@
             "type": "string",
             "minLength": 1
           },
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$",
+            "description": "Required at staff creation; retained for original-document verification under B51/B77. DNI alone is not proof of identity."
+          },
           "email": {
             "type": "string",
             "format": "email"
@@ -1414,6 +1474,7 @@
         },
         "required": [
           "name",
+          "dni",
           "email",
           "role"
         ]
@@ -1492,6 +1553,26 @@
           "originalDocumentChecked"
         ]
       },
+      "StaffIdentityCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "originalDocumentChecked": {
+            "type": "boolean",
+            "const": true,
+            "description": "The administrator checked the original document and person in person; no image is retained."
+          },
+          "observedDni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$",
+            "description": "DNI observed on the original document; must match the target staff record."
+          }
+        },
+        "required": [
+          "originalDocumentChecked",
+          "observedDni"
+        ]
+      },
       "RecoveryRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -1515,7 +1596,9 @@
           },
           "newPassword": {
             "type": "string",
-            "minLength": 1
+            "minLength": 15,
+            "maxLength": 128,
+            "description": "Technical implementation choice; no trimming or character-class requirements."
           }
         },
         "required": [
@@ -1533,7 +1616,9 @@
           },
           "newPassword": {
             "type": "string",
-            "minLength": 1
+            "minLength": 15,
+            "maxLength": 128,
+            "description": "Technical implementation choice; no trimming or character-class requirements."
           }
         },
         "required": [

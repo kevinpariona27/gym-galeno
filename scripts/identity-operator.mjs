@@ -1,0 +1,79 @@
+import { canonicalLocalDirectory, acquireLocalLock } from './local-identity-lock.mjs';
+import { openLocalIdentity, migrateIdentity } from './local-identity.mjs';
+
+const help = `Local-only identity operator (run npm run build before state operations)
+Usage: node scripts/identity-operator.mjs <migrate|bootstrap|status> --state-dir <existing-local-directory>
+Bootstrap reads JSON with name, dni, email and password from non-terminal stdin. Never pass credentials as arguments.
+Only local persistence is supported; remote and unknown flags are rejected.
+`;
+const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === '--help') {
+  process.stdout.write(help);
+} else if (args.length !== 3 || !['migrate', 'bootstrap', 'status'].includes(args[0]) || args[1] !== '--state-dir' || !args[2] || args[2].startsWith('-')) {
+  process.stderr.write('Invalid command or arguments.\n');
+  process.exitCode = 1;
+} else {
+  let operators;
+  try {
+    operators = await import('@gym/db');
+    if (args[0] === 'bootstrap' && operators.BOOTSTRAP_RETURNS_ID !== true) {
+      operators = null;
+      throw new Error('Stale identity package');
+    }
+  }
+  catch {
+    process.stderr.write('Built identity package unavailable. Run npm run build.\n');
+    process.exitCode = 1;
+  }
+  if (operators) {
+  const { bootstrap, identityStatus, validateBootstrap } = operators;
+  let input;
+  if (args[0] === 'bootstrap') {
+    try {
+      if (process.stdin.isTTY) throw new Error('Terminal input is not accepted');
+      let raw = '';
+      process.stdin.setEncoding('utf8');
+      for await (const chunk of process.stdin) {
+        raw += chunk;
+        if (raw.length > 16384) throw new Error('Input too large');
+      }
+      input = validateBootstrap(JSON.parse(raw));
+    } catch { input = null; }
+  }
+  if (args[0] === 'bootstrap' && !input) {
+    process.stderr.write('Invalid bootstrap input.\n');
+    process.exitCode = 1;
+  } else {
+    let local, release;
+    try {
+      const stateDir = await canonicalLocalDirectory(args[2]);
+      release = await acquireLocalLock(stateDir);
+      local = await openLocalIdentity(stateDir);
+      if (args[0] === 'migrate') {
+        await migrateIdentity(local.db);
+        process.stdout.write('{"migrated":true}\n');
+      } else if (args[0] === 'status') {
+        process.stdout.write(JSON.stringify(await identityStatus(local.db)) + '\n');
+      } else if (!(await identityStatus(local.db)).migrated) {
+        process.stderr.write('Migration required.\n');
+        process.exitCode = 1;
+      } else {
+        const staffId = await bootstrap(local.db, input);
+        if (staffId) process.stdout.write(JSON.stringify({ created: true, staffId }) + '\n');
+        else {
+          process.stderr.write('An administrator already exists.\n');
+          process.exitCode = 1;
+        }
+      }
+    } catch (error) {
+      if (error?.disposalUncertain) release = null;
+      process.stderr.write('Local identity operation failed.\n');
+      process.exitCode = 1;
+    } finally {
+      try { if (local) await local.close(); }
+      catch { release = null; process.stderr.write('Local identity operation failed.\n'); process.exitCode = 1; }
+      if (release) await release();
+    }
+  }
+  }
+}

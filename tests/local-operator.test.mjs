@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { hashPassword, verifyPassword, validNewPassword } from '@gym/db';
+import { openLocalIdentity } from '../scripts/local-identity.mjs';
+
+const run = (state, args, input = '', splitAt = 0) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, ['scripts/identity-operator.mjs', ...args, '--state-dir', state], { stdio: 'pipe' });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  child.on('error', reject);
+  child.on('close', code => resolve({ code, stdout, stderr }));
+  if (splitAt) {
+    child.stdin.write(input.subarray(0, splitAt));
+    setTimeout(() => child.stdin.end(input.subarray(splitAt)), 1500);
+  } else child.stdin.end(input);
+});
+const account = { name: 'Synthetic Admin', dni: '00123456', email: 'ADMIN@example.test', password: 'synthetic-password-12345' };
+const ok = text => ({ code: 0, stdout: text + '\n', stderr: '' });
+const fail = text => ({ code: 1, stdout: '', stderr: text + '\n' });
+const status = (staff, admins, audits) => JSON.stringify({ migrated: true, staff, admins, audits });
+function assertCreated(result) {
+  assert.equal(result.code, 0);
+  assert.equal(result.stderr, '');
+  const value = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(value), ['created', 'staffId']);
+  assert.equal(value.created, true);
+  assert.match(value.staffId, /^[0-9a-f-]{36}$/);
+  assert.equal(result.stdout, JSON.stringify(value) + '\n');
+}
+
+test('public password primitives use distinct salts, verify credentials and preserve exact password characters', async () => {
+  const password = '  synthetic pass word  ';
+  const first = await hashPassword(password);
+  const second = await hashPassword(password);
+  assert.notEqual(first.salt, second.salt);
+  assert.notEqual(first.hash, second.hash);
+  assert.equal(await verifyPassword(password, first.salt, first.hash), true);
+  assert.equal(await verifyPassword(password.trim(), first.salt, first.hash), false);
+  assert.equal(await verifyPassword(password, first.salt, 'bad'), false);
+  assert.equal(validNewPassword('x'.repeat(14)), false);
+  assert.equal(validNewPassword('x'.repeat(15)), true);
+  assert.equal(validNewPassword('x'.repeat(128)), true);
+  assert.equal(validNewPassword('x'.repeat(129)), false);
+});
+
+test('local operator validates input, bootstraps once, and preserves counts on rejection', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gym-operator-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(await run(dir, ['migrate']), ok('{"migrated":true}'));
+  assert.deepEqual(await run(dir, ['migrate']), ok('{"migrated":true}'));
+  assert.deepEqual(await run(dir, ['status']), ok(status(0, 0, 0)));
+  for (const dni of [undefined, '1234567', '1234567x', '123456789']) {
+    assert.deepEqual(await run(dir, ['bootstrap'], JSON.stringify({ ...account, dni })), fail('Invalid bootstrap input.'));
+  }
+  for (const input of [
+    { ...account, password: 'x'.repeat(14) },
+    { ...account, password: 'x'.repeat(129) },
+    { ...account, email: 'not-an-email' },
+    { ...account, role: 'Admin' },
+    { ...account, name: '   ' }
+  ]) assert.deepEqual(await run(dir, ['bootstrap'], JSON.stringify(input)), fail('Invalid bootstrap input.'));
+  assert.deepEqual(await run(dir, ['bootstrap'], '{'), fail('Invalid bootstrap input.'));
+  assert.deepEqual(await run(dir, ['bootstrap', '--remote'], JSON.stringify(account)), fail('Invalid command or arguments.'));
+  assert.deepEqual(await run(dir, ['status', '--unknown']), fail('Invalid command or arguments.'));
+  assert.deepEqual(await run(dir, ['status']), ok(status(0, 0, 0)));
+  const created = await run(dir, ['bootstrap'], JSON.stringify(account));
+  assertCreated(created);
+  assert.ok(!JSON.stringify(created).includes(account.password));
+  assert.deepEqual(await run(dir, ['bootstrap'], JSON.stringify({ ...account, email: 'other@example.test' })), fail('An administrator already exists.'));
+  assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
+});
+
+test('split UTF-8 bootstrap password authenticates through the Worker', { timeout: 20000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gym-operator-utf8-'));
+  let worker;
+  t.after(async () => { if (worker) await worker.close(); rmSync(dir, { recursive: true, force: true }); });
+  assert.deepEqual(await run(dir, ['migrate']), ok('{"migrated":true}'));
+  const identity = { ...account, password: 'synthetic-password-é-12345' };
+  const bytes = Buffer.from(JSON.stringify(identity));
+  const splitAt = bytes.indexOf(Buffer.from('é')) + 1;
+  const created = await run(dir, ['bootstrap'], bytes, splitAt);
+  assertCreated(created);
+  assert.ok(!created.stdout.includes(identity.password));
+  assert.deepEqual(await run(dir, ['bootstrap'], JSON.stringify(identity)), fail('An administrator already exists.'));
+  assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
+  worker = await openLocalIdentity(dir, { scriptPath: join(process.cwd(), 'apps/api/dist/worker.mjs') });
+  const response = await fetch(new URL('/api/v1/sessions/staff', await worker.ready), {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: identity.email, password: identity.password })
+  });
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), '');
+  assert.match(response.headers.get('set-cookie') || '', /^session=[^;]+;.*Secure;.*HttpOnly;.*SameSite=/i);
+  await worker.close(); worker = null;
+  assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
+});
+
+test('concurrent bootstrap creates exactly one administrator and audit', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gym-operator-race-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(await run(dir, ['migrate']), ok('{"migrated":true}'));
+  const results = await Promise.all([
+    run(dir, ['bootstrap'], JSON.stringify(account)),
+    run(dir, ['bootstrap'], JSON.stringify({ ...account, email: 'second@example.test' }))
+  ]);
+  const sorted = results.sort((a, b) => a.code - b.code);
+  assertCreated(sorted[0]);
+  assert.deepEqual(sorted[1], fail('An administrator already exists.'));
+  assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
+});

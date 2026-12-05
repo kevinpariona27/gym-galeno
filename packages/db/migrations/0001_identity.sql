@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS identity_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS staff (id TEXT PRIMARY KEY, name TEXT NOT NULL, dni TEXT NOT NULL CHECK(length(dni) = 8 AND dni NOT GLOB '*[^0-9]*'), email TEXT NOT NULL UNIQUE CHECK(email = lower(trim(email))), role TEXT NOT NULL CHECK(role IN ('Admin', 'Reception', 'Trainer')), password_salt TEXT, password_hash TEXT, must_change_password INTEGER NOT NULL DEFAULT 0 CHECK(must_change_password IN (0, 1)), created_at INTEGER NOT NULL, CHECK((password_salt IS NULL) = (password_hash IS NULL)));
+CREATE TABLE IF NOT EXISTS identity_audit (id TEXT PRIMARY KEY, actor_id TEXT, target_id TEXT NOT NULL REFERENCES staff(id), action TEXT NOT NULL, created_at INTEGER NOT NULL);
+INSERT OR IGNORE INTO identity_migrations (version, applied_at) VALUES (1, unixepoch());

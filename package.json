@@ -12,16 +12,21 @@
     "npm": ">=10"
   },
   "scripts": {
+    "pretest": "npm run build",
+    "pretypecheck": "tsc -b packages/db --pretty false",
     "test": "node --test tests/*.test.mjs",
+    "dev:api": "node scripts/dev-api.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "check:api": "node scripts/check-api.mjs",
     "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/db",
-    "build": "tsc -b --pretty false",
+    "build": "tsc -b --pretty false && node scripts/build-api.mjs",
     "wrangler:version": "wrangler --version"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261203.1",
     "@redocly/cli": "2.87.0",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261201.0-beta",
     "typescript": "7.0.2",
     "wrangler": "4.171.0"
   }

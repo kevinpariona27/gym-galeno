@@ -1,6 +1,6 @@
 # Gym platform — specification baseline
 
-Planning baseline for a single-location gym in Peru, combining a real pilot with an academic project. No application has been implemented or deployed.
+Specifications and first local staff backend for a single-location gym in Peru, combining a real pilot with an academic project. No complete application or deployment is delivered.
 
 ## Review path
 
@@ -17,10 +17,10 @@ Planning baseline for a single-location gym in Peru, combining a real pilot with
 | --- | --- |
 | Business scope | Initial baseline captured; open questions are explicit |
 | Architecture | Proposed |
-| Application and infrastructure | No business application or cloud resources; empty TypeScript workspace scaffolds only |
-| Tests | 14 tooling, contract and validator tests passed; no business runtime acceptance tests implemented |
-| Dependencies | Exact versions installed with `package-lock.json`; clean `npm ci` and independent verification passed; npm reported 0 vulnerabilities |
-| Git | Local branch `feature/local-foundation`; specification baseline commit `a57fe63`; no remote configured |
+| Application and infrastructure | Five local staff operations and loopback server implemented; independent verification passed; native review/local commit pending; no full application or cloud delivery |
+| Tests | 34 tests plus build/typecheck/OpenAPI/docs passed in the project and a clean install; independent feature verification passed |
+| Dependencies | Exact versions and lockfile; clean `npm ci` reproduced with 0 reported vulnerabilities; new runtime review pending |
+| Git | Local branch `feature/staff-identity-local`, based on contract closure `a57d526`; runtime changes await verification/review and local commit; no remote configured |
 | Cloudflare account access | Saved session and read-only account query verified; provisioning/deployment not tested |
 
 ## Local tooling evidence
@@ -42,7 +42,9 @@ npm run build
 npm run wrangler:version
 ```
 
-`build` compiles empty TypeScript scaffolds in `apps/web`, `apps/api` and `packages/db`. It does not produce a deployable website, Worker API, database schema or migrations. React/Vite/Hono/Drizzle behavior is deferred to its own delivery. No login or cloud credentials are needed for these local tooling checks.
+`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local staff API is implemented and under verification/review; there is no frontend or complete U2 delivery. No Cloudflare login is needed for local tooling checks.
+
+See the [local staff identity guide](docs/api/staff-local.md) for the operator workflow and explicit HTTP readiness limits.
 
 Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0, Workers types 5.20261203.1 and Redocly CLI 2.87.0 for OpenAPI validation. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed. Native review was approved and acknowledged for the U1 tooling candidate, committed as `01f5a67`.
 
@@ -54,4 +56,4 @@ The user-provided gym project document is the initial source. Subsequent explici
 
 ## Next step
 
-U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) is validated, independently rechecked and natively approved (`c040d90`). Identity behavior remains unimplemented. Before implementing staff credential setup, document its staff-DNI identity source (non-blocking follow-up R3-001); then implement against the reviewed contracts. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) was reviewed in `c040d90`. Requirements v0.8 resolve staff DNI provenance (B77); the extension and [first local staff runtime](odd/tasks/staff-identity-local.md) passed 34 local/cold-install tests and passed independent verification and await native review and local commit. Other U2/member/medical behavior remains future work; no full runtime completion is claimed. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.

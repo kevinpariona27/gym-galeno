@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.7 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.8 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -84,8 +84,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B74 | Accepted recommendation | Backups: a scheduled job exports D1 and copies R2 daily to an encrypted backup bucket and to an external S3-compatible provider in a separate account, with 30-day lifecycle. Restore drill before launch and every quarter | "tu decide todo automticamnete lo recomendado" |
 | B75 | Accepted recommendation, account pending | Transactional email provider is Resend. Creating its account and verifying a sender domain needs the owner's action | "tu decide todo automticamnete lo recomendado" |
 | B76 | Confirmed | Only the member (own records) and administrator may create/update optional medical information, with separate medical consent and audited changes; assigned trainers remain read-only and reception has no access | "Socio y administrador — recomendado" |
+| B77 | Confirmed | First administrator and newly created staff accounts require a Peruvian DNI of 8 digits, retained as the reference for in-person original-document verification; no legacy records exist and no global staff/member DNI uniqueness rule is implied | "Obligatorio desde el alta — recomendado" |
 
 ## Revision history
+
+- v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
 - v0.7 resolves medical-data write authorization (B76/A57): member-own and administrator may write with consent/audit; trainer access remains assigned-member read-only and reception remains denied. All other v0.6 policies are preserved.
 
@@ -196,6 +199,7 @@ All amounts below are illustrative, not configured plan prices.
 | A55 | B71 | API responses are not present in the service-worker cache; disconnecting shows the banner |
 | A56 | B73, B74 | Synthetic member inactive 2 years is anonymized while payments remain; a restore from the external copy into an isolated database reproduces records; backups older than 30 days are gone |
 | A57 | B55, B73, B76 | Member may create/update own medical data and administrator may correct it only with separate medical consent and change audit; trainer/reception or another member cannot write; denial leaves medical records unchanged |
+| A58 | B51, B77 | First-admin bootstrap and staff creation reject absent, non-digit or non-8-digit DNI without creating accounts; valid DNI is retained for subsequent authorized in-person identity checks, not used as a password or sufficient identity proof |
 
 ## Verification contract
 

@@ -2,10 +2,10 @@
 
 Short, current snapshot for anyone (human or agent) resuming work. Update it at the end of each session; details live in `docs/`.
 
-## Current state (2026-12-04)
+## Current state (2026-12-05)
 
-- Phase: **U1 complete; U2 identity contract reviewed, behavior not started**. Requirements v0.7 with B01–B76, P01–P08, A01–A57; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
-- Git initialized on `feature/local-foundation`; baseline commit `a57fe63` preserves existing specifications. Local empty TypeScript workspace scaffolds and pinned dependencies are installed; 4 tooling tests, docs, typecheck, build and Wrangler version passed. Independent verification and clean npm-ci reproduction passed; native review approved/acknowledged under `review-8227ce3f1e463f5d`. Tooling commit `01f5a67`; no business application implemented. No business application, Cloudflare resources or remote repository configured.
+- Phase: **U1 complete; first U2 local staff runtime implemented, verification/review in progress**. Requirements v0.8 with B01–B77, P01–P08, A01–A58; B77 requires DNI at first-admin/bootstrap and staff creation. Permission matrix fully decided; implementation verification remains pending.
+- Current branch `feature/staff-identity-local`, based on contract closure `a57d526`. U1 tooling and U2 contract are reviewed; see their completed task documents. Staff-DNI extension has semantic RED/GREEN and all15 prior/contract tests passed before runtime work. Public Miniflare local D1 rollback/persistence was empirically verified. Five staff HTTP operations, operator CLI and loopback server passed 34 tests/build/typecheck/API/docs both locally and after clean npm ci. Shared CLI/server lock and deterministic credential/lock grant races passed. Independent S1–S4 verification passed, including 34 grouped tests and additional real-workerd/startup/bootstrap probes; its sole staging blocker was corrected and focused-rechecked (4/4). Native review and local commit remain pending; loopback-only limitations are recorded in the local guide. No real administrator, full application, remote repository or Cloudflare resource created.
 - Tooling: Node.js v24.21.0/npm 11.19.0; TypeScript 7.0.2, local Wrangler 4.171.0 and Workers types 5.20261203.1 installed with lockfile. Global `cf` v0.15.0 also verified. Saved Cloudflare session and read-only account query work via `env -u CLOUDFLARE_API_TOKEN cf ...`; environment token otherwise overrides it and was rejected. No credentials were read or saved here; resource creation/deploy permissions remain untested.
 
 ## Key decisions already made
@@ -22,6 +22,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 - Members edit own workouts within 7 days; trainers edit assigned members' workouts of any age.
 - A workout already in progress may finish after membership expiry.
 - OpenAPI contract and permission matrix before implementation.
+- Staff DNI is mandatory from creation and first-admin bootstrap (B77); original-document verification still requires authorized human checking, not just knowing the number.
 - B48–B75: recommended defaults accepted in bulk by the user ("tu decide todo automticamnete lo recomendado"): activation 72 h / recovery 30 min / lockout 5 tries 15 min; one role per account; medical data only member, assigned trainer, admin; manual discount whole % 1–15; overdue debt on any membership blocks; no zero/over-payments; unique Yape/Plin refs; opening float counted; edit window = today + 6 previous local dates, read-only while blocked; sessions auto-close after 4 h; retention 2 y anonymize / 5 y financial (legal check pending); daily backups to an external S3-compatible provider; Resend for email; HMAC-SHA256 QR.
 
 ## Remaining (real-world actions, not design decisions)
@@ -32,7 +33,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-U1 is complete under [task tracking](odd/tasks/local-foundation.md). U2 OpenAPI contract is reviewed under [U2 tracking](odd/tasks/identity-contracts.md), commit `c040d90`. Resolve the documented staff-DNI identity-source follow-up before implementing first staff credentials; no U2 endpoint behavior, email account, Cloudflare resource or deployment has been created.
+Finish independent verification and native review of the first local staff lifecycle under [runtime tracking](odd/tasks/staff-identity-local.md), then register the authorized local work-unit commit and closure. R3-001 staff-DNI source is resolved by B77. U1 and [U2 contract tracking](odd/tasks/identity-contracts.md) remain historical proof; this runtime is not yet delivered. No real-user bootstrap, email/provider setup, remote provisioning or deployment is authorized by this status note.
 
 ## Session log
 

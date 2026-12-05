@@ -4,7 +4,7 @@
 
 ## Review path
 
-1. Read the contract alongside the [permission matrix](../permissions.md) and [requirements v0.7](../requirements.md).
+1. Read the contract alongside the [permission matrix](../permissions.md) and [requirements v0.8](../requirements.md).
 2. Review authentication, non-enumeration, profile field boundaries and medical consent/access separately.
 3. Run the local validation and tests below.
 4. Implement behavior only after contract review; passing schema checks is not proof of runtime security.
@@ -53,7 +53,7 @@ The complete tooling suite currently has 14 tests. Existing workspace pin/config
 
 - Initial contract, fixture validation, typecheck and empty-scaffold build passed on Node 24.21.0/npm 11.19.0.
 - Independent verification identified B1–B3; one correction batch and a focused recheck resolved all three. Native review approved/acknowledged the candidate committed as `c040d90`.
-- Non-blocking follow-up R3-001: document the source of the staff DNI/identity record used in assisted first-password setup before implementing that workflow. The current staff-creation schema contains name/email/role, not that identity source; no runtime enforcement is claimed.
+- R3-001 staff identity provenance is resolved in requirements v0.8 (B77/A58): staff creation and first-admin bootstrap require an 8-digit Peruvian DNI, retained for authorized original-document checks. The local staff-runtime slice is now in progress; this change does not claim implemented recovery enforcement yet.
 - U1 builds are still empty TypeScript scaffolds, not deployable applications.
 - Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
 - Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.

@@ -1,13 +1,13 @@
 # Action-by-role permission matrix
 
-Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.7: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
+Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.8: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
 
 | Action | Admin | Reception / Cashier | Trainer | Member | Basis |
 | --- | --- | --- | --- | --- | --- |
 | Register member | C | C | N | N | B22: no public signup |
 | Issue member activation after identity check | C | C | N | N | B25, B28, B48 |
 | Assist member recovery after identity check | C | C | N | N | B24, B28 |
-| Create staff account | C | N | N | N | B26 |
+| Create staff account | C | N | N | N | B26, B77: DNI required at creation |
 | Authorize assisted staff recovery | C | N | N | N | B30, B51; sole-admin recovery is operator CLI (B50) |
 | Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |

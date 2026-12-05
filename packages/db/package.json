@@ -2,5 +2,14 @@
   "name": "@gym/db",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
+  }
 }

@@ -16,6 +16,8 @@ test('private workspaces and exact local toolchain', () => {
   assert.deepEqual(root.devDependencies, {
     '@cloudflare/workers-types': '5.20261203.1',
     '@redocly/cli': '2.87.0',
+    esbuild: '0.28.2',
+    miniflare: '5.20261201.0-beta',
     typescript: '7.0.2',
     wrangler: '4.171.0'
   });
@@ -24,16 +26,22 @@ test('private workspaces and exact local toolchain', () => {
     assert.equal(workspace.name, name);
     assert.equal(workspace.private, true);
   }
+  assert.equal(json('apps/api/package.json').dependencies.hono, '4.13.23');
+  assert.equal(json('apps/api/package.json').dependencies.zod, '4.6.7');
+  assert.equal(json('packages/db/package.json').dependencies['drizzle-orm'], '0.45.4');
 });
 
 test('local scripts and TypeScript project references are wired', () => {
   const root = json('package.json');
   assert.deepEqual(root.scripts, {
+    pretest: 'npm run build',
+    pretypecheck: 'tsc -b packages/db --pretty false',
     test: 'node --test tests/*.test.mjs',
+    'dev:api': 'node scripts/dev-api.mjs',
     'check:docs': 'node scripts/check-docs.mjs',
     'check:api': 'node scripts/check-api.mjs',
     typecheck: 'tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/db',
-    build: 'tsc -b --pretty false',
+    build: 'tsc -b --pretty false && node scripts/build-api.mjs',
     'wrangler:version': 'wrangler --version'
   });
   const config = json('tsconfig.json');
@@ -43,7 +51,10 @@ test('local scripts and TypeScript project references are wired', () => {
     assert.equal(workspace.extends, '../../tsconfig.base.json');
     assert.equal(workspace.compilerOptions.composite, true);
     assert.deepEqual(workspace.include, ['src/**/*.ts']);
-    assert.match(readFileSync(new URL(`../${path}/src/index.ts`, import.meta.url), 'utf8'), /export\s*\{\s*\}/);
+    const source = readFileSync(new URL(`../${path}/src/index.ts`, import.meta.url), 'utf8');
+    if (path === 'packages/db') assert.match(source, /export const staff/);
+    else if (path === 'apps/api') assert.match(source, /export default app/);
+    else assert.match(source, /export\s*\{\s*\}/);
   }
 });
 
@@ -51,8 +62,8 @@ test('documentation checker validates current links and baseline coverage', () =
   const result = spawnSync(process.execPath, ['scripts/check-docs.mjs'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
-  assert.match(result.stdout, /B: 76, P: 8, A: 57/);
-  assert.match(result.stdout, /delivery coverage: 57/);
+  assert.match(result.stdout, /B: 77, P: 8, A: 58/);
+  assert.match(result.stdout, /delivery coverage: 58/);
 });
 
 test('documentation checker rejects missing links, undefined IDs and missing coverage', t => {
