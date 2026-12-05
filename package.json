@@ -1,0 +1,26 @@
+{
+  "name": "gym-local-foundation",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "packages/db"
+  ],
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "test": "node --test tests/tooling.test.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/db",
+    "build": "tsc -b --pretty false",
+    "wrangler:version": "wrangler --version"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261203.1",
+    "typescript": "7.0.2",
+    "wrangler": "4.171.0"
+  }
+}

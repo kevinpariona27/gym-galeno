@@ -4,9 +4,9 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Current state (2026-12-04)
 
-- Phase: **specification**. Requirements v0.6 with B01–B75, P01–P08, A01–A56. **Every business and technical decision is settled**; permission matrix fully decided.
-- No code, no Git repository, no dependencies, no Cloudflare resources, no tests run.
-- Tooling observed: Node.js v24.21.0, npm 11.19.0, `cf` v0.15.0; Wrangler not installed; Cloudflare account access not verified.
+- Phase: **U1 local foundation in progress**. Requirements remain v0.6 with B01–B75, P01–P08, A01–A56; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
+- Git initialized on `feature/local-foundation`; baseline commit `a57fe63` preserves existing specifications. Local empty TypeScript workspace scaffolds and pinned dependencies are installed; 4 tooling tests, docs, typecheck, build and Wrangler version passed. Independent verification and clean npm-ci reproduction passed; native review is pending. No business application, Cloudflare resources or remote repository configured.
+- Tooling: Node.js v24.21.0/npm 11.19.0; TypeScript 7.0.2, local Wrangler 4.171.0 and Workers types 5.20261203.1 installed with lockfile. Prior `cf` observation v0.15.0; Cloudflare account access not verified.
 
 ## Key decisions already made
 
@@ -32,7 +32,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-Authorize U1: initialize Git and the local monorepo (pinned dependencies, basic checks), then write the OpenAPI contract for U2.
+Finish U1 under [task tracking](odd/tasks/local-foundation.md): install pinned local tooling, run smoke/typecheck/build and independent verification, then resolve enabled native review. OpenAPI and U2 behavior remain outside the current U1 implementation.
 
 ## Session log
 

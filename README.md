@@ -16,16 +16,35 @@ Planning baseline for a single-location gym in Peru, combining a real pilot with
 | --- | --- |
 | Business scope | Initial baseline captured; open questions are explicit |
 | Architecture | Proposed |
-| Application, tests and infrastructure | Not created |
-| Dependencies | Not installed |
-| Git | No repository existed at the last inspection; no commits created |
+| Application and infrastructure | No business application or cloud resources; empty TypeScript workspace scaffolds only |
+| Tests | Local tooling and documentation checks exist; no business acceptance tests implemented |
+| Dependencies | Exact versions installed with `package-lock.json`; npm reported 0 vulnerabilities; independent verification pending |
+| Git | Local branch `feature/local-foundation`; specification baseline commit `a57fe63`; no remote configured |
 | Cloudflare account access | Not verified |
 
 ## Local tooling evidence
 
-Observed on 2026-12-04: Node.js v24.21.0 and npm 11.19.0. Earlier inspection found Cloudflare `cf` v0.15.0, no global or local Wrangler installation, and no accessible Cloudflare MCP tools in the agent session. Installed tools do not establish authentication or account permissions.
+Current U1 checks use Node.js v24.21.0 and npm 11.19.0 with project-local Wrangler 4.171.0. Earlier inspection found Cloudflare `cf` v0.15.0; no Cloudflare MCP tools are accessible in the agent session. Installed tools do not establish authentication or account permissions.
 
 No installation is necessary to read these Markdown specifications. Application setup and Cloudflare access checks belong to the implementation preparation phase.
+
+## Local workspace checks
+
+Use Node.js 24.21.0 (the version in `.node-version`) and npm 11.19.0, observed locally. The manifests declare compatible minimum engines. Initial setup uses `npm install`; after a lockfile is generated and committed, reproduce dependencies with `npm ci`.
+
+```sh
+npm test
+npm run check:docs
+npm run typecheck
+npm run build
+npm run wrangler:version
+```
+
+`build` compiles empty TypeScript scaffolds in `apps/web`, `apps/api` and `packages/db`. It does not produce a deployable website, Worker API, database schema or migrations. React/Vite/Hono/Drizzle behavior is deferred to its own delivery. No login or cloud credentials are needed for these local tooling checks.
+
+Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0 and Workers types 5.20261203.1. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed; native review is pending.
+
+`.atl`, dependency/build outputs, `.env*` (except `.env.example`) and `.dev.vars*` are ignored. Never add credentials or production data to tracked files.
 
 ## Source and precedence
 
@@ -33,4 +52,4 @@ The user-provided gym project document is the initial source. Subsequent explici
 
 ## Next step
 
-Review the open decisions in the delivery plan, then authorize the first implementation unit. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+U1 local foundation is in progress: see [task tracking](odd/tasks/local-foundation.md). Workspace tooling and dependency checks are not yet complete. OpenAPI and U2 behavior remain next, not implemented. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.

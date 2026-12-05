@@ -35,7 +35,7 @@ packages/contracts/   API input/output schemas, if sharing is justified
 docs/                 Requirements, architecture and delivery plan
 ```
 
-The layout above is illustrative; application directories have not been created.
+U1 now creates `apps/web`, `apps/api` and `packages/db` as empty TypeScript workspace scaffolds. The React/Vite frontend, Hono API, Drizzle schema and optional contracts package remain future implementation; the layout does not mean they are already deployable.
 
 ## Domain boundaries
 
@@ -73,7 +73,7 @@ Proposed relationships: a member has memberships; payments identify the membersh
 ## Technical defaults (accepted with B48–B75)
 
 - QR tokens: HMAC-SHA256 with a server secret, payload = member ID + expiry + random token ID; consumed token IDs are stored until expiry. Rotate the secret every 90 days.
-- Passwords: PBKDF2-SHA256 through Web Crypto (Workers-native), unique salt per account; check the Workers iteration limit during U1 and use the maximum it allows.
+- Passwords: PBKDF2-SHA256 through Web Crypto (Workers-native), unique salt per account. A U1 synthetic probe in local workerd accepted 100000, 100001 and 600000 iterations. This establishes compatibility at those values, not a maximum, production latency or a validated password policy. Benchmark and review the chosen parameters before U2 authentication; do not infer them from a supposed runtime maximum.
 - Backups: scheduled Worker (cron) exports D1 and copies R2 daily to an encrypted bucket plus an external S3-compatible provider, 30-day lifecycle (B74).
 - Sessions: HTTP-only, secure, same-site cookies; recovery invalidates all sessions (P08).
 
