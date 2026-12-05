@@ -19,8 +19,10 @@ export async function openLocalIdentity(stateDir, { scriptPath, port = 0 } = {})
     throw error;
   }
 }
+export const localIdentityMigrations = ['0001_identity.sql', '0002_identity_sessions.sql', '0003_identity_recovery.sql', '0004_member_onboarding.sql'];
+
 export async function migrateIdentity(db) {
-  for (const name of ['0001_identity.sql', '0002_identity_sessions.sql', '0003_identity_recovery.sql']) {
+  for (const name of localIdentityMigrations) {
     const sql = await readFile(new URL(`../packages/db/migrations/${name}`, import.meta.url), 'utf8');
     const statements = sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s));
     await db.batch(statements);

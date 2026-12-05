@@ -1,7 +1,7 @@
 import { access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { canonicalLocalDirectory, acquireLocalLock } from './local-identity-lock.mjs';
-import { openLocalIdentity } from './local-identity.mjs';
+import { localIdentityMigrations, openLocalIdentity } from './local-identity.mjs';
 
 const help = 'Local-only API (run npm run build first)\nUsage: node scripts/dev-api.mjs --state-dir <existing-local-directory> [--port <0-65535>]\n';
 const args = process.argv.slice(2);
@@ -44,9 +44,12 @@ if (args.length === 1 && args[0] === '--help') {
       if (!stopping) {
         local = await openLocalIdentity(stateDir, { scriptPath, port: options.port });
         let versions;
-        try { versions = await local.db.prepare('SELECT version FROM identity_migrations WHERE version IN (1, 2, 3)').all(); }
-        catch { throw new Error('Migration required.'); }
-        if (versions.results.length !== 3) throw new Error('Migration required.');
+        const requiredVersions = localIdentityMigrations.map(name => Number(name.split('_')[0]));
+        try {
+          const placeholders = requiredVersions.map(() => '?').join(', ');
+          versions = await local.db.prepare(`SELECT version FROM identity_migrations WHERE version IN (${placeholders})`).bind(...requiredVersions).all();
+        } catch { throw new Error('Migration required.'); }
+        if (versions.results.length !== requiredVersions.length) throw new Error('Migration required.');
         const url = await local.ready;
         if (!stopping) {
           process.stdout.write(url.href + '\n');

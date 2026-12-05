@@ -60,7 +60,7 @@ npm run build
 npm run dev:api -- --state-dir .gym-local/identity --port 8787
 ```
 
-Use `node scripts/dev-api.mjs --help` for argument details. The server requires an existing local directory and all three migration versions; it never migrates or bootstraps automatically. It binds only `127.0.0.1` and announces its actual URL after readiness checks. Port `0` selects an ephemeral test port. Graceful shutdown disposes the runtime before releasing the shared lock. This is a local development entrypoint, not deployment or production-readiness approval.
+Use `node scripts/dev-api.mjs --help` for argument details. The server requires an existing local directory and all local migration versions; it never migrates or bootstraps automatically. For an older test store, stop the server and run the `migrate` command shown above before restarting. It binds only `127.0.0.1` and announces its actual URL after readiness checks. Port `0` selects an ephemeral test port. Graceful shutdown disposes the runtime before releasing the shared lock. This is a local development entrypoint, not deployment or production-readiness approval.
 
 ## Verification and readiness
 

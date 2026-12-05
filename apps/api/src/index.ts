@@ -2,10 +2,11 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { hashPassword, validNewPassword, verifyPassword } from '@gym/db';
+import { registerMemberRoutes } from './member-onboarding.js';
 
 type Bindings = { DB: D1Database };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
-type AppEnv = { Bindings: Bindings; Variables: { actor: Actor } };
+export type AppEnv = { Bindings: Bindings; Variables: { actor: Actor } };
 const loginSchema = z.strictObject({ email: z.email(), password: z.string().min(1) });
 const encode = (data: Uint8Array) => Array.from(data, byte => byte.toString(16).padStart(2, '0')).join('');
 async function digest(input: string): Promise<string> {
@@ -194,6 +195,7 @@ app.post('/api/v1/sessions/staff', async c => {
   c.header('Set-Cookie', `session=${token}; Path=/api/v1; Max-Age=28800; Secure; HttpOnly; SameSite=Strict`);
   return c.body(null, 204);
 });
+registerMemberRoutes(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();
