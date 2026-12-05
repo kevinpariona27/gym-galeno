@@ -121,6 +121,17 @@ test('identity flows specify credentials, expiry, lockout and non-enumeration', 
   assert.match(operation(doc, '/sessions/staff', 'post').description, /first administrator must change/i);
 });
 
+test('member activation acceptance and password schema match identity policy', () => {
+  const doc = api();
+  const requirements = readFileSync(new URL('../docs/requirements.md', import.meta.url), 'utf8');
+  const acceptance = requirements.split('\n').find(line => line.startsWith('| A46 |'));
+  assert.match(acceptance, /the fifth failed attempt locks the code; the sixth attempt is rejected even with the correct code/);
+  assert.equal(doc['x-identity-policy'].activation.failedAttemptLimit, 5);
+  const password = schema(doc, 'Activation').properties.password;
+  assert.equal(password.minLength, doc['x-identity-policy'].password.minLength);
+  assert.equal(password.maxLength, doc['x-identity-policy'].password.maxLength);
+});
+
 test('medical writes require separate consent, audited changes and authorized ownership', () => {
   const doc = api();
   const write = operation(doc, '/members/{memberId}/medical', 'put');

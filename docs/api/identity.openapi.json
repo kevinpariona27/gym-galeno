@@ -1530,7 +1530,9 @@
           },
           "password": {
             "type": "string",
-            "minLength": 1
+            "minLength": 15,
+            "maxLength": 128,
+            "description": "Technical implementation choice; no trimming or character-class requirements."
           }
         },
         "required": [
