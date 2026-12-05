@@ -1,0 +1,1703 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Gym identity API",
+    "version": "0.1.0",
+    "description": "Contract only; no endpoints are implemented. Bootstrap and sole-administrator recovery are operator-only, never HTTP. Session cookie transport is a technical design choice (P08), not a confirmed business requirement. Email provider/account readiness and legal compliance are not asserted."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "x-identity-policy": {
+    "activation": {
+      "codeLength": 8,
+      "lifetimeHours": 72,
+      "singleUse": true,
+      "failedAttemptLimit": 5,
+      "reissueInvalidates": true
+    },
+    "recovery": {
+      "lifetimeMinutes": 30,
+      "singleUse": true,
+      "failedAttemptLimit": 5,
+      "lockoutMinutes": 15,
+      "nonEnumeration": true
+    },
+    "login": {
+      "failedAttemptLimit": 5,
+      "lockoutMinutes": 15,
+      "nonEnumeration": true
+    }
+  },
+  "paths": {
+    "/members": {
+      "post": {
+        "operationId": "registerMember",
+        "description": "No public signup. DNI is unique; reject invalid or duplicate inputs atomically. Photo, birth date and medical information are optional. Email recovery requires a verified address.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception"
+          ],
+          "scope": "any member"
+        },
+        "x-traceability": {
+          "rules": [
+            "B22",
+            "B29",
+            "B35",
+            "B44",
+            "B52"
+          ],
+          "acceptance": [
+            "A17",
+            "A25",
+            "A31",
+            "A48"
+          ]
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRegistration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff": {
+      "post": {
+        "operationId": "createStaff",
+        "description": "Staff uses email login; staff who train require a separate member profile. The administrator uses the returned staffId to call /staff/{staffId}/assisted-recovery after in-person identity verification, delivers the token to the staff member, who chooses their first password using /recovery/completions. Sole-administrator recovery remains operator-only.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin"
+          ],
+          "scope": "staff accounts; one role per account"
+        },
+        "x-traceability": {
+          "rules": [
+            "B26",
+            "B54"
+          ],
+          "acceptance": [
+            "A22",
+            "A48"
+          ]
+        },
+        "responses": {
+          "201": {
+            "description": "Staff account created; first credential setup remains required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{memberId}/activation": {
+      "post": {
+        "operationId": "issueActivation",
+        "description": "Check original identity document in person. Deliver an 8-character single-use code valid 72 hours; five failed attempts lock it and reissue invalidates its predecessor. Do not retain document images by default. Deliver this credential in person to the verified target. Only hashes of credentials are stored server-side; never log credentials or credential responses.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception"
+          ],
+          "scope": "member identified in person"
+        },
+        "x-traceability": {
+          "rules": [
+            "B25",
+            "B28",
+            "B48"
+          ],
+          "acceptance": [
+            "A24",
+            "A46"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Credential for in-person delivery; no-store. Expiry is an absolute instant.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Credential responses must not be cached.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedActivation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityCheck"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ]
+      }
+    },
+    "/activation": {
+      "post": {
+        "operationId": "activateMember",
+        "description": "Choose a password without email; expired, used, mismatched or locked codes cannot change an account.",
+        "security": [],
+        "x-authorization": {
+          "roles": [
+            "Public"
+          ],
+          "scope": "matching DNI and activation code"
+        },
+        "x-traceability": {
+          "rules": [
+            "B23",
+            "B25",
+            "B48"
+          ],
+          "acceptance": [
+            "A21",
+            "A46"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Activation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/member": {
+      "post": {
+        "operationId": "memberLogin",
+        "description": "DNI and password. Five failed attempts lock account for 15 minutes. Unknown DNI and wrong password have identical responses.",
+        "security": [],
+        "x-authorization": {
+          "roles": [
+            "Public"
+          ],
+          "scope": "member account only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B23",
+            "B49",
+            "B54"
+          ],
+          "acceptance": [
+            "A17",
+            "A46",
+            "A48"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberLogin"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/staff": {
+      "post": {
+        "operationId": "staffLogin",
+        "description": "Email and password; unknown email and wrong password have identical responses. Five failed attempts lock account for 15 minutes. First administrator must change temporary password before ordinary privileged actions.",
+        "security": [],
+        "x-authorization": {
+          "roles": [
+            "Public"
+          ],
+          "scope": "staff account only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B26",
+            "B49",
+            "B54"
+          ],
+          "acceptance": [
+            "A22",
+            "A46"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffLogin"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/requests": {
+      "post": {
+        "operationId": "requestRecovery",
+        "description": "Return identical status and response body for known and unknown email, whether verified or not. Recovery token is single-use, expires after 30 minutes. Delivery requires provider readiness, not asserted here.",
+        "security": [],
+        "x-authorization": {
+          "roles": [
+            "Public"
+          ],
+          "scope": "verified email only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B24",
+            "B41",
+            "B48",
+            "B49"
+          ],
+          "acceptance": [
+            "A17",
+            "A37",
+            "A46"
+          ]
+        },
+        "responses": {
+          "202": {
+            "description": "Identical response whether the account exists or not; no eligibility or delivery information is disclosed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/completions": {
+      "post": {
+        "operationId": "completeRecovery",
+        "description": "Tokens are single-use and expire after 30 minutes. Five failed recovery attempts lock the account 15 minutes; reject without credential changes. Session invalidation on recovery is a proposed design choice (P08).",
+        "security": [],
+        "x-authorization": {
+          "roles": [
+            "Public"
+          ],
+          "scope": "holder of valid recovery token"
+        },
+        "x-traceability": {
+          "rules": [
+            "B24",
+            "B41",
+            "B48",
+            "B49"
+          ],
+          "acceptance": [
+            "A37",
+            "A46"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCompletion"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{memberId}/assisted-recovery": {
+      "post": {
+        "operationId": "assistMemberRecovery",
+        "description": "Verify original document against person and member record; do not retain a copy by default. Issue single-use recovery credential valid 30 minutes. Deliver this credential in person to the verified target. Only hashes of credentials are stored server-side; never log credentials or credential responses.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception"
+          ],
+          "scope": "member identified in person"
+        },
+        "x-traceability": {
+          "rules": [
+            "B24",
+            "B28"
+          ],
+          "acceptance": [
+            "A24",
+            "A37"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Credential for in-person delivery; no-store. Expiry is an absolute instant.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Credential responses must not be cached.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedMemberRecovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityCheck"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ]
+      }
+    },
+    "/staff/{staffId}/assisted-recovery": {
+      "post": {
+        "operationId": "assistStaffRecovery",
+        "description": "Admin verifies physical DNI against staff record in person. Sole-administrator recovery is operator-only; reception cannot assist staff recovery. Deliver this credential in person to the verified target. Only hashes of credentials are stored server-side; never log credentials or credential responses. This token supports first staff password setup as well as assisted recovery; submit it to /recovery/completions.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin"
+          ],
+          "scope": "staff identified in person; never sole-administrator recovery"
+        },
+        "x-traceability": {
+          "rules": [
+            "B30",
+            "B50",
+            "B51"
+          ],
+          "acceptance": [
+            "A26",
+            "A47"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Credential for in-person delivery; no-store. Expiry is an absolute instant.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Credential responses must not be cached.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedStaffRecovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityCheck"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StaffId"
+          }
+        ]
+      }
+    },
+    "/me/password": {
+      "patch": {
+        "operationId": "changePassword",
+        "description": "Change own password; first administrator must change the temporary password before other privileged actions.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account"
+        },
+        "x-traceability": {
+          "rules": [
+            "B23",
+            "B26",
+            "B40"
+          ],
+          "acceptance": [
+            "A22",
+            "A36"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{memberId}/profile": {
+      "patch": {
+        "operationId": "editMemberProfile",
+        "description": "DNI is corrected separately by an administrator. Changed email requires re-verification. Changing email clears its verified status and invalidates outstanding verification tokens; the member requests verification of the current address through /me/email-verification/requests.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception"
+          ],
+          "scope": "member profile excluding DNI"
+        },
+        "x-traceability": {
+          "rules": [
+            "B53"
+          ],
+          "acceptance": [
+            "A48"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ]
+      }
+    },
+    "/me/profile": {
+      "patch": {
+        "operationId": "editOwnProfile",
+        "description": "Only phone, email and emergency contact may be edited. Changed email requires re-verification. Changing email clears its verified status and invalidates outstanding verification tokens; the member requests verification of the current address through /me/email-verification/requests.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Member"
+          ],
+          "scope": "own"
+        },
+        "x-traceability": {
+          "rules": [
+            "B53"
+          ],
+          "acceptance": [
+            "A48"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnProfileUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{memberId}/dni": {
+      "patch": {
+        "operationId": "correctDni",
+        "description": "Unique Peruvian DNI correction requires a reason.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin"
+          ],
+          "scope": "member; reason required"
+        },
+        "x-traceability": {
+          "rules": [
+            "B29",
+            "B53"
+          ],
+          "acceptance": [
+            "A25",
+            "A48"
+          ]
+        },
+        "responses": {
+          "204": {
+            "description": "Completed without response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DniCorrection"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ]
+      }
+    },
+    "/members/{memberId}/medical": {
+      "get": {
+        "operationId": "readMedical",
+        "description": "Sensitive medical information is encrypted and separately protected; reception is denied. Medical consent is distinct from registration consent. Assigned trainers have read-only access.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "Admin any; Trainer assigned member only; Member own only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B15",
+            "B44",
+            "B55"
+          ],
+          "acceptance": [
+            "A13",
+            "A48"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicalInformation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ]
+      },
+      "put": {
+        "operationId": "writeMedical",
+        "description": "Create or update optional medical information only with the member's separate medical consent. Trainer and reception are denied; any other member is denied. Audit each change with actor, member, timestamp and changed fields; rejected requests leave medical records unchanged. Sensitive information is encrypted.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Member"
+          ],
+          "scope": "Admin any; Member own only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B44",
+            "B55",
+            "B76"
+          ],
+          "acceptance": [
+            "A48",
+            "A57"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicalUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Medical information created or updated with consent and change audit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicalInformation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing separate medical consent; medical records unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "description": "Unauthorized role or another member's record; medical records unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/email-verification/requests": {
+      "post": {
+        "operationId": "requestOwnEmailVerification",
+        "description": "Authenticated account requests verification of its own current email; deliver a single-use token bound to that account and current email. The technical choice for token expiry is 30 minutes, not confirmed business policy. Only hashes of tokens are stored; never log tokens. Email provider account and sender domain are not known to be ready.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account and current email only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B24",
+            "B35",
+            "B49",
+            "B53"
+          ],
+          "acceptance": [
+            "A17",
+            "A31",
+            "A48"
+          ]
+        },
+        "responses": {
+          "202": {
+            "description": "Identical generic response regardless of email availability, verification state or delivery eligibility; no token is returned."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/email-verification/completions": {
+      "post": {
+        "operationId": "completeOwnEmailVerification",
+        "description": "The authenticated account submits the token bound to that account and its current email. Invalid, expired, reused or mismatched tokens are rejected without changing state. Successful confirmation changes only the email_verified state; no account or session is created. Changing the email invalidates prior verification and outstanding tokens.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account and current email only"
+        },
+        "x-traceability": {
+          "rules": [
+            "B24",
+            "B35",
+            "B49",
+            "B53"
+          ],
+          "acceptance": [
+            "A17",
+            "A31",
+            "A48"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerificationCompletion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Current email verified; no account or session created."
+          },
+          "400": {
+            "description": "Invalid, expired, reused or mismatched token; verification state unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session",
+        "description": "Design choice: secure, HttpOnly, SameSite cookie; actual session policy is not implemented."
+      }
+    },
+    "parameters": {
+      "MemberId": {
+        "name": "memberId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "StaffId": {
+        "name": "staffId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Request rejected; no unintended account or profile changes. Authentication and recovery responses must not reveal account existence.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "EmergencyContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
+      "MemberRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "emergencyContact": {
+            "$ref": "#/components/schemas/EmergencyContact"
+          },
+          "registrationConsent": {
+            "type": "boolean",
+            "const": true,
+            "description": "Distinct consent to registration processing; legal wording and basis require validation."
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "photo": {
+            "type": "string",
+            "description": "Optional photo reference; no document copy."
+          }
+        },
+        "required": [
+          "name",
+          "dni",
+          "phone",
+          "emergencyContact",
+          "registrationConsent"
+        ]
+      },
+      "MemberProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "emergencyContact": {
+            "$ref": "#/components/schemas/EmergencyContact"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "dni",
+          "phone",
+          "emergencyContact"
+        ]
+      },
+      "ProfileUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "emergencyContact": {
+            "$ref": "#/components/schemas/EmergencyContact"
+          }
+        },
+        "required": []
+      },
+      "OwnProfileUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "emergencyContact": {
+            "$ref": "#/components/schemas/EmergencyContact"
+          }
+        },
+        "required": []
+      },
+      "DniCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "dni",
+          "reason"
+        ]
+      },
+      "StaffCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Admin",
+              "Reception",
+              "Trainer"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "role"
+        ]
+      },
+      "MemberLogin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "dni",
+          "password"
+        ]
+      },
+      "StaffLogin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "Activation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "dni",
+          "code",
+          "password"
+        ]
+      },
+      "IdentityCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "originalDocumentChecked": {
+            "type": "boolean",
+            "const": true,
+            "description": "Original document and person match the profile; no image retained by default."
+          }
+        },
+        "required": [
+          "originalDocumentChecked"
+        ]
+      },
+      "RecoveryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "RecoveryCompletion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "PasswordChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "MedicalUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "information": {
+            "type": "string"
+          },
+          "medicalConsent": {
+            "type": "boolean",
+            "const": true,
+            "description": "Confirms the member's medical consent, distinct from registration consent; legal basis and wording require validation."
+          }
+        },
+        "required": [
+          "information",
+          "medicalConsent"
+        ]
+      },
+      "MedicalInformation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "information": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "medicalConsent": {
+            "type": "boolean",
+            "description": "Consent distinct from registration consent; legal basis and wording require validation."
+          }
+        },
+        "required": [
+          "information",
+          "medicalConsent"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "IssuedActivation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dni": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "memberId",
+          "dni",
+          "code",
+          "expiresAt"
+        ]
+      },
+      "IssuedMemberRecovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "memberId",
+          "token",
+          "expiresAt"
+        ]
+      },
+      "IssuedStaffRecovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "staffId",
+          "token",
+          "expiresAt"
+        ]
+      },
+      "StaffCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "staffId"
+        ]
+      },
+      "EmailVerificationCompletion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "token"
+        ]
+      }
+    }
+  }
+}

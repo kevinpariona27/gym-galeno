@@ -9,6 +9,7 @@ Planning baseline for a single-location gym in Peru, combining a real pilot with
 2. Read [architecture](docs/architecture.md): proposed implementation, not an approved deployment.
 3. Read [permission matrix](docs/permissions.md): confirmed, proposed and unresolved action-by-role policies.
 4. Read [delivery plan](docs/delivery-plan.md): implementation order, checks and unresolved decisions.
+5. Read the [U2 identity contract guide](docs/api/README.md) and OpenAPI before identity behavior.
 
 ## Status
 
@@ -17,7 +18,7 @@ Planning baseline for a single-location gym in Peru, combining a real pilot with
 | Business scope | Initial baseline captured; open questions are explicit |
 | Architecture | Proposed |
 | Application and infrastructure | No business application or cloud resources; empty TypeScript workspace scaffolds only |
-| Tests | Local tooling and documentation checks exist; no business acceptance tests implemented |
+| Tests | 14 tooling, contract and validator tests passed; no business runtime acceptance tests implemented |
 | Dependencies | Exact versions installed with `package-lock.json`; clean `npm ci` and independent verification passed; npm reported 0 vulnerabilities |
 | Git | Local branch `feature/local-foundation`; specification baseline commit `a57fe63`; no remote configured |
 | Cloudflare account access | Not verified |
@@ -35,6 +36,7 @@ Use Node.js 24.21.0 (the version in `.node-version`) and npm 11.19.0, observed l
 ```sh
 npm test
 npm run check:docs
+npm run check:api
 npm run typecheck
 npm run build
 npm run wrangler:version
@@ -42,7 +44,7 @@ npm run wrangler:version
 
 `build` compiles empty TypeScript scaffolds in `apps/web`, `apps/api` and `packages/db`. It does not produce a deployable website, Worker API, database schema or migrations. React/Vite/Hono/Drizzle behavior is deferred to its own delivery. No login or cloud credentials are needed for these local tooling checks.
 
-Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0 and Workers types 5.20261203.1. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed. Native review was approved and acknowledged for the U1 tooling candidate, committed as `01f5a67`.
+Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0, Workers types 5.20261203.1 and Redocly CLI 2.87.0 for OpenAPI validation. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed. Native review was approved and acknowledged for the U1 tooling candidate, committed as `01f5a67`.
 
 `.atl`, dependency/build outputs, `.env*` (except `.env.example`) and `.dev.vars*` are ignored. Never add credentials or production data to tracked files.
 
@@ -52,4 +54,4 @@ The user-provided gym project document is the initial source. Subsequent explici
 
 ## Next step
 
-U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. Next is the OpenAPI contract for U2, before identity behavior is implemented. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) is now authored and locally validated; independent verification/review is pending. Identity behavior remains unimplemented. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.

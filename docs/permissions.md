@@ -1,6 +1,6 @@
 # Action-by-role permission matrix
 
-Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.6: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
+Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.7: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
 
 | Action | Admin | Reception / Cashier | Trainer | Member | Basis |
 | --- | --- | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
 | Correct a member's DNI | C | N | N | N | B53: with reason |
 | Access member medical information | C | N | C: assigned | C: own | B55 |
+| Create/update member medical information | C | N | N | C: own | B76: separate medical consent and audited changes |
 | Open / close daily cash | C | C | N | N | B27, blind close under B34, B60 |
 | See expected cash while a session is open | N | N | N | N | B34, B60 |
 | Record confirmed member payment | C | C | N | N | B07, B10 |

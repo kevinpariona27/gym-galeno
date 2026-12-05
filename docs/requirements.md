@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.6 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.7 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -83,8 +83,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B73 | Accepted recommendation, legal validation pending | Retention: personal data of members inactive for 2 years is anonymized; financial and audit records are kept 5 years; backups expire after 30 days. Consent is a recorded checkbox with policy version and timestamp; medical data needs a separate explicit consent. Periods must be confirmed by legal validation before production | "tu decide todo automticamnete lo recomendado" |
 | B74 | Accepted recommendation | Backups: a scheduled job exports D1 and copies R2 daily to an encrypted backup bucket and to an external S3-compatible provider in a separate account, with 30-day lifecycle. Restore drill before launch and every quarter | "tu decide todo automticamnete lo recomendado" |
 | B75 | Accepted recommendation, account pending | Transactional email provider is Resend. Creating its account and verifying a sender domain needs the owner's action | "tu decide todo automticamnete lo recomendado" |
+| B76 | Confirmed | Only the member (own records) and administrator may create/update optional medical information, with separate medical consent and audited changes; assigned trainers remain read-only and reception has no access | "Socio y administrador — recomendado" |
 
 ## Revision history
+
+- v0.7 resolves medical-data write authorization (B76/A57): member-own and administrator may write with consent/audit; trainer access remains assigned-member read-only and reception remains denied. All other v0.6 policies are preserved.
 
 - v0.6 accepts the recommended default for every remaining open decision (B48–B75), per the user's instruction "tu decide todo automticamnete lo recomendado". Legal validation (B73), the email account (B75) and production approval still need real-world action.
 - v0.5 resolves Daily semantics under B03 (local calendar day, not rolling hours) and replaces Weekly with Traveler (3 days per week). B45 sets Daily S/7, Traveler S/30, Monthly S/70 and derives Quarterly/Annual prices from monthly × months with the B31 discount.
@@ -192,6 +195,7 @@ All amounts below are illustrative, not configured plan prices.
 | A54 | B69, B70 | Reception dashboard shows today's attendance and no money; trainer sees only assigned members; only administrator reads audit history or changes prices; an existing sale keeps its price after a change |
 | A55 | B71 | API responses are not present in the service-worker cache; disconnecting shows the banner |
 | A56 | B73, B74 | Synthetic member inactive 2 years is anonymized while payments remain; a restore from the external copy into an isolated database reproduces records; backups older than 30 days are gone |
+| A57 | B55, B73, B76 | Member may create/update own medical data and administrator may correct it only with separate medical consent and change audit; trainer/reception or another member cannot write; denial leaves medical records unchanged |
 
 ## Verification contract
 

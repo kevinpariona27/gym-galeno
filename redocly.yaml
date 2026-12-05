@@ -1,0 +1,3 @@
+rules:
+  struct: error
+  no-unresolved-refs: error

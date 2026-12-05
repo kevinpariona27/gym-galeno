@@ -15,6 +15,7 @@ test('private workspaces and exact local toolchain', () => {
   assert.equal(root.engines.npm, '>=10');
   assert.deepEqual(root.devDependencies, {
     '@cloudflare/workers-types': '5.20261203.1',
+    '@redocly/cli': '2.87.0',
     typescript: '7.0.2',
     wrangler: '4.171.0'
   });
@@ -28,8 +29,9 @@ test('private workspaces and exact local toolchain', () => {
 test('local scripts and TypeScript project references are wired', () => {
   const root = json('package.json');
   assert.deepEqual(root.scripts, {
-    test: 'node --test tests/tooling.test.mjs',
+    test: 'node --test tests/*.test.mjs',
     'check:docs': 'node scripts/check-docs.mjs',
+    'check:api': 'node scripts/check-api.mjs',
     typecheck: 'tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/db',
     build: 'tsc -b --pretty false',
     'wrangler:version': 'wrangler --version'
@@ -49,8 +51,8 @@ test('documentation checker validates current links and baseline coverage', () =
   const result = spawnSync(process.execPath, ['scripts/check-docs.mjs'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
-  assert.match(result.stdout, /B: 75, P: 8, A: 56/);
-  assert.match(result.stdout, /delivery coverage: 56/);
+  assert.match(result.stdout, /B: 76, P: 8, A: 57/);
+  assert.match(result.stdout, /delivery coverage: 57/);
 });
 
 test('documentation checker rejects missing links, undefined IDs and missing coverage', t => {

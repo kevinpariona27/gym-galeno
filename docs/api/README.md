@@ -1,0 +1,60 @@
+# U2 identity contract
+
+[identity.openapi.json](identity.openapi.json) defines the proposed U2 HTTP interface before behavior implementation. It is OpenAPI 3.1 JSON with a relative `/api/v1` server, reusable schemas/responses and explicit operation-level role, ownership and requirement/acceptance metadata.
+
+## Review path
+
+1. Read the contract alongside the [permission matrix](../permissions.md) and [requirements v0.7](../requirements.md).
+2. Review authentication, non-enumeration, profile field boundaries and medical consent/access separately.
+3. Run the local validation and tests below.
+4. Implement behavior only after contract review; passing schema checks is not proof of runtime security.
+
+## Scope
+
+The 18 operations cover member registration, administrator-created staff, member activation, member/staff login, recovery, own password changes, own-current-email verification, profiles, administrator-only DNI correction and protected medical reads/writes.
+
+- No public member/staff signup, HTTP bootstrap or sole-administrator recovery route.
+- Member login uses DNI; staff login uses email.
+- Emergency contact requires name and phone; relationship is optional.
+- Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
+- Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
+- Error descriptions and metadata specify expectations; no handler, database constraint, mail delivery, session store or operator CLI is implemented here.
+
+## Credential lifecycle
+
+Authorized in-person activation/recovery issuance returns a target-bound credential and expiry to the issuing staff caller. Sensitive responses require no-store handling; plaintext credentials are not logged or stored server-side. The contract does not deliver real credentials yet.
+
+Staff creation returns `staffId`. Administrator-assisted recovery for that staff account supplies the token used to establish the first password through the existing completion flow; there is still no HTTP bootstrap/sole-admin recovery.
+
+Both email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
+
+## Local commands
+
+```sh
+npm ci
+npm run check:api
+npm test
+npm run check:docs
+npm run typecheck
+npm run build
+```
+
+The project-local validator is pinned to `@redocly/cli` 2.87.0. `check:api` has no download/network fallback and fails if the local CLI is absent. Optional input:
+
+```sh
+npm run check:api -- tests/fixtures/openapi/valid-3.1.json
+```
+
+Positive/negative fixture tests execute the same public command: the valid 3.1 nullable type array passes; invalid schema, invalid version and unresolved references must return nonzero with diagnostics. This is empirical coverage of these cases, not certification of every OpenAPI/JSON Schema feature.
+
+The complete tooling suite currently has 14 tests. Existing workspace pin/configuration and documentation rejection checks remain included. API contract assertions inspect the public specification, not nonexistent endpoint responses.
+
+## Readiness and limits
+
+- Initial contract, fixture validation, typecheck and empty-scaffold build passed on Node 24.21.0/npm 11.19.0.
+- Independent verification and native review remain pending for this unit.
+- U1 builds are still empty TypeScript scaffolds, not deployable applications.
+- Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
+- Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.
+
+See [task evidence](../../odd/tasks/identity-contracts.md) for the exact authorized scope and observed checks.
