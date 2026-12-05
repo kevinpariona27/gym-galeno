@@ -18,7 +18,7 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation and member sign-in. Profile editing, medical data, email, and sole-admin operator recovery remain future work.
+- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation, member sign-in and member own-profile editing. Staff profile editing, medical data, email delivery and sole-admin operator recovery remain future work.
 
 ## Credential lifecycle
 
@@ -30,7 +30,9 @@ For local member onboarding, apply the local migrations first (see the [operator
 
 The code expires after 72 hours, is single-use, locks after five failed attempts, and is replaced on reissue. Member login locks for 15 minutes after five failures and uses an opaque, hashed-at-rest session in a separate store from staff. A member session cannot authorize staff operations. Use only synthetic data in the local development flow; it does not validate legal consent or production readiness.
 
-Both email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
+A member can use the sign-in cookie on `PATCH /me/profile` to edit their own phone, email or emergency contact; omit fields to keep their values. A supplied contact requires both name and phone. The endpoint does not accept DNI or medical data. Changing the email clears its verification in the same write as the profile change. Migration `0005` adds the generation that future verification tokens must match, so changing away from and back to an address will not re-enable older tokens. This operation does not issue or send verification messages.
+
+Both contracted email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
 
 ## Local commands
 
@@ -59,7 +61,7 @@ The suite covers public local CLI/Worker lifecycle and concurrency, tooling conf
 - Independent verification identified B1–B3; one correction batch and a focused recheck resolved all three. Native review approved/acknowledged the candidate committed as `c040d90`.
 - R3-001 staff identity provenance is resolved in requirements v0.8 (B77/A58): staff creation and first-admin bootstrap require an 8-digit Peruvian DNI, retained for authorized original-document checks. The local staff slice enforces the original-document/DNI check and completed independent/native review in `1cd9be3`.
 - Build emits a local Worker bundle; no frontend or complete U2 application is delivered. Member registration/issuance passed native review; native review of member activation/sign-in was declined for that candidate. Independent checks and the full serial suite passed locally for all four member operations.
-- This is loopback-only. No member-authenticated business endpoint consumes member sessions yet. Staff and member login use the same cookie name and path, so the latest sign-in replaces the browser cookie. Before external exposure, review request limits, abuse controls, multi-role browser behavior and activation response privacy.
+- This is loopback-only. The member own-profile route consumes member sessions; it never accepts staff sessions. Staff and member login use the same cookie name and path, so the latest sign-in replaces the browser cookie. Before external exposure, review request limits, abuse controls, multi-role browser behavior and activation response privacy.
 - Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
 - Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.
 

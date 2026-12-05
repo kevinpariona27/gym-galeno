@@ -3,6 +3,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { hashPassword, validNewPassword, verifyPassword } from '@gym/db';
 import { registerMemberRoutes } from './member-onboarding.js';
+import { registerMemberProfileRoute } from './member-profile.js';
 
 type Bindings = { DB: D1Database };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -196,6 +197,7 @@ app.post('/api/v1/sessions/staff', async c => {
   return c.body(null, 204);
 });
 registerMemberRoutes(app, authenticate, clock);
+registerMemberProfileRoute(app, clock);
 return app;
 }
 const app = createStaffIdentityApp();
