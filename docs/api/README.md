@@ -58,7 +58,8 @@ The suite covers public local CLI/Worker lifecycle and concurrency, tooling conf
 - Initial contract, fixture validation, typecheck and empty-scaffold build passed on Node 24.21.0/npm 11.19.0.
 - Independent verification identified B1–B3; one correction batch and a focused recheck resolved all three. Native review approved/acknowledged the candidate committed as `c040d90`.
 - R3-001 staff identity provenance is resolved in requirements v0.8 (B77/A58): staff creation and first-admin bootstrap require an 8-digit Peruvian DNI, retained for authorized original-document checks. The local staff slice enforces the original-document/DNI check and completed independent/native review in `1cd9be3`.
-- Build now emits a local Worker bundle; no frontend or complete U2 application is delivered.
+- Build emits a local Worker bundle; no frontend or complete U2 application is delivered. Member registration/issuance passed native review; native review of member activation/sign-in was declined for that candidate. Independent checks and the full serial suite passed locally for all four member operations.
+- This is loopback-only. No member-authenticated business endpoint consumes member sessions yet. Staff and member login use the same cookie name and path, so the latest sign-in replaces the browser cookie. Before external exposure, review request limits, abuse controls, multi-role browser behavior and activation response privacy.
 - Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
 - Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.
 
