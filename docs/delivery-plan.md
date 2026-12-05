@@ -1,0 +1,82 @@
+# Implementation preparation and delivery plan
+
+Implement vertical slices in order; every business decision is settled as of v0.6. This is a proposed backlog, not work completed or permission to publish/deploy. Business baseline: v0.6.
+
+## Current authorization
+
+The user requested continued planning and allowed necessary installations: "continua y si necesitas realiza instalaciones tienes mi permiso". Subsequent business/technical instructions update the specifications. The subsequent user reply "continuemos" accepted local U1 preparation: Git, workspace scaffolding, pinned development dependencies and tooling checks. This is not authorization for business implementation, external resource creation, push, pull request, paid resource or production operations.
+
+## Ordered work units
+
+| Unit | Outcome | Acceptance references | Entry condition |
+| --- | --- | --- | --- |
+| U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks | Approve implementation start; select supported package/runtime versions |
+| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48 | U1 done; email account (B75) needed only for email recovery |
+| U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50 | U2 done |
+| U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51 | U3 done |
+| U5 | Signed dynamic QR/DNI check-in and audit | A06, A11, A12, A19, A20, A35, A38, A44, A45 | U3 done |
+| U6 | Exercise catalog, templates and personalized assignments | A13–A15, A32, A53 | U2 done |
+| U7 | Member PWA, training/history/timer and expiry exception | A15–A17, A32, A33, A38, A52, A55 | U5, U6 done |
+| U8 | Metrics, backups/restoration, privacy readiness and academic delivery | A39, A40, A54, A56 plus end-to-end demo and B72 targets | Legal validation (B73), backup provider account (B74), production approval |
+
+Every implemented API operation needs OpenAPI first (B38). Resolve its cells in the [permission matrix](permissions.md) before implementing authorization. UI and API use the finished contract; tests stay with behavior. UI delegation follows the project's frontend routing preference.
+
+## Confirmed revision decisions
+
+- v0.6: the user accepted every recommended default (B48–B75): activation/recovery timing, lockouts, profile and medical-data access, payment edge cases, cash float, edit windows, session auto-close, dashboards, retention, backups and Resend.
+- Check-in: reception scans a signed QR valid 60 s and consumed on first use, seeing the member's photo; DNI fallback with physical document check under the same rules.
+- Daily uses the local calendar day (America/Lima): start date only.
+- Catalog is Daily S/7, Traveler S/30 (one calendar month, max 3 entry days per Monday–Sunday week, no carry-over), Monthly S/70, Quarterly S/189, Annual S/672. There is no Weekly plan. Fixed quarterly/annual discounts are 10%/20% over monthly × months.
+- Manual discounts are administrator-only with a reason, capped at 15% of list price, and never stack with fixed discounts (the larger one applies).
+- Cancellation is administrator-only, immediate, records date, reason and actor, voids the unpaid balance and issues no refund. Freezing remains excluded.
+- Blind cash count precedes expected-value disclosure; absolute difference greater than S/10 requires justification. +S/10 and -S/10 do not exceed the threshold. Closed sessions are immutable.
+- Member profile requires name, unique DNI, phone and emergency contact person; photo, birth date and medical data remain optional. Verified email is needed for email recovery, not DNI login.
+- Own-workout editing is limited to the last 7 days; assigned trainers may edit workouts of any age with change history. Trainer-wide access was not separately approved.
+- An already-started workout may finish after membership expiry. This revises the former blanket write restriction, not entry eligibility.
+- Offline queue was explicitly rejected: connection required, clear banner, no offline payment/check-in confirmation or automatic write replay.
+- First administrator uses command/seed and must change a temporary password; recovery tokens are single-use and expire after 30 minutes, consistent with the accepted v0.6 defaults.
+- Daily backups, 30-day retention, external copy and restoration evidence are delivery requirements, not completed infrastructure.
+
+## Remaining actions outside the specs
+
+The v0.6 business policies and accepted technical defaults are settled (B48–B75). Implementation still selects compatible package/runtime versions and verifies platform constraints; that does not reopen business decisions. External readiness also requires:
+
+- **Legal validation (B44, B73):** confirm consent text, retention periods and medical-data handling against Peruvian law (Ley 29733 and its regulation) before production. This plan makes no compliance claim.
+- **Accounts:** Resend account and verified sender domain (B75); external S3-compatible backup account (B74); Cloudflare account access and resources. Each needs the owner's action and explicit approval for any paid resource.
+- **Measurement (B72):** performance targets are verified with real measurements in a test environment, never claimed in advance.
+- **Production approval:** deploying, publishing and migrating production data each need explicit authorization.
+
+## First-administrator lifecycle
+
+B40 confirms command/seed provisioning and a temporary password changed at first login, not a public endpoint. Proposed safeguards:
+
+1. An authorized operator verifies the target environment and that initial bootstrap is appropriate.
+2. Provision a unique temporary secret securely; do not ship a default password or log credentials.
+3. Require password change before ordinary privileged actions.
+4. Prevent repeated bootstrap from creating/overwriting administrators; preserve a non-secret audit event.
+5. Keep sole-administrator recovery separate, with explicit owner/identity checks; never grant reception a bypass or silently rerun bootstrap.
+
+No command, administrator, secret or recovery artifact has been created. Tooling is an operator CLI (B50) built in U2.
+
+## Verification strategy
+
+- Documentation: local links, unique IDs/references, revision consistency and a fully decided permission matrix. No meaningful RED/GREEN exists for passive prose.
+- Implementation: failing public-interface tests first, then focused checks and applicable suite. OpenAPI and permission matrix precede behavior code.
+- Denials: verify status/body plus unchanged visible data, balances, movements and counters.
+- Finance: fixed/manual discounts, centimo rounding, partial payments, method separation, blind-count disclosure boundaries, ±S/10 threshold and immutable-close adjustments.
+- Membership: exclusive end, inclusive debt deadline, leap years/month ends, Daily calendar-day semantics, Traveler weekly entry limit and local midnight.
+- Access: concurrent scans, signature/expiry/replay, no privileged bypass and online-only behavior.
+- Training: seven-day boundaries, assignment scope, field-level audit, in-progress expiry completion and no new session while blocked.
+- Identity/security: profile uniqueness, optional data, role/ownership isolation, first-login change, expiring/single-use recovery and private files.
+- Backups/privacy: isolated restore with synthetic data, independent-copy/retention evidence and approved privacy criteria before production.
+- Security, concurrency, dependency/CI and production-data changes require independent verification when implemented. No tests may mutate live data.
+
+## Academic demo
+
+Register member and payment; show membership/balance; first QR entry succeeds and second daily entry fails; member records sets in a personalized routine; show audit, verified backup restore and actual measured results. Use synthetic data and never claim unmeasured latency, zero costs or legal certification.
+
+## Completion criteria
+
+Planning baseline is complete when confirmed rules, proposals, remaining external actions and delivery order are reviewable and internally linked.
+
+Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. No application tests, build, backup, migration or deployment have run in this documentation phase.

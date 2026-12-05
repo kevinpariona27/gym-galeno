@@ -1,0 +1,46 @@
+# Action-by-role permission matrix
+
+Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.6: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
+
+| Action | Admin | Reception / Cashier | Trainer | Member | Basis |
+| --- | --- | --- | --- | --- | --- |
+| Register member | C | C | N | N | B22: no public signup |
+| Issue member activation after identity check | C | C | N | N | B25, B28, B48 |
+| Assist member recovery after identity check | C | C | N | N | B24, B28 |
+| Create staff account | C | N | N | N | B26 |
+| Authorize assisted staff recovery | C | N | N | N | B30, B51; sole-admin recovery is operator CLI (B50) |
+| Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
+| Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
+| Correct a member's DNI | C | N | N | N | B53: with reason |
+| Access member medical information | C | N | C: assigned | C: own | B55 |
+| Open / close daily cash | C | C | N | N | B27, blind close under B34, B60 |
+| See expected cash while a session is open | N | N | N | N | B34, B60 |
+| Record confirmed member payment | C | C | N | N | B07, B10 |
+| Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
+| Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
+| Change a debt payment deadline | C | N | N | N | B59: with reason |
+| Set or change catalog prices | C | N | N | N | B70: new sales only |
+| Cancel membership without refund | C | N | N | N | B33, B58 |
+| Approve exceptional expired/debt entry | N | N | N | N | B17 |
+| Operate check-in scanner | C | C | N | N | B46; member only displays QR |
+| Record DNI check-in after physical document check | C | C | N | N | B47 |
+| Assign or change a member's trainer | C | C | N | N | B68 |
+| Manage exercise catalog | C | N | C | N | B67 |
+| Manage templates | C | N | C: own templates | N | B67 |
+| Manage assigned member routine | C | N | C: assigned | N | B15, B18 |
+| Edit own workout within 7 local days | N | N | N | C: own, not while blocked | B36, B63 |
+| Edit workout of any age | C | N | C: assigned | N | B36, B64 |
+| View own history / balance while blocked | N | N | N | C | B21 |
+| Start training after expiry / overdue block | N | N | N | N | B21, B17 |
+| Finish already-started session after expiry or new debt | N | N | N | C: own, max 4 h | B37, B65 |
+| View dashboards | C: all | C: today's attendance | C: assigned members | N | B69 |
+| View audit history | C | N | N | N | B70 |
+| Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
+
+## Enforcement and review
+
+Server-side checks cover both role and record ownership (`assigned`, `own`). One account has one role (B54); a staff member who trains uses a separate member profile.
+
+Blindness during cash counting covers every endpoint that could reveal expected cash or financial reports while a session is open, not just one label (B60).
+
+Before implementing an operation, link its row to the OpenAPI operation, its authorization errors and its acceptance scenarios. This table does not assert that any permission has been implemented or verified.

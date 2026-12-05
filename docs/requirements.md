@@ -1,0 +1,198 @@
+# Requirements baseline
+
+Version 0.6 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+
+## Scope and evidence
+
+Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided by the user. It includes operations, access, training, a mobile-first PWA, dashboards, Cloudflare infrastructure and an academic presentation.
+
+| ID | Status | Requirement | User decision evidence |
+| --- | --- | --- | --- |
+| B01 | Confirmed | Real pilot and academic deliverable; one gym, one location | "Piloto real + entrega académica"; "Un gimnasio y una sede" |
+| B02 | Confirmed | Peru; PEN (S/); local business dates use America/Lima | "peru soles sona horaria de ayacucho o lima" |
+| B03 | Confirmed revision | The five plans are Daily, Traveler, Monthly, Quarterly and Annual; this replaces the former 1/2/3/6/12-month catalog. Monthly, quarterly and annual periods use calendar months. Daily uses local calendar days in America/Lima and covers only its start date. There is no Weekly plan; it is replaced by the Traveler plan ("Viajero"), valid for one calendar month like Monthly and limited to 3 entry days per local Monday–Sunday week; the count resets each Monday and unused days do not carry over | "Precios de los 5 planes: Diario, Semanal, Mensual, Trimestral y Anual."; "Días calendario (Recomendado)"; "ay plan viajero que esta 30 3 dias a la semana , no ay plan semanal"; "Un mes (Recomendado)"; "Lunes a domingo (Recomendado)" |
+| B04 | Confirmed | Reception chooses start date, default today, allowing future dates | "Fecha elegida por recepción — recomendado" |
+| B05 | Confirmed | Membership end is exclusive; for month-based plans, adjust an unavailable target day to the last day of that month | "Al comenzar el 10 de febrero — recomendado"; selected calendar-month option |
+| B06 | Confirmed | Renewals preserve remaining days; expired memberships start on the date agreed with reception | "Conservar días pendientes — recomendado" |
+| B07 | Confirmed | Manual payments; partial payments create an outstanding balance | "Registro manual de cobros"; "Permitir pagos parciales" |
+| B08 | Confirmed | Reception sets a payment deadline; overdue debt blocks access after that local date | "Fecha límite de pago — recomendado" |
+| B09 | Confirmed | Payment methods are cash, Yape and Plin | "Efectivo"; "Yape / Plin" |
+| B10 | Confirmed | Reception verifies digital funds in the gym account and records the operation reference | "Recepción verifica y confirma — recomendado" |
+| B11 | Confirmed | One shared cash session per day; identify the actor of each movement | "Una caja por día" |
+| B12 | Confirmed | Only administrators reverse erroneous payments, with a reason and preserved history | "Administrador revierte con motivo — recomendado" |
+| B13 | Confirmed | Post-close corrections use the next open cash session without rewriting the previous close | "Ajuste en la siguiente caja abierta — recomendado" |
+| B14 | Confirmed exclusion | No real refunds and no membership freezing in MVP | "No, fuera del MVP"; "Sin pausas en la primera versión" |
+| B15 | Confirmed | Trainers manage only their assigned members | "Solo sus socios asignados — recomendado" |
+| B16 | Confirmed | At most one authorized entry per member per local calendar day | "Solo una vez al día" |
+| B17 | Confirmed | No manual exceptions for expired membership or overdue debt | "Sin excepciones en el MVP — recomendado" |
+| B18 | Confirmed | Templates produce independently customizable member routines | "Plantillas y personalización — recomendado" |
+| B19 | Confirmed | Routine sessions use sequential days rather than weekdays | "Día 1, Día 2, Día 3… — recomendado" |
+| B20 | Confirmed | Record actual weight and repetitions per set | "Peso y repeticiones por serie — recomendado" |
+| B21 | Confirmed revision | Expired or overdue-blocked members may view history and balance, not start new training. Finishing a session after membership expiry is an explicit exception under B37; blocked members cannot edit history (B63) | "Consultar historial y saldo — recomendado"; "se deja terminar la sesión" |
+| B22 | Confirmed | Reception or administrator registers members; no public member signup | "Recepción o administrador — recomendado" |
+| B23 | Confirmed | Member login uses DNI and password | "DNI y contraseña" |
+| B24 | Confirmed | Recovery supports verified email and in-person assistance | "Ambas alternativas" |
+| B25 | Confirmed | Reception delivers an expiring, single-use activation code in person; the member uses DNI and the code to choose a password without requiring email | "Código presencial — recomendado" |
+| B26 | Confirmed | Staff accounts are created by the administrator and use email/password; members retain DNI/password login | "Correo y contraseña — recomendado" |
+| B27 | Confirmed | Reception and administrator may open and close the daily cash session; attribute each action to its actor; only administrator reverses payments | "Recepción y administrador" |
+| B28 | Confirmed | For member activation or assisted recovery, reception checks the original document photo and data against the person and member profile; no document copy is stored by default | "Documento original y coincidencia — recomendado" |
+| B29 | Confirmed exclusion | Member registration and login support only Peruvian DNI in MVP; other identity documents are out of scope | "Solo DNI peruano" |
+| B30 | Confirmed | Only administrator authorizes in-person recovery of staff accounts; reception cannot reset trainer, reception or administrator accounts; sole-administrator recovery requires a separate procedure | "Solo administrador — recomendado" |
+| B31 | Confirmed | Quarterly fixed discount is 10%; annual fixed discount is 20%; base prices and discount reference amounts are not supplied | "trimestral −10 %, anual −20 %" |
+| B32 | Confirmed revision | Only administrator applies manual discounts, with recorded reason. Cap is 15% of the list price (monthly × months for Quarterly/Annual). Manual and fixed discounts do not stack: Quarterly/Annual use the manual discount only when it exceeds the fixed one | "Los descuentos manuales solo los aplica un administrador"; "Tope 15 %, no se suma (Recomendado)" |
+| B33 | Confirmed revision | Only administrator cancels, with reason. Cancellation records canceled status, date, reason and actor and takes effect immediately (no entry from that moment). The membership's unpaid balance is voided and kept in history, not collected; no refund; freezing remains excluded | "la membresía queda en estado cancelada con la fecha, el motivo y quién la canceló"; "Solo admin; deuda se anula (Recomendado)"; "Mantenerlo fuera del MVP — recomendado" |
+| B34 | Confirmed | Cashier submits a blind cash count; system then stores counted minus expected; absolute difference greater than S/10 requires justification; closes are immutable and corrections are new adjustments | "sin ver lo que espera el sistema"; "Sí, diferencia absoluta mayor a S/ 10"; "Un cierre no se edita" |
+| B35 | Confirmed | Member name, unique DNI, phone and emergency contact person are required; verified email is required only for email recovery; photo, birth date and medical information are optional | "nombre, DNI (único), teléfono y una persona de contacto para emergencias"; "La foto, la fecha de nacimiento y los datos médicos son opcionales." |
+| B36 | Confirmed | Members may edit their workouts from the last 7 days; trainers may edit workouts of any age with change attribution. B15 assignment restriction remains (B64); boundary and blocked-member rule in B63 | "el socio puede editar solo los de los últimos 7 días. El entrenador puede editar cualquiera, y queda registrado quién cambió qué." |
+| B37 | Confirmed revision | A workout already in progress may finish after membership expiry; eligibility is checked on entry, not stopped mid-session | "se deja terminar la sesión. El control se hace al entrar (con el QR), no a mitad de la sesión." |
+| B38 | Confirmed design requirement | Write OpenAPI before behavior implementation and an explicit per-action role matrix; retain Admin, Reception/Cashier, Trainer and Member experiences | "Recomiendo OpenAPI como contrato, escrito antes de programar."; "Armá una tabla con cada acción y cada rol." |
+| B39 | Confirmed revision | QR is dynamically signed, valid for 60 seconds and single-use: the first scan consumes it and any reuse is rejected. Server checks signature, expiry, consumption and current eligibility including B08/B16 and the Traveler weekly limit. Signing uses HMAC-SHA256 (architecture) | "un token dinámico y firmado (JWT o HMAC) que se renueva cada 30–60 segundos"; "60 s, un solo uso (Recomendado)" |
+| B40 | Confirmed design requirement | First administrator is provisioned by operator command or seed, never public endpoint; unique temporary password must be changed on first login | "se crea con un comando o seed del servidor, nunca con un endpoint público"; "contraseña temporal que hay que cambiar en el primer inicio de sesión" |
+| B41 | Confirmed design range | Account recovery uses a single-use token expiring within 15–30 minutes; lifetime is 30 minutes (B48) | "un token de un solo uso que vence en 15–30 minutos" |
+| B42 | Confirmed exclusion | MVP requires connectivity, displays a clear offline banner and does not queue or approve payments/check-ins offline | "Requiere conexión — recomendado" |
+| B43 | Confirmed delivery requirement | Automatic daily backups, 30-day retention, a separately stored external copy and at least one demonstrated restoration | "backup diario automático con 30 días de retención y una copia fuera del servidor. Probá restaurarlo al menos una vez." |
+| B44 | Confirmed privacy objective; legal validation pending | Address Peruvian personal-data obligations, registration consent, sensitive-data encryption and a defined retention policy; the two-year example is not a selected retention period | "En Perú aplica la Ley 29733"; "pedí consentimiento al registrar al socio, cifrá los datos sensibles y definí un plazo de conservación" |
+| B45 | Confirmed | Monthly price is S/70. Fixed discounts apply to the equivalent monthly total: Quarterly S/189 (3 × 70 − 10%), Annual S/672 (12 × 70 − 20%). Daily is S/7. Traveler is S/30 | "70" (answer to the monthly-price question); "diario 7 soles ay plan viajero que esta 30 3 dias a la semana" |
+| B46 | Confirmed | Reception scans the member's QR with the app on a phone or tablet under their own staff session; the scanner shows the member's photo and name so reception confirms the person. No unattended kiosk | "Recepción con celular/tablet (Recomendado)" |
+| B47 | Confirmed | DNI check-in fallback: when the member has no phone, reception looks the member up by DNI, compares the physical document with the profile and records the entry. Same eligibility rules as QR (membership, overdue debt, one entry per day, Traveler limit); the attendance is marked as DNI entry | "Sí, recepción con DNI físico (Recomendado)" |
+| B48 | Accepted recommendation | Member activation code: 8 characters, valid 72 hours, single-use; 5 failed attempts lock it; reissuing invalidates the previous code. Recovery token lifetime is 30 minutes (within B41) | "tu decide todo automticamnete lo recomendado" |
+| B49 | Accepted recommendation | Login and recovery: 5 failed attempts lock the account for 15 minutes; responses never reveal whether a DNI or email exists | "tu decide todo automticamnete lo recomendado" |
+| B50 | Accepted recommendation | Bootstrap and sole-administrator recovery are operator CLI commands requiring infrastructure access; bootstrap refuses to run if any administrator exists; recovery issues a new temporary password and is audited. No in-app path exists | "tu decide todo automticamnete lo recomendado" |
+| B51 | Accepted recommendation | Assisted staff recovery requires the staff member in person with physical DNI, checked by an administrator against the staff record | "tu decide todo automticamnete lo recomendado" |
+| B52 | Accepted recommendation | Emergency contact requires name and phone; relationship is optional | "tu decide todo automticamnete lo recomendado" |
+| B53 | Accepted recommendation | Reception and administrator edit member profiles; DNI correction is administrator-only with reason; members may edit their own phone, email (re-verified) and emergency contact | "tu decide todo automticamnete lo recomendado" |
+| B54 | Accepted recommendation | One account has one role. Staff who also train use a separate member profile with DNI login | "tu decide todo automticamnete lo recomendado" |
+| B55 | Accepted recommendation | Medical information is encrypted and visible only to the member, the assigned trainer and the administrator; reception cannot see it | "tu decide todo automticamnete lo recomendado" |
+| B56 | Accepted recommendation | Manual discounts are whole percentages from 1 to 15. Any other computed amount rounds half-up to the centimo | "tu decide todo automticamnete lo recomendado" |
+| B57 | Accepted recommendation | Any overdue debt blocks entry regardless of which membership it belongs to. Each payment is applied to the membership chosen at payment time, defaulting to the oldest unpaid one. A renewal's months are counted from its own start date | "tu decide todo automticamnete lo recomendado" |
+| B58 | Accepted recommendation | Cancellation applies to one membership; scheduled future memberships are canceled separately, and the system warns when they exist | "tu decide todo automticamnete lo recomendado" |
+| B59 | Accepted recommendation | Zero and overpayments are rejected (no credit balance). Only administrator changes a debt deadline, with reason and audit | "tu decide todo automticamnete lo recomendado" |
+| B60 | Accepted recommendation | Opening cash: the opener counts and records the opening float. Expected cash = opening float + cash payments − cash adjustments. While a session is open, reception sees no expected amounts or financial reports | "tu decide todo automticamnete lo recomendado" |
+| B61 | Accepted recommendation | A post-close reversal updates the member balance and access immediately; its cash adjustment is recorded in the next open session (B13) | "tu decide todo automticamnete lo recomendado" |
+| B62 | Accepted recommendation | Yape/Plin operation references are unique per method; a duplicate reference is rejected | "tu decide todo automticamnete lo recomendado" |
+| B63 | Accepted recommendation | The 7-day member edit window covers workouts dated today and the previous 6 local dates. Editable: sets, weight, repetitions, duration and notes; not the date. Expired or overdue-blocked members cannot edit history (read-only under B21) | "tu decide todo automticamnete lo recomendado" |
+| B64 | Accepted recommendation | B15 stays: "cualquiera" in B36 means any age, not any member. Trainers edit only assigned members' workouts | "tu decide todo automticamnete lo recomendado" |
+| B65 | Accepted recommendation | The B37 in-progress exception also covers debt becoming overdue mid-session. A session auto-closes 4 hours after start; later writes are rejected | "tu decide todo automticamnete lo recomendado" |
+| B66 | Accepted recommendation | Exercise measurement types: weight × repetitions, repetitions only, and duration. Assigned routines are independent copies, so templates need no versioning. A new trainer sees the member's full history | "tu decide todo automticamnete lo recomendado" |
+| B67 | Accepted recommendation | Administrator and trainers manage the exercise catalog and templates; a trainer edits only templates they created | "tu decide todo automticamnete lo recomendado" |
+| B68 | Accepted recommendation | Administrator and reception assign or change a member's trainer; at most one trainer per member; having no trainer is allowed | "tu decide todo automticamnete lo recomendado" |
+| B69 | Accepted recommendation | Dashboards: administrator sees all indicators; reception sees today's attendance only; trainers see their assigned members' attendance and training. Collections (by method) and sales are separate; active members = unique members with a valid membership today; rejected attempts are shown apart from attendance | "tu decide todo automticamnete lo recomendado" |
+| B70 | Accepted recommendation | Only administrator views audit history and changes catalog prices; price changes apply to new sales only (P01) | "tu decide todo automticamnete lo recomendado" |
+| B71 | Accepted recommendation | The PWA caches only static assets, never API responses; the offline banner shows when the device is offline or a request fails for connectivity | "tu decide todo automticamnete lo recomendado" |
+| B72 | Accepted recommendation | Capacity target: up to 500 members and 5 simultaneous staff devices; check-in p95 server time under 500 ms, measured in a test environment. This is a target, not a guarantee | "tu decide todo automticamnete lo recomendado" |
+| B73 | Accepted recommendation, legal validation pending | Retention: personal data of members inactive for 2 years is anonymized; financial and audit records are kept 5 years; backups expire after 30 days. Consent is a recorded checkbox with policy version and timestamp; medical data needs a separate explicit consent. Periods must be confirmed by legal validation before production | "tu decide todo automticamnete lo recomendado" |
+| B74 | Accepted recommendation | Backups: a scheduled job exports D1 and copies R2 daily to an encrypted backup bucket and to an external S3-compatible provider in a separate account, with 30-day lifecycle. Restore drill before launch and every quarter | "tu decide todo automticamnete lo recomendado" |
+| B75 | Accepted recommendation, account pending | Transactional email provider is Resend. Creating its account and verifying a sender domain needs the owner's action | "tu decide todo automticamnete lo recomendado" |
+
+## Revision history
+
+- v0.6 accepts the recommended default for every remaining open decision (B48–B75), per the user's instruction "tu decide todo automticamnete lo recomendado". Legal validation (B73), the email account (B75) and production approval still need real-world action.
+- v0.5 resolves Daily semantics under B03 (local calendar day, not rolling hours) and replaces Weekly with Traveler (3 days per week). B45 sets Daily S/7, Traveler S/30, Monthly S/70 and derives Quarterly/Annual prices from monthly × months with the B31 discount.
+- v0.4 replaces the earlier catalog under B03; two- and six-month plans are no longer in MVP. Numeric prices were not supplied.
+- B36/B37 qualify the former blanket training-write block. Do not silently deny the newly approved in-progress expiry exception or silently allow other blocked writes.
+- Freezing remains excluded; offline queue was considered and explicitly rejected. The two-year anonymization period was an example, not an accepted value. The 15% manual cap was later explicitly accepted under B32 (v0.5).
+- A signed rotating QR cannot guarantee screenshots are unusable during the validity window; single-use consumption (B39) and reception's photo check (B46) cover that gap.
+- v0.5 also settles QR timing (60 s, single-use), scanner operator (reception) and DNI fallback (B46, B47).
+- Legal compliance and free email-provider capacity are not established by this planning document.
+
+## Source-document scope
+
+These items originate in the supplied document; their details are not all resolved:
+
+- Administrator, reception, trainer and member experiences.
+- QR-based or identity-document check-in and access auditing.
+- Exercise catalog with visual references, routine assignment and rest timer.
+- Administrative income, membership and attendance indicators.
+- Mobile-first PWA, Cloudflare deployment, GitHub CI/CD and academic documentation/demo.
+
+The source's freezing feature is superseded by B14. Its sub-100 ms, sub-second and sub-50 ms claims are inconsistent and are not accepted performance criteria. Zero operating cost is not guaranteed. Six weeks is a source estimate, not an agreed deadline.
+
+## Membership and money semantics
+
+- A partial payment does not override a future membership start date.
+- Membership validity, debt balance and account activation are separate concepts.
+- A debt payment deadline is inclusive in America/Lima; overdue blocking begins the following day.
+- Membership validity is start-inclusive and end-exclusive.
+- Reversing a mistaken payment is not a physical refund.
+- Yape and Plin collections do not increase physical drawer cash.
+- Debt allocation, multi-membership balances and scheduled renewals follow B57 and B58.
+
+## Proposed invariants — not additional confirmed business policy
+
+| ID | Recommendation |
+| --- | --- |
+| P01 | Retain the agreed sale price when a plan catalog price changes |
+| P02 | Preserve completed training history when templates or assignments change |
+| P03 | Store money as integer centimos; reject invalid amounts without partial writes |
+| P04 | Make related financial writes atomic and retry-safe |
+| P05 | Enforce daily attendance uniqueness even under concurrent scans |
+| P06 | Keep QR payloads free of DNI and personal data; validate access on the server |
+| P07 | Use expiring, single-use activation/recovery credentials; never expose existing passwords |
+| P08 | Invalidate previous sessions after credential recovery |
+
+## Acceptance scenarios
+
+All amounts below are illustrative, not configured plan prices.
+
+| ID | Rules | Scenario and expected result |
+| --- | --- | --- |
+| A01 | B03–B05 | One month from January 10: allow January 10 through February 9; deny from February 10 at 00:00 America/Lima |
+| A02 | B03, B05 | One month from January 31 in a non-leap year ends exclusively on February 28; access ends at the start of that date |
+| A03 | B06 | Early renewal starts at the current exclusive end; no remaining days are discarded and periods do not overlap |
+| A04 | B04, B07 | Payment for a future-start membership records funds and balance but does not authorize early entry |
+| A05 | B07, B08 | S/100 sale with S/40 confirmed payment leaves S/60; entry is permitted through the debt deadline if all other conditions hold |
+| A06 | B08 | From the next local day, remaining debt rejects entry, creates a rejection audit and no authorized attendance |
+| A07 | B07, B08 | Paying the remaining S/60 removes the debt block without changing membership dates or reviving an expired membership |
+| A08 | B09–B11 | A confirmed Yape/Plin payment appears in digital totals, not drawer cash; an unverified screenshot does not confirm funds |
+| A09 | B12 | Reception cannot reverse a payment; rejection leaves payment, balance and cash records unchanged |
+| A10 | B12, B13 | Administrator reversal records reason and actor; a prior closed session retains its figures and the adjustment links to the original payment |
+| A11 | B16 | First valid daily entry creates one attendance; a second attempt is rejected and does not create another |
+| A12 | B17 | Administrator and reception cannot bypass an expired-membership or overdue-debt block |
+| A13 | B15 | Trainer cannot read or change an unassigned member's training; denial leaves data unchanged |
+| A14 | B18 | Personalizing one member's routine does not change its source template or another member's copy |
+| A15 | B19, B20 | Day 1 can record 20 kg × 12 and 25 kg × 10 as separate sets with their exact values |
+| A16 | B21, B37 | Blocked member can read prior history/balance but cannot start a new session; a session already in progress when membership expires may finish; the same applies when debt becomes overdue mid-session (B65); blocked members cannot edit history (B63) |
+| A17 | B22–B24 | No public signup; DNI/password login works after activation; email recovery is available only for verified addresses |
+| A18 | P03, P04 | Invalid payment causes a validation error with no payment, movement or balance change |
+| A19 | P05 | Concurrent valid scans produce at most one authorized attendance for that member and local date |
+| A20 | P06 | Invalid or expired QR is rejected without authorized attendance; response does not expose another member's private data |
+| A21 | B25 | A valid in-person code and matching DNI allow the member to choose a password without email; expired, reused or mismatched codes are rejected without activating or changing an account |
+| A22 | B23, B26 | Administrator-created staff can sign in with email/password; members retain DNI/password login; public requests cannot create or self-assign staff accounts |
+| A23 | B11, B12, B27 | Reception and administrator can open and close the daily cash session with actor attribution; trainer/member requests are denied without cash changes; reception still cannot reverse payments |
+| A24 | B25, B28 | After checking the original document against the person and profile, reception can issue activation or assisted member recovery; missing or mismatched identity evidence does not issue a credential or change the account; no document image is retained by default |
+| A25 | B23, B29 | A Peruvian-DNI member can register through reception and log in after activation; a foreign-document registration request is rejected without creating a profile or account |
+| A26 | B30 | Administrator may authorize assisted staff recovery after the required identity verification; reception requests are denied without credentials or account changes; sole-administrator recovery has no reception bypass |
+| A27 | B03, B31 | Catalog supports exactly the five selected durations; quarterly and annual pricing expose their fixed 10%/20% discounts against the agreed reference; totals are fixed by B45 and A42 |
+| A28 | B32 | Reception/trainer/member cannot apply manual discounts. Administrator with a reason: Monthly 15% → S/59.50 accepted; 16% rejected; Annual 15% → S/714 is not applied because the fixed 20% (S/672) is larger; Quarterly 15% → S/178.50 replaces the fixed 10%. Missing reason or denied request leaves sale price and financial records unchanged |
+| A29 | B14, B33 | Authorized cancellation retains date/reason/actor and canceled status; creates no refund and no freeze. Monthly sold at S/70 with S/40 paid, canceled by administrator: entry is denied immediately, outstanding balance becomes S/0 with a voided S/30 recorded, and the S/40 payment remains. Reception, trainer or member cancellation is denied without changes |
+| A30 | B34 | Before count submission, closing workflow hides expected cash; afterward stores counted minus expected. Differences of +S/10 or -S/10 need no threshold justification; +S/10.01 or -S/10.01 require it. Rejected close leaves the session open; accepted close cannot be edited |
+| A31 | B29, B35 | Missing required profile fields or duplicate DNI are rejected without partial records; no medical/photo/birth-date field is required; absent verified email disables email recovery, not DNI login |
+| A32 | B15, B36 | Member may edit own workouts inside the agreed seven-day boundary, not others or older workouts; assigned trainer may edit older workouts; history identifies actor and changed fields; a blocked member's edit is rejected without changes (B63) |
+| A33 | B21, B37 | Session started before membership expiry accepts remaining sets and completion after expiry; a new session after expiry is denied without writes |
+| A34 | B38 | Each implemented operation has a preceding OpenAPI definition and explicit role authorization; undecided permissions are not treated as granted |
+| A35 | B08, B16, B39 | Invalid signature, expired QR, ineligible membership, overdue debt or previous daily entry rejects attendance; a QR scanned once is rejected on a second scan even within its 60 seconds; a QR older than 60 seconds is rejected; no rejection creates authorized attendance |
+| A36 | B40 | Operator-only first-admin provisioning creates no public signup path; first login requires password change before ordinary privileged actions; repeated bootstrap cannot overwrite an existing administrator |
+| A37 | B24, B41 | Recovery token works once within 30 minutes (B48); reuse or expiry cannot change credentials; no existing password is exposed |
+| A38 | B42 | Loss of connectivity shows an offline notice; no payment/check-in is marked confirmed or queued for later automatic submission; reconnecting alone creates no financial or attendance records |
+| A39 | B43 | Verify automatic daily backups, 30-day retention and independently stored copy; restore synthetic data into isolation and compare records/relationships; no backup job or restoration has run yet |
+| A40 | B44 | Before production, verify documented lawful processing, consent flow, sensitive-data encryption and approved retention/deletion behavior; no legal-compliance verdict or two-year retention default is implied |
+| A41 | B03, B05, B16 | Daily plan sold March 5 at 21:00 allows entry through 23:59:59 on March 5 and denies from March 6 00:00 America/Lima |
+| A42 | B03, B31, B45 | Catalog shows exactly Daily S/7.00, Traveler S/30.00, Monthly S/70.00, Quarterly S/189.00 and Annual S/672.00; selling each without a manual discount records exactly that price in centimos (700, 3000, 7000, 18900, 67200); no Weekly plan exists |
+| A43 | B03, B05, B16 | Traveler starting January 10 is valid through February 9 like Monthly; entries on Monday, Wednesday and Friday are authorized, a Saturday entry in the same week is rejected without authorized attendance, and the following Monday is authorized again |
+| A44 | B46 | Reception session can scan and sees the member's photo and name; trainer or member sessions cannot submit scans and create no attendance |
+| A45 | B47 | Reception records a DNI entry for an eligible member and the attendance is marked as DNI; the same DNI entry is rejected for expired membership, overdue debt, a second entry that day or an exhausted Traveler week; unknown DNI creates nothing |
+| A46 | B48, B49 | Activation code works once within 72 h; a sixth wrong attempt locks it; reissue invalidates the old code. Five failed logins lock the account 15 minutes; error messages are identical for unknown and wrong DNI |
+| A47 | B50, B51 | Bootstrap fails when an administrator already exists; operator recovery issues a temporary password and an audit entry; no HTTP route performs either |
+| A48 | B52, B53, B54, B55 | Profile without emergency phone is rejected; reception edits phone but DNI correction by reception is denied; member edits own phone; reception cannot read medical data; a staff account cannot log in as member |
+| A49 | B56, B59, B62 | Manual 12.5% discount, zero payment, payment above balance and a repeated Yape reference are each rejected without financial changes; administrator changes a debt deadline with reason and the change is audited |
+| A50 | B57, B58 | Member with a paid current Monthly and an overdue unpaid renewal is denied entry; a payment without explicit target settles the oldest unpaid membership; canceling the current membership leaves the scheduled renewal and shows a warning |
+| A51 | B60, B61 | Session opened with S/50 float plus S/70 cash payment expects S/120; reception sees no expected figure before submitting the count; a post-close reversal restores the debt and blocks access immediately while its cash adjustment lands in the next session |
+| A52 | B63, B64, B65 | Member edits a workout dated 6 local days ago but not 7; editing the date is rejected; trainer edits an assigned member's old workout but not an unassigned one; a session started 4 h 1 min ago rejects new sets |
+| A53 | B66, B67, B68 | Exercises record weight×reps, reps-only and duration sets; a trainer cannot edit another trainer's template; reception assigns a trainer and the new trainer sees prior history |
+| A54 | B69, B70 | Reception dashboard shows today's attendance and no money; trainer sees only assigned members; only administrator reads audit history or changes prices; an existing sale keeps its price after a change |
+| A55 | B71 | API responses are not present in the service-worker cache; disconnecting shows the banner |
+| A56 | B73, B74 | Synthetic member inactive 2 years is anonymized while payments remain; a restore from the external copy into an isolated database reproduces records; backups older than 30 days are gone |
+
+## Verification contract
+
+Before implementation, each scenario must have explicit public API/UI outcomes. Tests check status, response body, authorization, visible balances and histories, and the absence of unintended records. No application tests have been written or executed in this documentation phase.
