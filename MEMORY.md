@@ -4,8 +4,8 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Current state (2026-12-04)
 
-- Phase: **U1 local foundation in progress**. Requirements remain v0.6 with B01–B75, P01–P08, A01–A56; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
-- Git initialized on `feature/local-foundation`; baseline commit `a57fe63` preserves existing specifications. Local empty TypeScript workspace scaffolds and pinned dependencies are installed; 4 tooling tests, docs, typecheck, build and Wrangler version passed. Independent verification and clean npm-ci reproduction passed; native review is pending. No business application, Cloudflare resources or remote repository configured.
+- Phase: **U1 local foundation complete; U2 not started**. Requirements remain v0.6 with B01–B75, P01–P08, A01–A56; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
+- Git initialized on `feature/local-foundation`; baseline commit `a57fe63` preserves existing specifications. Local empty TypeScript workspace scaffolds and pinned dependencies are installed; 4 tooling tests, docs, typecheck, build and Wrangler version passed. Independent verification and clean npm-ci reproduction passed; native review approved/acknowledged under `review-8227ce3f1e463f5d`. Tooling commit `01f5a67`; no business application implemented. No business application, Cloudflare resources or remote repository configured.
 - Tooling: Node.js v24.21.0/npm 11.19.0; TypeScript 7.0.2, local Wrangler 4.171.0 and Workers types 5.20261203.1 installed with lockfile. Prior `cf` observation v0.15.0; Cloudflare account access not verified.
 
 ## Key decisions already made
@@ -32,9 +32,11 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-Finish U1 under [task tracking](odd/tasks/local-foundation.md): install pinned local tooling, run smoke/typecheck/build and independent verification, then resolve enabled native review. OpenAPI and U2 behavior remain outside the current U1 implementation.
+U1 is complete under [task tracking](odd/tasks/local-foundation.md). Next proposed unit is U2 OpenAPI and identity/permission contracts before behavior. No U2 code, email account, Cloudflare resource or deployment has been created.
 
 ## Session log
+
+- 2026-12-05: U1 completed on `feature/local-foundation`: `a57fe63` specification baseline and `01f5a67` local tooling. Four tests/docs/typecheck/build/Wrangler passed; clean npm ci reproduced in deleted OS-temp scratch. Independent S1–S3 verification passed without blockers; native review approved/acknowledged. npm audit reported 0 vulnerabilities; esbuild/workerd install-script allowlist warnings remain visible, no blanket approval. Local synthetic PBKDF2 probe accepted 100000/100001/600000 iterations, not a maximum or production security verdict. No remote, cloud provision or deployment.
 
 - 2026-12-04: Docs verified (IDs, acceptance coverage, links consistent). Added missing permission rows (profile edit, trainer assignment, exercise catalog, debt deadline, DNI check-in, dashboards, audit history) and DNI check-in open decision. Created `AGENTS.md` and `MEMORY.md`.
 - 2026-12-04: Daily/weekly semantics resolved → local calendar days (B03 revision, A41, v0.5).

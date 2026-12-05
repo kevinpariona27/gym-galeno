@@ -10,7 +10,7 @@ The user requested continued planning and allowed necessary installations: "cont
 
 | Unit | Outcome | Acceptance references | Entry condition |
 | --- | --- | --- | --- |
-| U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks | Approve implementation start; select supported package/runtime versions |
+| U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks | Completed locally; see [U1 evidence](../odd/tasks/local-foundation.md), tooling commit `01f5a67` |
 | U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48 | U1 done; email account (B75) needed only for email recovery |
 | U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50 | U2 done |
 | U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51 | U3 done |
@@ -79,4 +79,4 @@ Register member and payment; show membership/balance; first QR entry succeeds an
 
 Planning baseline is complete when confirmed rules, proposals, remaining external actions and delivery order are reviewable and internally linked.
 
-Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. No application tests, build, backup, migration or deployment have run in this documentation phase.
+Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. U1 tooling tests, typechecks and empty-scaffold builds passed, including clean installation, independent verification and acknowledged native approval. No business acceptance tests, application deployment bundle, backup, migration or deployment have been implemented or run.
