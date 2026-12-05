@@ -102,7 +102,7 @@ Write an OpenAPI contract before implementing behavior (B38), with a versioned A
 
 Initial operation groups: account activation/login/recovery; members; plans/memberships/renewals; payments/reversals; daily cash opening/closing; check-in; exercises/templates/assignments; training sessions/sets; dashboard aggregates.
 
-No public endpoint contract is frozen by this draft.
+The [U2 identity contract](api/README.md) has now been validated and reviewed as a contract-only unit (`c040d90`); other delivery-unit APIs remain future contracts. This does not mean any endpoint, session store or credential flow is implemented. The staff-DNI identity-source follow-up R3-001 must be addressed before implementing staff first-password setup.
 
 ## Environments and delivery safeguards
 

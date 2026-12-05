@@ -52,7 +52,8 @@ The complete tooling suite currently has 14 tests. Existing workspace pin/config
 ## Readiness and limits
 
 - Initial contract, fixture validation, typecheck and empty-scaffold build passed on Node 24.21.0/npm 11.19.0.
-- Independent verification and native review remain pending for this unit.
+- Independent verification identified B1–B3; one correction batch and a focused recheck resolved all three. Native review approved/acknowledged the candidate committed as `c040d90`.
+- Non-blocking follow-up R3-001: document the source of the staff DNI/identity record used in assisted first-password setup before implementing that workflow. The current staff-creation schema contains name/email/role, not that identity source; no runtime enforcement is claimed.
 - U1 builds are still empty TypeScript scaffolds, not deployable applications.
 - Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
 - Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.

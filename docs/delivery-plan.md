@@ -11,7 +11,7 @@ The user requested continued planning and allowed necessary installations: "cont
 | Unit | Outcome | Acceptance references | Entry condition |
 | --- | --- | --- | --- |
 | U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks | Completed locally; see [U1 evidence](../odd/tasks/local-foundation.md), tooling commit `01f5a67` |
-| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57 | U1 done; email account (B75) needed only for email recovery |
+| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57 | U1 done; [identity contract reviewed](api/README.md), behavior not started; staff identity-source follow-up before credential setup; email account B75 needed for real email delivery |
 | U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50 | U2 done |
 | U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51 | U3 done |
 | U5 | Signed dynamic QR/DNI check-in and audit | A06, A11, A12, A19, A20, A35, A38, A44, A45 | U3 done |

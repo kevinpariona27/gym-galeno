@@ -21,7 +21,7 @@ Planning baseline for a single-location gym in Peru, combining a real pilot with
 | Tests | 14 tooling, contract and validator tests passed; no business runtime acceptance tests implemented |
 | Dependencies | Exact versions installed with `package-lock.json`; clean `npm ci` and independent verification passed; npm reported 0 vulnerabilities |
 | Git | Local branch `feature/local-foundation`; specification baseline commit `a57fe63`; no remote configured |
-| Cloudflare account access | Not verified |
+| Cloudflare account access | Saved session and read-only account query verified; provisioning/deployment not tested |
 
 ## Local tooling evidence
 
@@ -54,4 +54,4 @@ The user-provided gym project document is the initial source. Subsequent explici
 
 ## Next step
 
-U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) is now authored and locally validated; independent verification/review is pending. Identity behavior remains unimplemented. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) is validated, independently rechecked and natively approved (`c040d90`). Identity behavior remains unimplemented. Before implementing staff credential setup, document its staff-DNI identity source (non-blocking follow-up R3-001); then implement against the reviewed contracts. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.

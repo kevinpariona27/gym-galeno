@@ -4,9 +4,9 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Current state (2026-12-04)
 
-- Phase: **U1 complete; U2 identity contract under verification, behavior not started**. Requirements v0.7 with B01–B76, P01–P08, A01–A57; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
+- Phase: **U1 complete; U2 identity contract reviewed, behavior not started**. Requirements v0.7 with B01–B76, P01–P08, A01–A57; business policies and accepted defaults are settled, with implementation compatibility checks still required. Permission matrix fully decided.
 - Git initialized on `feature/local-foundation`; baseline commit `a57fe63` preserves existing specifications. Local empty TypeScript workspace scaffolds and pinned dependencies are installed; 4 tooling tests, docs, typecheck, build and Wrangler version passed. Independent verification and clean npm-ci reproduction passed; native review approved/acknowledged under `review-8227ce3f1e463f5d`. Tooling commit `01f5a67`; no business application implemented. No business application, Cloudflare resources or remote repository configured.
-- Tooling: Node.js v24.21.0/npm 11.19.0; TypeScript 7.0.2, local Wrangler 4.171.0 and Workers types 5.20261203.1 installed with lockfile. Prior `cf` observation v0.15.0; Cloudflare account access not verified.
+- Tooling: Node.js v24.21.0/npm 11.19.0; TypeScript 7.0.2, local Wrangler 4.171.0 and Workers types 5.20261203.1 installed with lockfile. Global `cf` v0.15.0 also verified. Saved Cloudflare session and read-only account query work via `env -u CLOUDFLARE_API_TOKEN cf ...`; environment token otherwise overrides it and was rejected. No credentials were read or saved here; resource creation/deploy permissions remain untested.
 
 ## Key decisions already made
 
@@ -32,9 +32,11 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-U1 is complete under [task tracking](odd/tasks/local-foundation.md). U2 OpenAPI is authored and locally validated; finish independent verification/native review under [U2 tracking](odd/tasks/identity-contracts.md) before declaring the contract ready. No U2 endpoint behavior, email account, Cloudflare resource or deployment has been created.
+U1 is complete under [task tracking](odd/tasks/local-foundation.md). U2 OpenAPI contract is reviewed under [U2 tracking](odd/tasks/identity-contracts.md), commit `c040d90`. Resolve the documented staff-DNI identity-source follow-up before implementing first staff credentials; no U2 endpoint behavior, email account, Cloudflare resource or deployment has been created.
 
 ## Session log
+
+- 2026-12-05: U2 contract unit: v0.7 adds B76/A57 (member-own/admin medical writes, separate consent/audit). OpenAPI3.1 has18operations; Redocly2.87 pinned;14tests/API/docs76B/8P/57A/typecheck/build passed, with clean npm-ci proof. Independent B1–B3 lifecycle blockers fixed once and focused-rechecked; native review-0c73c71bbacc6228 approved/acknowledged. Contract commit c040d90; no runtime behavior. R3-001 staff-DNI source remains non-blocking follow-up. Verifier scratch at C:/Users/kevin/AppData/Local/Temp/gpIhwipm/gaHrJjGJ/tmp.fQGyUCG5tR was not removed after a safety denial; do not bypass. Parent clean-install scratch was removed.
 
 - 2026-12-05: U1 completed on `feature/local-foundation`: `a57fe63` specification baseline and `01f5a67` local tooling. Four tests/docs/typecheck/build/Wrangler passed; clean npm ci reproduced in deleted OS-temp scratch. Independent S1–S3 verification passed without blockers; native review approved/acknowledged. npm audit reported 0 vulnerabilities; esbuild/workerd install-script allowlist warnings remain visible, no blanket approval. Local synthetic PBKDF2 probe accepted 100000/100001/600000 iterations, not a maximum or production security verdict. No remote, cloud provision or deployment.
 
