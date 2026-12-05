@@ -1,6 +1,6 @@
 # Local staff identity slice
 
-The local implementation passed integration and independent functional checks for S1–S4. Commit-integrity recheck passed; native review and the local work-unit commit are pending. This is not a production deployment or the whole U2 module.
+The local implementation passed integration and independent functional checks for S1–S4. Commit-integrity recheck and native review passed; the corrected work unit is committed as `1cd9be3`. This is not a production deployment or the whole U2 module.
 
 ## Intended public lifecycle
 
@@ -37,7 +37,7 @@ node scripts/identity-operator.mjs migrate --state-dir .gym-local/identity
 node scripts/identity-operator.mjs status --state-dir .gym-local/identity
 ```
 
-`bootstrap` uses the same `--state-dir` argument and reads a JSON object from non-terminal stdin with `name`, `dni`, `email` and `password`. There is deliberately no real credential, default password or copy-paste secret command in this guide. Supply owner-controlled input through a protected pipe; do not put secrets in command arguments or shell history. Terminal stdin is rejected to avoid echoing credentials.
+`bootstrap` uses the same `--state-dir` argument and reads a UTF-8 JSON object from non-terminal stdin with `name`, `dni`, `email` and `password`. There is deliberately no real credential, default password or copy-paste secret command in this guide. Supply owner-controlled input through a protected pipe; do not put secrets in command arguments or shell history. Terminal stdin is rejected to avoid echoing credentials.
 
 DNI is an eight-digit string, including leading zeroes. New-password bounds and PBKDF2 settings are documented technical choices in the OpenAPI policy. Knowing a DNI alone is not identity verification. No global staff/member DNI-uniqueness rule is introduced.
 
@@ -70,7 +70,7 @@ Use `node scripts/dev-api.mjs --help` for argument details. The server requires 
 - Parent integration job-25 passed 28 tests, including the five-operation real-workerd lifecycle, role denials, clock boundaries, one-use recovery and standalone Worker artifact, plus typecheck, OpenAPI lint and docs coverage.
 - Subsequent deterministic login/password-rotation and login/recovery-lock races were reproduced and fixed. Parent final seam job-26 passed all 34 tests, build/typecheck/API/docs and diff checking, including the standalone loopback server and shared lock.
 - Clean-install job-28 passed `npm ci`, both CLI help commands before build, all 34 tests and build/typecheck/API/docs without prior generated outputs. Its first attempt omitted validator YAML from the temporary snapshot; that preparation error was corrected, not hidden.
-- Independent verification met S1–S4, including missing-build/partial-migration startup, same-runtime 12-way bootstrap and real-loopback role/token/password races. The sole blocker was an unstaged tooling test; staging, hash equality and the focused independent 4/4 recheck resolved it. Native review remains pending. Passing contract tests alone is not runtime security proof.
+- Independent verification met S1–S4, including missing-build/partial-migration startup, same-runtime 12-way bootstrap and real-loopback role/token/password races. The sole blocker was an unstaged tooling test; staging, hash equality and the focused independent 4/4 recheck resolved it. Native review `review-d1346cea228fea99` approved/acknowledged after one bounded streaming-UTF-8 correction and public split-byte regression. Final main checks passed all 35 tests plus build/typecheck/API/docs. Passing contract tests alone is not runtime security proof.
 
 ## Known local-only limitations
 
@@ -80,6 +80,7 @@ Use `node scripts/dev-api.mjs --help` for argument details. The server requires 
 - Request-body size and existing login-password length have no explicit application bounds. The server is loopback-only; this is not production traffic readiness.
 - Replayed/losing consumed-token requests count toward the documented shared target-account lockout.
 - Only Node 24.21.0/npm 11.19.0 were directly exercised; minimum-engine declarations are not lower-version test evidence.
+- Native R2-001 suggests named lockout constants and clearer SQL formatting; it is informational later work and does not reopen the approved review.
 - Legal/provider/cost readiness and explicit production authorization remain separate requirements.
 
 See [runtime task evidence](../../odd/tasks/staff-identity-local.md) for current status and limits.

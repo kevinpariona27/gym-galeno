@@ -18,11 +18,11 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- Error descriptions and metadata specify expectations; no handler, database constraint, mail delivery, session store or operator CLI is implemented here.
+- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. Member/profile/medical/email behavior and sole-admin operator recovery remain future work.
 
 ## Credential lifecycle
 
-Authorized in-person activation/recovery issuance returns a target-bound credential and expiry to the issuing staff caller. Sensitive responses require no-store handling; plaintext credentials are not logged or stored server-side. The contract does not deliver real credentials yet.
+Authorized in-person activation/recovery issuance returns a target-bound credential and expiry to the issuing staff caller. Sensitive responses require no-store handling; plaintext credentials are not logged or stored server-side. The local staff implementation returns setup/recovery credentials only to the authorized caller; no email delivery or real accounts were provisioned.
 
 Staff creation returns `staffId`. Administrator-assisted recovery for that staff account supplies the token used to establish the first password through the existing completion flow; there is still no HTTP bootstrap/sole-admin recovery.
 
@@ -47,14 +47,14 @@ npm run check:api -- tests/fixtures/openapi/valid-3.1.json
 
 Positive/negative fixture tests execute the same public command: the valid 3.1 nullable type array passes; invalid schema, invalid version and unresolved references must return nonzero with diagnostics. This is empirical coverage of these cases, not certification of every OpenAPI/JSON Schema feature.
 
-The complete tooling suite currently has 14 tests. Existing workspace pin/configuration and documentation rejection checks remain included. API contract assertions inspect the public specification, not nonexistent endpoint responses.
+The current suite has 35 tests, including public local CLI/Worker lifecycle and concurrency checks. Existing pins/configuration, documentation rejection and contract/validator checks remain. Schema assertions alone are not runtime proof.
 
 ## Readiness and limits
 
 - Initial contract, fixture validation, typecheck and empty-scaffold build passed on Node 24.21.0/npm 11.19.0.
 - Independent verification identified B1–B3; one correction batch and a focused recheck resolved all three. Native review approved/acknowledged the candidate committed as `c040d90`.
-- R3-001 staff identity provenance is resolved in requirements v0.8 (B77/A58): staff creation and first-admin bootstrap require an 8-digit Peruvian DNI, retained for authorized original-document checks. The local staff-runtime slice is now in progress; this change does not claim implemented recovery enforcement yet.
-- U1 builds are still empty TypeScript scaffolds, not deployable applications.
+- R3-001 staff identity provenance is resolved in requirements v0.8 (B77/A58): staff creation and first-admin bootstrap require an 8-digit Peruvian DNI, retained for authorized original-document checks. The local staff slice enforces the original-document/DNI check and completed independent/native review in `1cd9be3`.
+- Build now emits a local Worker bundle; no frontend or complete U2 application is delivered.
 - Resend account/domain setup and legal validation of consent/medical information remain prerequisites before production.
 - Contract-only work does not require Cloudflare resources. No endpoint was deployed or exercised against real members.
 

@@ -17,10 +17,10 @@ Specifications and first local staff backend for a single-location gym in Peru, 
 | --- | --- |
 | Business scope | Initial baseline captured; open questions are explicit |
 | Architecture | Proposed |
-| Application and infrastructure | Five local staff operations and loopback server implemented; independent verification passed; native review/local commit pending; no full application or cloud delivery |
-| Tests | 34 tests plus build/typecheck/OpenAPI/docs passed in the project and a clean install; independent feature verification passed |
-| Dependencies | Exact versions and lockfile; clean `npm ci` reproduced with 0 reported vulnerabilities; new runtime review pending |
-| Git | Local branch `feature/staff-identity-local`, based on contract closure `a57d526`; runtime changes await verification/review and local commit; no remote configured |
+| Application and infrastructure | Five local staff operations and loopback server implemented; independent/native review passed, committed as `1cd9be3`; no full application or cloud delivery |
+| Tests | 35 current tests plus build/typecheck/OpenAPI/docs passed; clean install passed the 34-test pre-encoding-fix baseline; independent/native verification passed |
+| Dependencies | Exact versions and lockfile; clean `npm ci` reproduced with 0 reported vulnerabilities; runtime reviewed for local use; install-script warnings remain unapproved |
+| Git | Local branch `feature/staff-identity-local`, based on contract closure `a57d526`; reviewed runtime commit `1cd9be3`, with passive closure documented separately; no remote configured |
 | Cloudflare account access | Saved session and read-only account query verified; provisioning/deployment not tested |
 
 ## Local tooling evidence
@@ -42,7 +42,7 @@ npm run build
 npm run wrangler:version
 ```
 
-`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local staff API is implemented and under verification/review; there is no frontend or complete U2 delivery. No Cloudflare login is needed for local tooling checks.
+`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local staff API is implemented, verified and reviewed for local use; there is no frontend or complete U2 delivery. No Cloudflare login is needed for local tooling checks.
 
 See the [local staff identity guide](docs/api/staff-local.md) for the operator workflow and explicit HTTP readiness limits.
 
@@ -56,4 +56,4 @@ The user-provided gym project document is the initial source. Subsequent explici
 
 ## Next step
 
-U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) was reviewed in `c040d90`. Requirements v0.8 resolve staff DNI provenance (B77); the extension and [first local staff runtime](odd/tasks/staff-identity-local.md) passed 34 local/cold-install tests and passed independent verification and await native review and local commit. Other U2/member/medical behavior remains future work; no full runtime completion is claimed. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) was reviewed in `c040d90`. Requirements v0.8 resolve staff DNI provenance (B77); the extension and [first local staff runtime](odd/tasks/staff-identity-local.md) passed independent/native review and 35 current tests, committed as `1cd9be3`. Clean installation passed 34 tests before the final CLI-only UTF-8 correction. Other U2/member/medical behavior remains future work; no full runtime completion is claimed. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.

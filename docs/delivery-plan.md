@@ -4,14 +4,14 @@ Implement vertical slices in order; business policies follow v0.8, including med
 
 ## Current authorization
 
-The user requested continued planning and allowed necessary installations: "continua y si necesitas realiza instalaciones tienes mi permiso". Subsequent business/technical instructions update the specifications. The subsequent user reply "continuemos" accepted local U1 preparation: Git, workspace scaffolding, pinned development dependencies and tooling checks. This is not authorization for business implementation, external resource creation, push, pull request, paid resource or production operations.
+The user requested continued planning and allowed necessary installations: "continua y si necesitas realiza instalaciones tienes mi permiso". Subsequent business/technical instructions update the specifications. The subsequent user reply "continuemos" accepted local U1 preparation: Git, workspace scaffolding, pinned development dependencies and tooling checks. Later repeated "continua" replies accepted the explicitly scoped first local staff lifecycle, now verified/reviewed in `1cd9be3`. This does not authorize unrelated business scope, external resources, push, pull request, paid resources or production operations.
 
 ## Ordered work units
 
 | Unit | Outcome | Acceptance references | Entry condition |
 | --- | --- | --- | --- |
 | U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks | Completed locally; see [U1 evidence](../odd/tasks/local-foundation.md), tooling commit `01f5a67` |
-| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57, A58 | U1 done; [identity contract reviewed](api/README.md); B77 resolves staff DNI source; [first local staff slice](../odd/tasks/staff-identity-local.md) in progress, remaining identity behavior future; email account B75 needed for real email delivery |
+| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57, A58 | U1 done; [identity contract reviewed](api/README.md); B77 resolves staff DNI source; [first local staff slice](../odd/tasks/staff-identity-local.md) verified/reviewed in `1cd9be3`, remaining identity behavior future; email account B75 needed for real email delivery |
 | U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50 | U2 done |
 | U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51 | U3 done |
 | U5 | Signed dynamic QR/DNI check-in and audit | A06, A11, A12, A19, A20, A35, A38, A44, A45 | U3 done |
@@ -56,7 +56,7 @@ B40 confirms command/seed provisioning and a temporary password changed at first
 4. Prevent repeated bootstrap from creating/overwriting administrators; preserve a non-secret audit event.
 5. Keep sole-administrator recovery separate, with explicit owner/identity checks; never grant reception a bypass or silently rerun bootstrap.
 
-No command, administrator, secret or recovery artifact has been created. Tooling is an operator CLI (B50) built in U2.
+The local operator CLI and five staff operations are implemented and verified with synthetic isolated state; no real administrator or production credential was created. Sole-administrator operator recovery remains future work.
 
 ## Verification strategy
 
@@ -79,4 +79,4 @@ Register member and payment; show membership/balance; first QR entry succeeds an
 
 Planning baseline is complete when confirmed rules, proposals, remaining external actions and delivery order are reviewable and internally linked.
 
-Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. U1 tooling tests, typechecks and empty-scaffold builds passed, including clean installation, independent verification and acknowledged native approval. No business acceptance tests, application deployment bundle, backup, migration or deployment have been implemented or run.
+Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. U1 tooling tests, typechecks and empty-scaffold builds passed, including clean installation, independent verification and acknowledged native approval. The first local staff lifecycle, migrations and standalone Worker bundle passed 35 tests plus independent/native review. Other business modules, backups, remote migrations and deployment remain unimplemented; no full-application completion is claimed.
