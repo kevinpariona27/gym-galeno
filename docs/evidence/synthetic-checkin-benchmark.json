@@ -1,0 +1,130 @@
+{
+  "scope": "Node elapsed local simulator request-response; not server-only or B72/cloud compliance",
+  "units": "milliseconds; nearest-rank percentiles",
+  "throughputDenominator": "elapsed wall time for all measured desk lanes; excludes QR issuance and warm-up",
+  "environment": {
+    "node": "v24.21.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "osRelease": "10.0.26200",
+    "cpuCount": 16,
+    "miniflareCompatibilityDate": "2026-12-04",
+    "freshIndependentRuntimes": 3
+  },
+  "runs": [
+    {
+      "count": 500,
+      "errors": 0,
+      "statuses": {
+        "qr:200": 250,
+        "dni:200": 250,
+        "photo:200": 250,
+        "confirm:201": 500
+      },
+      "peak": 5,
+      "warmup": 20,
+      "attendanceVerified": true,
+      "flow": {
+        "count": 500,
+        "p50": 42.988899999998466,
+        "p95": 55.840400000000955,
+        "p99": 60.688099999999395,
+        "max": 66.57729999999901
+      },
+      "methods": {
+        "qr": {
+          "count": 250,
+          "p50": 47.64929999999913,
+          "p95": 58.568999999999505,
+          "p99": 62.9328000000005,
+          "max": 66.57729999999901
+        },
+        "dni": {
+          "count": 250,
+          "p50": 31.792100000000573,
+          "p95": 40.94520000000011,
+          "p99": 45.36340000000018,
+          "max": 47.682699999999386
+        }
+      },
+      "throughputPerSecond": 121.82555793486289,
+      "durationMs": 4104.229099999999
+    },
+    {
+      "count": 500,
+      "errors": 0,
+      "statuses": {
+        "qr:200": 250,
+        "dni:200": 250,
+        "photo:200": 250,
+        "confirm:201": 500
+      },
+      "peak": 5,
+      "warmup": 20,
+      "attendanceVerified": true,
+      "flow": {
+        "count": 500,
+        "p50": 43.94839999999749,
+        "p95": 54.58980000000156,
+        "p99": 63.319400000000314,
+        "max": 70.85649999999805
+      },
+      "methods": {
+        "qr": {
+          "count": 250,
+          "p50": 47.46299999999974,
+          "p95": 61.208700000002864,
+          "p99": 68.17849999999817,
+          "max": 70.85649999999805
+        },
+        "dni": {
+          "count": 250,
+          "p50": 31.819899999998597,
+          "p95": 41.26820000000225,
+          "p99": 47.21689999999944,
+          "max": 50.29019999999946
+        }
+      },
+      "throughputPerSecond": 121.81580787171802,
+      "durationMs": 4104.5576
+    },
+    {
+      "count": 500,
+      "errors": 0,
+      "statuses": {
+        "qr:200": 250,
+        "dni:200": 250,
+        "photo:200": 250,
+        "confirm:201": 500
+      },
+      "peak": 5,
+      "warmup": 20,
+      "attendanceVerified": true,
+      "flow": {
+        "count": 500,
+        "p50": 43.79070000000502,
+        "p95": 51.58469999999943,
+        "p99": 57.38300000000163,
+        "max": 62.64579999999842
+      },
+      "methods": {
+        "qr": {
+          "count": 250,
+          "p50": 46.77049999999872,
+          "p95": 54.96779999999853,
+          "p99": 62.400699999998324,
+          "max": 62.64579999999842
+        },
+        "dni": {
+          "count": 250,
+          "p50": 31.43499999999767,
+          "p95": 37.77919999999722,
+          "p99": 45.1224000000002,
+          "max": 47.054700000000594
+        }
+      },
+      "throughputPerSecond": 124.7131037405001,
+      "durationMs": 4009.2018000000025
+    }
+  ]
+}
