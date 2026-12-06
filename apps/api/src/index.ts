@@ -9,8 +9,11 @@ import { registerMemberPassword, registerMemberRecovery } from './member-recover
 import { registerMemberMedical } from './member-medical.js';
 import { registerMemberships } from './memberships.js';
 import { registerPaymentsCash } from './payments-cash.js';
+import { registerEntryQr } from './entry-qr.js';
+import { registerEntryPreflight } from './entry-preflight.js';
+import { registerEntryConfirmation } from './entry-confirmation.js';
 
-type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string };
+type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
 export type AppEnv = { Bindings: Bindings; Variables: { actor: Actor; emailSessionHash: string; medicalSessionHash: string } };
 const loginSchema = z.strictObject({ email: z.email(), password: z.string().min(1) });
@@ -229,6 +232,9 @@ registerEmailVerification(app, clock, sendLocalMail);
 registerMemberMedical(app, clock);
 registerMemberships(app, authenticate, clock);
 registerPaymentsCash(app, authenticate, clock);
+registerEntryQr(app, clock);
+registerEntryPreflight(app, authenticate, clock);
+registerEntryConfirmation(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();

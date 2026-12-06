@@ -3,7 +3,7 @@ info:
   title: Gym Entry and Attendance API
   version: 0.1.0
   description: >-
-    Contract only; no behavior, photo provisioning, offline interface or dashboard is delivered.
+    U5 local API; photo provisioning, offline interface and dashboards are out of scope.
     All business dates use America/Lima. Connection is required; no offline check-in or queue.
     Responses containing credentials or personal information use Cache-Control no-store. Never log QR tokens,
     confirmation handles, DNI or photo content; rejection responses never echo tokens or disclose private data.

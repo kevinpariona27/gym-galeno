@@ -43,7 +43,8 @@ if (args.length === 1 && args[0] === '--help') {
       release = await acquireLocalLock(stateDir);
       if (!stopping) {
         local = await openLocalIdentity(stateDir, {
-          scriptPath, port: options.port, medicalKey: process.env.GYM_LOCAL_MEDICAL_KEY_HEX
+          scriptPath, port: options.port, medicalKey: process.env.GYM_LOCAL_MEDICAL_KEY_HEX,
+          qrSigningKey: process.env.QR_SIGNING_KEY_HEX
         });
         let versions;
         const requiredVersions = localIdentityMigrations.map(name => Number(name.split('_')[0]));

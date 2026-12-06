@@ -2,13 +2,15 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { readFile } from 'node:fs/promises';
 
 // Public Miniflare APIs only. The binding name is local and never a Cloudflare resource ID.
-export async function openLocalIdentity(stateDir, { scriptPath, port = 0, medicalKey } = {}) {
+export async function openLocalIdentity(stateDir, { scriptPath, port = 0, medicalKey, qrSigningKey } = {}) {
   const options = convertV4MiniflareOptions({
     name: 'local-identity', modules: true,
     ...(scriptPath ? { scriptPath } : { script: 'export default { fetch() { return new Response(null, { status: 404 }); } }' }),
     compatibilityDate: '2026-12-04', host: '127.0.0.1', port,
-    ...(medicalKey ? { bindings: { MEDICAL_KEY_HEX: medicalKey } } : {}),
-    d1Databases: { DB: 'synthetic-local-identity' }, resourcePersistencePath: stateDir
+    bindings: { ...(medicalKey ? { MEDICAL_KEY_HEX: medicalKey } : {}),
+      ...(qrSigningKey ? { QR_SIGNING_KEY_HEX: qrSigningKey } : {}) },
+    d1Databases: { DB: 'synthetic-local-identity' },
+    r2Buckets: { ENTRY_PHOTOS: 'synthetic-entry-photos' }, resourcePersistencePath: stateDir
   });
   const runtime = new Miniflare(options);
   try {
@@ -34,7 +36,8 @@ export const localIdentityMigrations = [
   '0011_membership_catalog.sql',
   '0012_membership_sales.sql',
   '0013_membership_events.sql',
-  '0014_payments_cash.sql'
+  '0014_payments_cash.sql',
+  '0015_entry_attendance.sql'
 ];
 
 export async function migrateIdentity(db) {
