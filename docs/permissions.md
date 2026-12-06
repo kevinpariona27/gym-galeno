@@ -30,10 +30,13 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Operate check-in scanner and retrieve its private identity photo | C | C | N | N | B39, B46, A44; same staff's bounded check-in only |
 | Look up DNI and confirm check-in after physical identity check | C | C | N | N | B47, A45; same staff confirms; QR and DNI eligibility rechecked; no public access |
 | Read entry rejection audit | C | N | N | N | B69, B70, A06; rejection records are distinct from attendance |
-| Assign or change a member's trainer | C | C | N | N | B68 |
-| Manage exercise catalog | C | N | C | N | B67 |
-| Manage templates | C | N | C: own templates | N | B67 |
-| Manage assigned member routine | C | N | C: assigned | N | B15, B18 |
+| Read, set, change or clear a member's Trainer-role assignment | C | C | N | N | B68; at most one, null allowed |
+| List and manage exercise catalog | C | N | C | N | B66, B67 |
+| Read templates | C: all | N | C: all, read-only | N | B67, B83 |
+| Create templates | C | N | C: own creator | N | B67 |
+| Edit templates | C: all | N | C: own created only | N | B67, B83; creator immutable |
+| Read active member routine | C | N | C: currently assigned | C: own, including blocked | B15, B18, B84 |
+| Create, replace or personalize member routine | C | N | C: currently assigned | N | B15, B18, B82, B83; template use obeys assignment |
 | Edit own workout within 7 local days | N | N | N | C: own, not while blocked | B36, B63 |
 | Edit workout of any age | C | N | C: assigned | N | B36, B64 |
 | View own history / balance while blocked | N | N | N | C | B21 |

@@ -1,0 +1,325 @@
+openapi: 3.1.0
+info:
+  title: Gym Training Routines API
+  version: 0.1.0
+  description: >-
+    Contract only, U6. Technical choices: opaque identifiers, full replacements and optimistic
+    concurrency using integer revisions. Name and plan size limits are technical bounds. All writes validate completely before atomic commit;
+    failures leave all records unchanged. No media uploads or remote URL handling. U7 owns
+    workouts, sets, history, timers, expiry and in-progress UI; this contract does not implement them.
+    Private responses must use Cache-Control no-store. Unlisted roles and operations are denied.
+servers:
+  - url: /api/v1
+paths:
+  /exercises:
+    get:
+      operationId: listExercises
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: catalog }
+      x-traceability: { rules: [B66, B67], acceptance: [A53] }
+      responses:
+        '200':
+          description: Exercise catalog.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [exercises]
+                properties:
+                  exercises: { type: array, items: { $ref: '#/components/schemas/Exercise' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createExercise
+      description: Create a catalog entry. No image or URL input is accepted.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: catalog }
+      x-traceability: { rules: [B66, B67], acceptance: [A53] }
+      requestBody: { $ref: '#/components/requestBodies/ExerciseInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Exercise' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exercises/{exerciseId}:
+    parameters: [{ $ref: '#/components/parameters/ExerciseId' }]
+    put:
+      operationId: replaceExercise
+      description: Replace catalog fields only when expectedRevision matches; existing routine and template snapshots remain unchanged.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: catalog }
+      x-traceability: { rules: [B18, B66, B67], acceptance: [A14, A53] }
+      requestBody: { $ref: '#/components/requestBodies/ExerciseReplace' }
+      responses:
+        '200': { $ref: '#/components/responses/Exercise' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /training-templates:
+    get:
+      operationId: listTrainingTemplates
+      description: Admin and Trainer can read every template; access does not grant editing another creator's template.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: all templates read only }
+      x-traceability: { rules: [B67, B83], acceptance: [A53, A62] }
+      responses:
+        '200':
+          description: Templates.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [templates]
+                properties:
+                  templates: { type: array, items: { $ref: '#/components/schemas/Template' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createTrainingTemplate
+      description: Creator is the authenticated actor and is immutable; copy catalog exercise fields into the template consistently for each exercise ID across days.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: create own template }
+      x-traceability: { rules: [B18, B19, B66, B67, B83], acceptance: [A14, A53, A62] }
+      requestBody: { $ref: '#/components/requestBodies/PlanInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Template' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /training-templates/{templateId}:
+    parameters: [{ $ref: '#/components/parameters/TemplateId' }]
+    put:
+      operationId: replaceTrainingTemplate
+      description: Admin may edit any template; Trainer only one they created. Creator never changes. Matching revision required; replacing a template does not alter assigned routines.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: Admin all; Trainer creator only }
+      x-traceability: { rules: [B18, B19, B66, B67, B83], acceptance: [A14, A53, A62] }
+      requestBody: { $ref: '#/components/requestBodies/PlanReplace' }
+      responses:
+        '200': { $ref: '#/components/responses/Template' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /members/{memberId}/trainer-assignment:
+    parameters: [{ $ref: '#/components/parameters/MemberId' }]
+    get:
+      operationId: readTrainerAssignment
+      description: Admin and Reception may read assignment for management.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: member trainer assignment }
+      x-traceability: { rules: [B15, B68], acceptance: [A13, A53] }
+      responses:
+        '200': { $ref: '#/components/responses/Assignment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: setTrainerAssignment
+      description: Set, change or clear with null. Non-null trainerId must identify an account with the Trainer role. Revision comparison and update are atomic; assignment immediately controls Trainer access, including racing routine operations.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: member trainer assignment }
+      x-traceability: { rules: [B15, B68], acceptance: [A13, A53, A61] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trainerId, expectedRevision]
+              properties:
+                trainerId: { type: [string, 'null'], minLength: 1 }
+                expectedRevision: { type: integer, minimum: 0 }
+      responses:
+        '200': { $ref: '#/components/responses/Assignment' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /members/{memberId}/routine:
+    parameters: [{ $ref: '#/components/parameters/MemberId' }]
+    get:
+      operationId: readMemberRoutine
+      description: Read the active snapshot only. Trainer access requires current assignment at read time; Member access is own only, including while blocked. No active routine returns 404.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer, Member], scope: Trainer currently assigned; Member own active only }
+      x-traceability: { rules: [B15, B18, B82, B84], acceptance: [A13, A14, A61, A63] }
+      responses:
+        '200': { $ref: '#/components/responses/Routine' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: replaceMemberRoutine
+      description: >-
+        Create or replace the active routine, with optional template source and independently personalized
+        days supplied in full. When a template is supplied, copy its snapshot fields for exercise IDs present
+        there; for additional IDs copy current catalog fields. Without a template copy current catalog fields.
+        Template snapshots retain one consistent set of fields per exercise ID, including across days. Do not
+        mutate catalog or template. expectedActiveId
+        must equal the current active routine ID, or null if none. In one atomic operation recheck current
+        Trainer assignment, compare active ID, archive the former immutable snapshot and create a new ID.
+        Concurrent replacements cannot create two active routines; stale requests fail with 409. Archived IDs
+        and content remain stable for history and workouts already started; U7 defines those operations.
+        Trainer may use any template only for a currently assigned member. Reject nonexistent source IDs.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Trainer], scope: Trainer currently assigned member only }
+      x-traceability: { rules: [B15, B18, B19, B66, B82, B83], acceptance: [A13, A14, A15, A32, A53, A61, A62] }
+      requestBody: { $ref: '#/components/requestBodies/RoutineReplace' }
+      responses:
+        '200': { $ref: '#/components/responses/Routine' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    MemberId: { name: memberId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    ExerciseId: { name: exerciseId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    TemplateId: { name: templateId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  headers:
+    NoStore: { description: Do not cache private responses., schema: { type: string, const: no-store } }
+  schemas:
+    ExerciseFields:
+      type: object
+      additionalProperties: false
+      required: [name, measurementType]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
+    Exercise:
+      type: object
+      additionalProperties: false
+      required: [id, revision, name, measurementType]
+      properties:
+        id: { type: string, minLength: 1 }
+        revision: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
+    ExerciseReplace:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, name, measurementType]
+      properties:
+        expectedRevision: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
+    DayInput:
+      type: object
+      additionalProperties: false
+      required: [day, exerciseIds]
+      properties:
+        day: { type: integer, minimum: 1 }
+        exerciseIds: { type: array, maxItems: 64, items: { type: string, minLength: 1 } }
+    DaySnapshot:
+      type: object
+      additionalProperties: false
+      required: [day, exercises]
+      properties:
+        day: { type: integer, minimum: 1 }
+        exercises: { type: array, items: { $ref: '#/components/schemas/ExerciseSnapshot' } }
+    ExerciseSnapshot:
+      type: object
+      additionalProperties: false
+      required: [exerciseId, name, measurementType]
+      properties:
+        exerciseId: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
+    PlanInput:
+      description: Days must be ordered, contiguous and numbered Day 1 through N; references must exist.
+      type: object
+      additionalProperties: false
+      required: [name, days]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
+    PlanReplace:
+      description: Days must be ordered and numbered sequentially from 1.
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, name, days]
+      properties:
+        expectedRevision: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
+    RoutineReplace:
+      description: Days must be ordered and numbered sequentially from 1; null templateId denotes a routine without a template.
+      type: object
+      additionalProperties: false
+      required: [expectedActiveId, templateId, name, days]
+      properties:
+        expectedActiveId: { type: [string, 'null'], minLength: 1 }
+        templateId: { type: [string, 'null'], minLength: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
+    Template:
+      type: object
+      additionalProperties: false
+      required: [id, creatorId, revision, name, days]
+      properties:
+        id: { type: string, minLength: 1 }
+        creatorId: { type: string, minLength: 1 }
+        revision: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DaySnapshot' } }
+    Routine:
+      type: object
+      additionalProperties: false
+      required: [id, memberId, templateId, status, name, days]
+      properties:
+        id: { type: string, minLength: 1 }
+        memberId: { type: string, minLength: 1 }
+        templateId: { type: [string, 'null'], minLength: 1 }
+        status: { const: active }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DaySnapshot' } }
+    Assignment:
+      type: object
+      additionalProperties: false
+      required: [memberId, trainerId, revision]
+      properties:
+        memberId: { type: string, minLength: 1 }
+        trainerId: { type: [string, 'null'], minLength: 1 }
+        revision: { type: integer, minimum: 0, description: Zero denotes the initial unassigned state. }
+  requestBodies:
+    ExerciseInput: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExerciseFields' } } } }
+    ExerciseReplace: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExerciseReplace' } } } }
+    PlanInput: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlanInput' } } } }
+    PlanReplace: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlanReplace' } } } }
+    RoutineReplace: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoutineReplace' } } } }
+  responses:
+    Exercise:
+      description: Exercise snapshot.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Exercise' } } }
+    Template:
+      description: Template snapshot.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } }
+    Routine:
+      description: Active member routine snapshot.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Routine' } } }
+    Assignment:
+      description: Current assignment, including null when unassigned.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Assignment' } } }
+    Invalid: { description: Invalid input; no changes. }
+    Unauthorized: { description: Authentication required; no changes. }
+    Forbidden: { description: Role or ownership denied; no changes. }
+    NotFound: { description: Resource or referenced resource not found; no changes. }
+    Conflict: { description: Stale revision or active routine; no changes. }

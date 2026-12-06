@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.12 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.13 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -88,15 +88,20 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B79 | Confirmed | Administrator and Reception may sell and renew memberships; existing Admin-only discount, cancellation and later deadline-change permissions remain | "Administración y Recepción — recomendado" |
 | B80 | Confirmed | Administrator and Reception may read individual member balances; a member may read only their own balance, including while blocked; trainers and other members are denied | "Administración y Recepción — recomendado" |
 | B81 | Confirmed | The current plan catalog and prices are public without a session; this does not expose memberships, balances or personal data | "Público, sin iniciar sesión — recomendado" |
+| B82 | Confirmed | A member has one active routine; replacing it archives the previous routine | "Una activa; archivar la anterior (recomendado)" |
+| B83 | Confirmed | Trainers share templates read-only; the existing creator-only edit restriction remains | "Sí, compartir en solo lectura (recomendado)" |
+| B84 | Confirmed | A member may read only their own routine, even while blocked | "Solo su rutina, aun si está bloqueado (recomendado)" |
 
 ## Revision history
+
+- v0.13 adds B82–B84/A61–A63: one active routine with archive, read-only shared templates, and own-routine read while blocked. Existing assignment and template-edit restrictions remain.
 
 - v0.12 revises B47/A45 to require original DNI fallback when the identity photo is unavailable; photo remains optional. QR scanning alone never authorizes attendance.
 
 - v0.11 revises B10/A08 to include Administrator as a digital funds verifier and B34/A30 to retain the first count when justification is missing. Other blind-close and reversal rules are unchanged.
 
-
 - v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
+
 - v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
 - v0.7 resolves medical-data write authorization (B76/A57): member-own and administrator may write with consent/audit; trainer access remains assigned-member read-only and reception remains denied. All other v0.6 policies are preserved.
@@ -210,6 +215,9 @@ All amounts below are illustrative, not configured plan prices.
 | A57 | B55, B73, B76 | Member may create/update own medical data and administrator may correct it only with separate medical consent and change audit; trainer/reception or another member cannot write; denial leaves medical records unchanged |
 | A58 | B51, B77 | First-admin bootstrap and staff creation reject absent, non-digit or non-8-digit DNI without creating accounts; valid DNI is retained for subsequent authorized in-person identity checks, not used as a password or sufficient identity proof |
 | A60 | B79–B81 | Public catalog returns only the current five plans and prices. Administrator and Reception can sell, renew and read individual balances; trainer, member and unauthenticated requests cannot sell or renew. A member can read their own balance, even while blocked, but not another member's; the public cannot read either balance endpoint |
+| A61 | B15, B18, B68, B82 | Admin or currently assigned Trainer replaces a member routine: exactly one is active, the former snapshot is archived unchanged and its ID remains linked to history and sessions already started. Concurrent replacements cannot leave two active routines. Admin or Reception may set, change or clear a single assignment only to a Trainer-role account; old Trainer access ends immediately. Rejected assignment and unassigned Trainer requests leave data unchanged. |
+| A62 | B15, B18, B19, B66, B67, B83 | Admin and Trainer list the exercise catalog and manage its three measurement types. Admin reads and edits all templates; Trainers read and use all templates for assigned members but edit only their own creations, with creator immutable. Reception and Member are denied catalog and template access. Exercise, template and member routine snapshots remain independent and days are sequential from Day 1; denials leave data unchanged. |
+| A63 | B21, B84 | A member, including while blocked, reads only their own active routine; another member's routine and any routine edit or training start are denied without changes. Training start remains U7. |
 
 ## Verification contract
 
