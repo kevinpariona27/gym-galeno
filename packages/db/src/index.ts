@@ -68,6 +68,65 @@ export async function bootstrap(db: D1Database, input: BootstrapInput, now = Dat
   ]);
   return result[0].meta.changes === 1 ? id : null;
 }
+export interface SoleAdminRecoveryInput {
+  email: string;
+  observedDni: string;
+  originalDocumentChecked: true;
+  temporaryPassword: string;
+}
+
+export function validateSoleAdminRecovery(value: unknown): SoleAdminRecoveryInput | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  if (Object.keys(data).sort().join(',') !== 'email,observedDni,originalDocumentChecked,temporaryPassword') return null;
+  if (data.originalDocumentChecked !== true || typeof data.observedDni !== 'string'
+    || !/^[0-9]{8}$/.test(data.observedDni) || typeof data.email !== 'string'
+    || !validNewPassword(data.temporaryPassword)) return null;
+  const email = data.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return { email, observedDni: data.observedDni, originalDocumentChecked: true, temporaryPassword: data.temporaryPassword };
+}
+
+export async function recoverSoleAdmin(db: D1Database, input: SoleAdminRecoveryInput, now = Date.now()): Promise<boolean> {
+  if (input.originalDocumentChecked !== true) return false;
+  const target = await db.prepare(`
+    SELECT id, password_salt, password_hash FROM staff
+    WHERE role = 'Admin' AND password_hash IS NOT NULL AND email = ? AND dni = ?
+      AND (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) = 1`)
+    .bind(input.email, input.observedDni).first<{ id: string; password_salt: string | null; password_hash: string | null }>();
+  if (!target) return false;
+  if (target.password_salt && target.password_hash
+    && await verifyPassword(input.temporaryPassword, target.password_salt, target.password_hash)) return false;
+  const replacement = await hashPassword(input.temporaryPassword);
+  const selector = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input.email))));
+  const audit = crypto.randomUUID();
+  const [changed] = await db.batch([
+    db.prepare(`
+      UPDATE staff SET password_salt = ?, password_hash = ?, must_change_password = 1
+      WHERE id = ? AND role = 'Admin' AND email = ? AND dni = ?
+        AND password_salt IS ? AND password_hash IS ?
+        AND (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) = 1`)
+      .bind(replacement.salt, replacement.hash, target.id, input.email, input.observedDni,
+        target.password_salt, target.password_hash),
+    db.prepare(`
+      INSERT INTO identity_audit (id, actor_id, target_id, action, created_at)
+      SELECT ?, NULL, ?, 'operator_sole_admin_recovery', ? WHERE changes() = 1`).bind(audit, target.id, now),
+    db.prepare(`
+      DELETE FROM staff_sessions WHERE staff_id = ?
+        AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)`).bind(target.id, audit),
+    db.prepare(`
+      UPDATE staff_recovery SET consumed = 1 WHERE staff_id = ? AND consumed = 0
+        AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)`).bind(target.id, audit),
+    db.prepare(`
+      DELETE FROM identity_email_tokens WHERE account_kind = 'staff' AND account_id = ?
+        AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)`).bind(target.id, audit),
+    db.prepare(`
+      DELETE FROM login_attempts WHERE selector_hash = ?
+        AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)`).bind(selector, audit)
+  ]);
+  return changed.meta.changes === 1;
+}
+
 export async function identityStatus(db: D1Database): Promise<{ migrated: boolean; staff: number; admins: number; audits: number }> {
   const exists = await db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='identity_migrations'").first<{ n: number }>();
   if (!exists?.n) return { migrated: false, staff: 0, admins: 0, audits: 0 };

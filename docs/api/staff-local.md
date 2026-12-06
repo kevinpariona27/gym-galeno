@@ -22,7 +22,7 @@ The implemented HTTP subset is limited to:
 | POST `/staff/{staffId}/assisted-recovery` | 200 with target-bound credential and expiry, no-store |
 | POST `/recovery/completions` | 204 |
 
-Member/medical endpoints, email delivery, sole-administrator operator recovery and all other contract operations remain future work. There is no HTTP bootstrap or public account signup.
+This table describes the original staff HTTP slice, not all current [identity operations](README.md). There is no HTTP bootstrap, sole-Administrator recovery or public account signup.
 
 ## Operator foundation
 
@@ -42,6 +42,14 @@ node scripts/identity-operator.mjs status --state-dir .gym-local/identity
 DNI is an eight-digit string, including leading zeroes. New-password bounds and PBKDF2 settings are documented technical choices in the OpenAPI policy. Knowing a DNI alone is not identity verification. No global staff/member DNI-uniqueness rule is introduced.
 
 The operator prints aggregate status and success information only; it does not print stored personal records, password hashes or credentials. Successful bootstrap retains `created: true` and returns `staffId`, a non-secret operator reference for that newly created account. An existing administrator prevents another bootstrap. Invalid input or remote/unknown flags do not create an account.
+
+## Recover the sole Administrator locally (B50/A47)
+
+Use `recover-sole-admin --state-dir <existing-local-directory>` only with authorized infrastructure access, after stopping the local server and applying the current migrations. The operator first verifies the physical original DNI against the person and account. This check is required by the decision "Verificación presencial del DNI — recomendado"; the CLI can validate the recorded match and attestation, not perform the physical check or grant infrastructure access.
+
+Send UTF-8 JSON on protected non-terminal stdin with exactly `email`, `observedDni`, `originalDocumentChecked: true`, and `temporaryPassword` (15–128 Unicode characters). Supply a new temporary secret; never use command arguments, logs or shell history for it. The CLI returns only `{"recovered":true}` and a newline. An ineligible target (missing, not the only Admin with a password, or mismatched identity) or unchanged password is refused without a write. A pending Admin without a password does not block recovery. Invalid input, including malformed UTF-8, is refused before the state directory is opened. Non-local flags and terminal stdin are not accepted.
+
+Recovery replaces the sole Administrator's credential, requires a password change at the next login, revokes prior staff sessions and pending recovery and verification tokens, and clears the account's login lock. The batch writes a non-secret audit entry with operation, target and time. The local operator is not a staff session; its actor ID is not fabricated. No profile, email address or role changes.
 
 ## Local persistence and concurrency limits
 

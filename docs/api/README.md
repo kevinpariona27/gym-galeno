@@ -18,7 +18,7 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- The local API mounts all 18 identity operations. The [local staff slice](staff-local.md) remains the source for operator bootstrap and server instructions. Real email delivery and operator-only sole-Admin recovery are not provided by the HTTP API.
+- The local API mounts all 18 identity operations. The [local staff guide](staff-local.md) covers operator bootstrap, sole-Admin recovery and server instructions. Sole-Admin recovery is operator-only; real email delivery is not configured.
 
 ## Credential lifecycle
 
