@@ -11,6 +11,10 @@ const fields = {
 };
 const update = z.strictObject(fields);
 const staffUpdate = z.strictObject({ name: nonempty.optional(), ...fields });
+const dniCorrection = z.strictObject({
+  dni: z.string().regex(/^[0-9]{8}$/),
+  reason: z.string().trim().min(1)
+});
 const unauthorized = { code: 'unauthorized', message: 'Authentication required.' };
 const invalid = { code: 'invalid_request', message: 'Invalid request.' };
 const conflict = { code: 'conflict', message: 'Member state or authorization changed.' };
@@ -93,6 +97,51 @@ export function registerMemberProfileRoute(app: Hono<AppEnv>, authenticate: Midd
     const profile = await persist(db, parsed.data, { kind: 'member', hash, now: clock() });
     if (!profile) return c.json(unauthorized, 401);
     return c.json(profile, 200);
+  });
+
+  app.patch('/api/v1/members/:memberId/dni', authenticate, async c => {
+    const actor = c.get('actor');
+    if (actor.must_change_password) {
+      return c.json({ code: 'password_change_required', message: 'Password change required.' }, 403);
+    }
+    if (actor.role !== 'Admin') return c.json({ code: 'forbidden', message: 'Administrator access required.' }, 403);
+    const parsed = dniCorrection.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(invalid, 400);
+    const db = c.env.DB;
+    const id = c.req.param('memberId');
+    const { dni, reason } = parsed.data;
+    const now = clock();
+    const auditId = crypto.randomUUID();
+    const [changed] = await db.batch([
+      db.prepare(`
+        UPDATE members
+        SET dni = ?
+        WHERE id = ? AND dni <> ?
+          AND NOT EXISTS (SELECT 1 FROM members WHERE dni = ?)
+          AND EXISTS (
+            SELECT 1
+            FROM staff_sessions AS session
+            JOIN staff AS issuer ON issuer.id = session.staff_id
+            WHERE session.token_hash = ? AND issuer.id = ? AND session.expires_at > ?
+              AND issuer.role = 'Admin' AND issuer.must_change_password = 0
+              AND issuer.password_hash = ?
+          )`).bind(dni, id, dni, dni, actor.sessionHash, actor.id, now, actor.password_hash),
+      db.prepare(`
+        INSERT INTO member_dni_corrections (id, actor_staff_id, member_id, reason, created_at)
+        SELECT ?, ?, ?, ?, ? WHERE changes() = 1`).bind(auditId, actor.id, id, reason, now),
+      db.prepare(`
+        DELETE FROM member_activation
+        WHERE member_id = ? AND consumed = 0
+          AND EXISTS (SELECT 1 FROM member_dni_corrections WHERE id = ?)`).bind(id, auditId),
+      db.prepare(`
+        DELETE FROM member_recovery
+        WHERE member_id = ?
+          AND EXISTS (SELECT 1 FROM member_dni_corrections WHERE id = ?)`).bind(id, auditId)
+    ]);
+    if (changed.meta.changes !== 1) {
+      return c.json({ code: 'conflict', message: 'Member DNI could not be changed.' }, 409);
+    }
+    return c.body(null, 204);
   });
 
   app.patch('/api/v1/members/:memberId/profile', authenticate, async c => {

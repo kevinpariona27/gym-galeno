@@ -42,7 +42,9 @@ if (args.length === 1 && args[0] === '--help') {
       const stateDir = await canonicalLocalDirectory(options.stateDir);
       release = await acquireLocalLock(stateDir);
       if (!stopping) {
-        local = await openLocalIdentity(stateDir, { scriptPath, port: options.port });
+        local = await openLocalIdentity(stateDir, {
+          scriptPath, port: options.port, medicalKey: process.env.GYM_LOCAL_MEDICAL_KEY_HEX
+        });
         let versions;
         const requiredVersions = localIdentityMigrations.map(name => Number(name.split('_')[0]));
         try {

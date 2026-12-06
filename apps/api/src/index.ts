@@ -4,10 +4,13 @@ import { z } from 'zod';
 import { hashPassword, validNewPassword, verifyPassword } from '@gym/db';
 import { registerMemberRoutes } from './member-onboarding.js';
 import { registerMemberProfileRoute } from './member-profile.js';
+import { registerEmailVerification, type SendLocalMail } from './email-verification.js';
+import { registerMemberPassword, registerMemberRecovery } from './member-recovery.js';
+import { registerMemberMedical } from './member-medical.js';
 
-type Bindings = { DB: D1Database };
+type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
-export type AppEnv = { Bindings: Bindings; Variables: { actor: Actor } };
+export type AppEnv = { Bindings: Bindings; Variables: { actor: Actor; emailSessionHash: string; medicalSessionHash: string } };
 const loginSchema = z.strictObject({ email: z.email(), password: z.string().min(1) });
 const encode = (data: Uint8Array) => Array.from(data, byte => byte.toString(16).padStart(2, '0')).join('');
 async function digest(input: string): Promise<string> {
@@ -17,7 +20,11 @@ const failure = (code: string, message: string) => ({ code, message });
 async function recordFailedAttempt(db: D1Database, key: string, now: number) {
   await db.prepare('INSERT INTO login_attempts (selector_hash, failures, locked_until) VALUES (?,1,0) ON CONFLICT(selector_hash) DO UPDATE SET failures = CASE WHEN locked_until > 0 AND locked_until <= ? THEN 1 ELSE failures + 1 END, locked_until = CASE WHEN locked_until > 0 AND locked_until <= ? THEN 0 WHEN failures + 1 >= 5 THEN ? ELSE 0 END').bind(key, now, now, now + 900000).run();
 }
-export function createStaffIdentityApp({ now: clock = Date.now, afterStaffLoginVerified }: { now?: () => number; afterStaffLoginVerified?: () => Promise<void> } = {}) {
+export function createStaffIdentityApp({ now: clock = Date.now, afterStaffLoginVerified, sendLocalMail }: {
+  now?: () => number;
+  afterStaffLoginVerified?: () => Promise<void>;
+  sendLocalMail?: SendLocalMail;
+} = {}) {
 const app = new Hono<AppEnv>();
 app.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
 app.onError((_error, c) => c.json(failure('internal_error', 'Request failed.'), 500));
@@ -38,6 +45,7 @@ const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (actor.must_change_password && c.req.path.startsWith('/api/v1/staff')) return c.json(failure('password_change_required', 'Password change required.'), 403);
   await next();
 };
+registerMemberPassword(app, clock);
 app.use('/api/v1/me/password', authenticate);
 app.use('/api/v1/staff', authenticate);
 app.use('/api/v1/staff/*', authenticate);
@@ -122,6 +130,8 @@ app.post('/api/v1/staff/:staffId/assisted-recovery', async c => {
   return c.json({ staffId: targetId, token: `${selector}.${secret}`, expiresAt: new Date(expires).toISOString() }, 200);
 });
 
+registerMemberRecovery(app, authenticate, clock, sendLocalMail);
+
 app.post('/api/v1/recovery/completions', async c => {
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(failure('invalid_request', 'Invalid request.'), 400); }
@@ -145,7 +155,22 @@ app.post('/api/v1/recovery/completions', async c => {
   const credential = await hashPassword(parsed.data.newPassword);
   const auditId = crypto.randomUUID();
   const result = await db.batch([
-    db.prepare('UPDATE staff SET password_salt = ?, password_hash = ?, must_change_password = 0 WHERE id = ? AND EXISTS (SELECT 1 FROM staff_recovery WHERE selector = ? AND staff_id = ? AND secret_hash = ? AND consumed = 0 AND expires_at > ?) AND NOT EXISTS (SELECT 1 FROM login_attempts WHERE selector_hash = ? AND locked_until > ?)').bind(credential.salt, credential.hash, record.staff_id, selector, record.staff_id, actual, now, accountKey, now),
+    db.prepare(`
+      UPDATE staff SET password_salt = ?, password_hash = ?, must_change_password = 0
+      WHERE id = ? AND EXISTS (
+        SELECT 1 FROM staff_recovery AS recovery
+        LEFT JOIN staff_recovery_email AS mail ON mail.selector = recovery.selector
+        WHERE recovery.selector = ? AND recovery.staff_id = ? AND recovery.secret_hash = ?
+          AND recovery.consumed = 0 AND recovery.expires_at > ?
+          AND (mail.selector IS NULL OR (
+            staff.must_change_password = 0 AND mail.email = staff.email
+            AND EXISTS (SELECT 1 FROM staff_email_verification AS verified
+              WHERE verified.staff_id = staff.id AND verified.email = mail.email)
+            AND (staff.role <> 'Admin' OR (SELECT count(*) FROM staff AS admins
+              WHERE admins.role = 'Admin' AND admins.password_hash IS NOT NULL) > 1)
+          ))
+      ) AND NOT EXISTS (SELECT 1 FROM login_attempts WHERE selector_hash = ? AND locked_until > ?)`)
+      .bind(credential.salt, credential.hash, record.staff_id, selector, record.staff_id, actual, now, accountKey, now),
     db.prepare("INSERT INTO identity_audit (id,actor_id,target_id,action,created_at) SELECT ?,NULL,?,'staff_recovery_complete',? WHERE changes() = 1").bind(auditId, record.staff_id, now),
     db.prepare('UPDATE staff_recovery SET consumed = 1 WHERE selector = ? AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)').bind(selector, auditId),
     db.prepare('DELETE FROM staff_sessions WHERE staff_id = ? AND EXISTS (SELECT 1 FROM identity_audit WHERE id = ?)').bind(record.staff_id, auditId),
@@ -198,6 +223,8 @@ app.post('/api/v1/sessions/staff', async c => {
 });
 registerMemberRoutes(app, authenticate, clock);
 registerMemberProfileRoute(app, authenticate, clock);
+registerEmailVerification(app, clock, sendLocalMail);
+registerMemberMedical(app, clock);
 return app;
 }
 const app = createStaffIdentityApp();

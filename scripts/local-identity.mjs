@@ -2,11 +2,12 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { readFile } from 'node:fs/promises';
 
 // Public Miniflare APIs only. The binding name is local and never a Cloudflare resource ID.
-export async function openLocalIdentity(stateDir, { scriptPath, port = 0 } = {}) {
+export async function openLocalIdentity(stateDir, { scriptPath, port = 0, medicalKey } = {}) {
   const options = convertV4MiniflareOptions({
     name: 'local-identity', modules: true,
     ...(scriptPath ? { scriptPath } : { script: 'export default { fetch() { return new Response(null, { status: 404 }); } }' }),
     compatibilityDate: '2026-12-04', host: '127.0.0.1', port,
+    ...(medicalKey ? { bindings: { MEDICAL_KEY_HEX: medicalKey } } : {}),
     d1Databases: { DB: 'synthetic-local-identity' }, resourcePersistencePath: stateDir
   });
   const runtime = new Miniflare(options);
@@ -19,7 +20,18 @@ export async function openLocalIdentity(stateDir, { scriptPath, port = 0 } = {})
     throw error;
   }
 }
-export const localIdentityMigrations = ['0001_identity.sql', '0002_identity_sessions.sql', '0003_identity_recovery.sql', '0004_member_onboarding.sql', '0005_member_profile.sql'];
+export const localIdentityMigrations = [
+  '0001_identity.sql',
+  '0002_identity_sessions.sql',
+  '0003_identity_recovery.sql',
+  '0004_member_onboarding.sql',
+  '0005_member_profile.sql',
+  '0006_member_dni_correction.sql',
+  '0007_email_verification.sql',
+  '0008_member_recovery.sql',
+  '0009_staff_email_recovery.sql',
+  '0010_member_medical.sql'
+];
 
 export async function migrateIdentity(db) {
   for (const name of localIdentityMigrations) {

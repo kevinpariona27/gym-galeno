@@ -18,7 +18,7 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation, member sign-in, member own-profile editing, and Admin/Reception profile editing. DNI correction, medical data, email delivery and sole-admin operator recovery remain future work.
+- The local API mounts all 18 identity operations. The [local staff slice](staff-local.md) remains the source for operator bootstrap and server instructions. Real email delivery and operator-only sole-Admin recovery are not provided by the HTTP API.
 
 ## Credential lifecycle
 
@@ -34,7 +34,9 @@ A member can use the sign-in cookie on `PATCH /me/profile` to edit their own pho
 
 An Admin or Reception user can use `PATCH /members/{memberId}/profile` to edit those same fields and the member's name. The route rejects staff with a temporary password, Trainers, and member sessions. DNI correction and medical data are outside this route. Staff email edits follow the same verification invalidation rule as member own-profile edits.
 
-Both contracted email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
+Both email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. The synthetic Worker harness captures mail in memory; the default Worker has no mail sender and returns a generic acceptance response without issuing a mail credential. Resend setup remains a prerequisite for real delivery.
+
+Admin-only DNI correction records the member, actor, reason and time atomically and invalidates pending activation and member recovery credentials. Medical writes require separate consent and record an audit without storing medical text in the audit. Medical contents use AES-GCM; for local synthetic data, supply `GYM_LOCAL_MEDICAL_KEY_HEX` to the loopback runner as a secret 32-byte key encoded in hex. No default key is shipped: operations that need encryption or decryption fail closed without it. Do not commit the key. Trainer reads require an existing assignment; U6 owns the assignment workflow.
 
 ## Local commands
 

@@ -731,7 +731,7 @@
     "/me/password": {
       "patch": {
         "operationId": "changePassword",
-        "description": "Change own password; first administrator must change the temporary password before other privileged actions. Current password is verified; success atomically updates the credential, clears the required-change flag, revokes all staff sessions and records a non-secret audit. The caller must sign in again. Cross-origin cookie-authenticated writes are denied; absent Origin is allowed for local non-browser clients. A concurrent credential or session change returns 409 without side effects.",
+        "description": "Change own password; first administrator must change the temporary password before other privileged actions. Current password is verified; success atomically updates the credential, clears the staff required-change flag where applicable, revokes all sessions of the caller's account and records a non-secret audit. The caller must sign in again. Cross-origin cookie-authenticated writes are denied; absent Origin is allowed for local non-browser clients. A concurrent credential or session change returns 409 without side effects.",
         "security": [
           {
             "sessionCookie": []
