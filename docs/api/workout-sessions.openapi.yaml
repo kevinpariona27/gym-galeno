@@ -1,0 +1,293 @@
+openapi: 3.1.0
+info:
+  title: Gym Workout Sessions API
+  version: 0.1.0
+  description: >-
+    U7 contract only. All business dates are server-derived America/Lima dates. Session IDs are opaque;
+    never expose unrelated personal or medical data. All private responses, including errors, are no-store.
+    Same-origin authenticated PWA requires connectivity, displays an offline banner on device offline or
+    connectivity failure, caches static assets only, never private responses, and has no replay queue.
+    The local rest timer is client-only and cannot extend a server deadline. Limits and revisions below
+    are technical contract choices, not additional business policy.
+servers:
+  - url: /api/v1
+security: [{ sessionCookie: [] }]
+paths:
+  /me/workouts:
+    post:
+      operationId: startOrResumeWorkout
+      x-authorization: { roles: [Member], scope: own }
+      x-traceability: { rules: [B02, B08, B17, B21, B37, B57, B65, B82, B85, B86, B87, B88], acceptance: [A64, A65, A66, A67] }
+      description: >-
+        No body or client-selected member, date, routine or membership. Atomically return the single
+        existing own live session before evaluating new-start eligibility, without requiring new attendance
+        even after natural expiry or new overdue debt. A live session is running, less than four hours old
+        and its authorizing membership has not been administratively cancelled. Otherwise a new start
+        requires current valid uncancelled membership, no overdue collectable debt on any membership,
+        active U6 routine, and an authorized U5 attendance for this member today in Lima, QR or DNI.
+        Bind the authorizing membership ID and routine ID permanently. Select Day 1 for a routine with
+        no completed session, otherwise the day after its latest completion, cycling after the final day.
+        Pin the selected day's ordered exercise IDs, names and measurement types from the U6 snapshot.
+        Serialize eligibility, routine selection, attendance, membership cancellation and one-live-session
+        uniqueness in the same atomic D1 write; concurrent starts return the same live session. Never
+        repoint an existing session on routine replacement. Timeout or cancellation does not advance.
+        Stored data is retained. Cancellation and timeout are not completion. A start after cancellation
+        must independently meet all new-start prerequisites.
+      responses:
+        '200': { $ref: '#/components/responses/Workout' }
+        '201': { $ref: '#/components/responses/Workout' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /workouts/{workoutId}:
+    parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
+    get:
+      operationId: getWorkout
+      x-authorization: { roles: [Admin, Trainer, Member], scope: 'Admin, currently assigned Trainer, or own Member including blocked' }
+      x-traceability: { rules: [B15, B21, B36, B64, B65, B88], acceptance: [A32, A52, A67] }
+      description: Return a protected workout including its pinned snapshot and recorded sets, including timed-out and cancelled sessions. Reception and other members are denied.
+      responses:
+        '200': { $ref: '#/components/responses/Workout' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/workouts/{workoutId}/sets:
+    parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
+    put:
+      operationId: replaceRunningSets
+      x-authorization: { roles: [Member], scope: own running workout }
+      x-traceability: { rules: [B20, B37, B65, B66, B88], acceptance: [A15, A33, A53, A66, A67] }
+      description: >-
+        Replace the complete set collection, not a merge. Only exercises in the pinned day may be used;
+        each set's measurement type must match that exercise. In one atomic D1 write recheck ownership,
+        running status, expectedRevision, server time strictly before startedAt plus four hours and that
+        the bound membership is not administratively cancelled. Natural expiry or newly overdue debt
+        does not block this in-progress write. Cancellation blocks immediately even if another membership
+        is valid. Reject stale, invalid or ineligible requests without changing data, revision or audit.
+        Record actor and before/after changes atomically; increment revision once on success.
+      requestBody: { $ref: '#/components/requestBodies/SetReplacement' }
+      responses:
+        '200': { $ref: '#/components/responses/Workout' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /me/workouts/{workoutId}/finish:
+    parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
+    post:
+      operationId: finishWorkout
+      x-authorization: { roles: [Member], scope: own running workout }
+      x-traceability: { rules: [B19, B37, B65, B86, B88], acceptance: [A33, A65, A66, A67] }
+      description: >-
+        Atomically recheck own running session, expected revision, server time strictly before four hours
+        and bound membership not administratively cancelled. On success complete once, record actor and
+        change, increment revision and advance only this routine's progression once. Expiry or new debt
+        does not block finishing. Stale, cancelled and timed-out requests change nothing; preserve sets.
+      requestBody: { $ref: '#/components/requestBodies/Revision' }
+      responses:
+        '200': { $ref: '#/components/responses/Workout' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /members/{memberId}/workouts:
+    parameters: [{ $ref: '#/components/parameters/MemberId' }]
+    get:
+      operationId: listWorkoutHistory
+      x-authorization: { roles: [Admin, Trainer, Member], scope: 'Admin, currently assigned Trainer, or own Member including blocked' }
+      x-traceability: { rules: [B15, B21, B36, B64], acceptance: [A32, A52, A67] }
+      description: >-
+        Return at most 100 sessions in the inclusive Lima local-date range of at most 31 days, newest first
+        by startedAt then opaque ID descending. Use nextCursor to continue the same range; cursors are
+        opaque and scoped to the member and range. No unrelated profile, DNI or medical data. These are
+        technical bounds. Recheck current assignment on each request.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: cursor, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 1024 } }
+      responses:
+        '200':
+          description: Bounded history page.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [workouts, nextCursor]
+                properties:
+                  workouts: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Workout' } }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /workouts/{workoutId}/history:
+    parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
+    patch:
+      operationId: editWorkoutHistory
+      x-authorization: { roles: [Admin, Trainer, Member], scope: 'Admin, currently assigned Trainer, or eligible own Member within seven local dates' }
+      x-traceability: { rules: [B15, B21, B36, B63, B64, B66], acceptance: [A32, A52, A53, A67] }
+      description: >-
+        Only non-running recorded workouts may be edited here. Admin may edit any age; Trainer must be
+        currently assigned and may edit any age. Member must own the record, have current valid uncancelled
+        membership and no overdue collectable debt, and its server-derived workout date must be today or
+        one of the prior six Lima dates. Omitted fields are unchanged; supplied sets replaces the complete
+        collection; supplied notes replaces notes (null clears). Date, status, pinned exercises, routine and
+        membership cannot be edited. Sets must match the pinned exercise types. Atomically recheck assignment,
+        member eligibility, local date, status and expectedRevision with the update and audit actor and
+        before/after values. Rejected writes change neither stored data, revision nor audit. Historical
+        corrections do not reopen a session or alter routine progression.
+      requestBody: { $ref: '#/components/requestBodies/HistoryPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/Workout' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /workouts/{workoutId}/changes:
+    parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
+    get:
+      operationId: listWorkoutChanges
+      x-authorization: { roles: [Admin], scope: 'One workout; attribution and changed fields only' }
+      x-traceability: { rules: [B36, B70], acceptance: [A32] }
+      description: Admin-only attribution for a single workout. Return at most 100 events, newest revision first. The optional beforeRevision is exclusive. Do not return old or new set values or notes in this audit view.
+      parameters:
+        - { name: beforeRevision, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 9007199254740991 } }
+      responses:
+        '200':
+          description: Workout change attribution; nextBeforeRevision is null on the last page.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [changes, nextBeforeRevision]
+                properties:
+                  changes:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [revision, actorId, actorRole, occurredAt, changedFields]
+                      properties:
+                        revision: { type: integer, minimum: 2 }
+                        actorId: { type: string, minLength: 1 }
+                        actorRole: { enum: [Admin, Trainer, Member] }
+                        occurredAt: { type: string, format: date-time }
+                        changedFields: { type: array, uniqueItems: true, items: { enum: [sets, notes, status] } }
+                  nextBeforeRevision: { type: [integer, 'null'], minimum: 2 }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    WorkoutId: { name: workoutId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    MemberId: { name: memberId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  headers:
+    NoStore: { description: Private response must not be cached., schema: { type: string, const: no-store } }
+  schemas:
+    Set:
+      description: Ordered set; exerciseId must identify a pinned exercise. Weight is exact integer grams, not floating-point kilograms. Numeric and collection bounds are technical limits.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [exerciseId, type, weightGrams, repetitions]
+          properties:
+            exerciseId: { type: string, minLength: 1 }
+            type: { const: weight_repetitions }
+            weightGrams: { type: integer, minimum: 0, maximum: 10000000 }
+            repetitions: { type: integer, minimum: 1, maximum: 100000 }
+        - type: object
+          additionalProperties: false
+          required: [exerciseId, type, repetitions]
+          properties:
+            exerciseId: { type: string, minLength: 1 }
+            type: { const: repetitions }
+            repetitions: { type: integer, minimum: 1, maximum: 100000 }
+        - type: object
+          additionalProperties: false
+          required: [exerciseId, type, durationSeconds]
+          properties:
+            exerciseId: { type: string, minLength: 1 }
+            type: { const: duration }
+            durationSeconds: { type: integer, minimum: 1, maximum: 86400 }
+    Sets: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/Set' } }
+    Workout:
+      type: object
+      additionalProperties: false
+      required: [id, memberId, membershipId, routineId, day, exercises, startedAt, localDate, status, revision, sets, notes]
+      properties:
+        id: { type: string, minLength: 1 }
+        memberId: { type: string, minLength: 1 }
+        membershipId: { type: string, minLength: 1 }
+        routineId: { type: string, minLength: 1 }
+        day: { type: integer, minimum: 1 }
+        exercises:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [exerciseId, name, measurementType]
+            properties:
+              exerciseId: { type: string, minLength: 1 }
+              name: { type: string }
+              measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
+        startedAt: { type: string, format: date-time }
+        localDate: { type: string, format: date, description: Server-derived Lima date of start; immutable. }
+        status: { type: string, enum: [running, completed, timed_out, cancelled] }
+        revision: { type: integer, minimum: 1 }
+        sets: { $ref: '#/components/schemas/Sets' }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+  requestBodies:
+    Revision:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [expectedRevision]
+            properties: { expectedRevision: { type: integer, minimum: 1 } }
+    SetReplacement:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [expectedRevision, sets]
+            properties:
+              expectedRevision: { type: integer, minimum: 1 }
+              sets: { $ref: '#/components/schemas/Sets' }
+    HistoryPatch:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [expectedRevision]
+            anyOf: [{ required: [sets] }, { required: [notes] }]
+            properties:
+              expectedRevision: { type: integer, minimum: 1 }
+              sets: { $ref: '#/components/schemas/Sets' }
+              notes: { type: [string, 'null'], maxLength: 2000 }
+  responses:
+    Workout:
+      description: Created, resumed or updated workout.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Workout' } } }
+    Invalid: { description: Invalid request; no changes., headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } } }
+    Unauthorized: { description: Authentication required; no changes., headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } } }
+    Forbidden: { description: Role or ownership denied; no changes., headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } } }
+    NotFound: { description: Workout not found or inaccessible; no changes., headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } } }
+    Conflict: { description: 'Eligibility, lifecycle or revision conflict; no changes.', headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } } }

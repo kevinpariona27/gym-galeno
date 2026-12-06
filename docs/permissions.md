@@ -37,11 +37,13 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Edit templates | C: all | N | C: own created only | N | B67, B83; creator immutable |
 | Read active member routine | C | N | C: currently assigned | C: own, including blocked | B15, B18, B84 |
 | Create, replace or personalize member routine | C | N | C: currently assigned | N | B15, B18, B82, B83; template use obeys assignment |
-| Edit own workout within 7 local days | N | N | N | C: own, not while blocked | B36, B63 |
-| Edit workout of any age | C | N | C: assigned | N | B36, B64 |
-| View own history / balance while blocked | N | N | N | C | B21 |
-| Start training after expiry / overdue block | N | N | N | N | B21, B17 |
-| Finish already-started session after expiry or new debt | N | N | N | C: own, max 4 h | B37, B65 |
+| Start or resume own workout | N | N | N | C: own; start eligible and today's entry; resume existing live session | B21, B65, B85, B87; `startOrResumeWorkout` |
+| Record sets or finish running workout | N | N | N | C: own, before 4 h; bound membership not administratively cancelled | B37, B65, B88; `replaceRunningSets`, `finishWorkout` |
+| Read workout history and detail | C | N | C: currently assigned | C: own, including blocked | B15, B21, B36, B64; `listWorkoutHistory`, `getWorkout` |
+| Edit recorded workout history | C: any age | N | C: currently assigned, any age | C: own, eligible, today and prior 6 Lima dates | B36, B63, B64; `editWorkoutHistory` |
+| Author or delete another member's running session; delete workouts | N | N | N | N | No confirmed permission; no such operation |
+| View own balance while blocked | N | N | N | C | B21 |
+| Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
 | View dashboards | C: all | C: today's attendance | C: assigned members | N | B69 |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |

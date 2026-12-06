@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.13 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.14 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -91,6 +91,10 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B82 | Confirmed | A member has one active routine; replacing it archives the previous routine | "Una activa; archivar la anterior (recomendado)" |
 | B83 | Confirmed | Trainers share templates read-only; the existing creator-only edit restriction remains | "Sí, compartir en solo lectura (recomendado)" |
 | B84 | Confirmed | A member may read only their own routine, even while blocked | "Solo su rutina, aun si está bloqueado (recomendado)" |
+| B85 | Confirmed | Starting a new workout requires an authorized entry on the same America/Lima date, whether by QR or original DNI; this is in addition to current membership and debt eligibility | "Sí, exigir un ingreso del día (recomendado)" |
+| B86 | Confirmed | Routine days advance automatically only when a workout completes, cycling from the last day to Day 1; a new routine starts at Day 1 | "Avance automático (recomendado)" |
+| B87 | Confirmed | Starting while an own workout remains open resumes that session rather than creating another | "Retomar la sesión abierta (recomendado)" |
+| B88 | Confirmed | Administrative cancellation of the membership that authorized a workout immediately blocks further writes to that session; previously recorded data remains | "Bloquear cambios de inmediato (recomendado)" |
 
 ## Revision history
 
@@ -99,6 +103,8 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 - v0.12 revises B47/A45 to require original DNI fallback when the identity photo is unavailable; photo remains optional. QR scanning alone never authorizes attendance.
 
 - v0.11 revises B10/A08 to include Administrator as a digital funds verifier and B34/A30 to retain the first count when justification is missing. Other blind-close and reversal rules are unchanged.
+
+- v0.14 adds B85–B88/A64–A67: same-day entry, automatic routine progression, open-session resume and immediate cancellation blocking.
 
 - v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
 
@@ -218,6 +224,10 @@ All amounts below are illustrative, not configured plan prices.
 | A61 | B15, B18, B68, B82 | Admin or currently assigned Trainer replaces a member routine: exactly one is active, the former snapshot is archived unchanged and its ID remains linked to history and sessions already started. Concurrent replacements cannot leave two active routines. Admin or Reception may set, change or clear a single assignment only to a Trainer-role account; old Trainer access ends immediately. Rejected assignment and unassigned Trainer requests leave data unchanged. |
 | A62 | B15, B18, B19, B66, B67, B83 | Admin and Trainer list the exercise catalog and manage its three measurement types. Admin reads and edits all templates; Trainers read and use all templates for assigned members but edit only their own creations, with creator immutable. Reception and Member are denied catalog and template access. Exercise, template and member routine snapshots remain independent and days are sequential from Day 1; denials leave data unchanged. |
 | A63 | B21, B84 | A member, including while blocked, reads only their own active routine; another member's routine and any routine edit or training start are denied without changes. Training start remains U7. |
+| A64 | B02, B08, B17, B57, B85 | A new workout requires a current uncancelled membership, no overdue collectable debt, an active routine and authorized QR or DNI attendance today in Lima; missing or ineligible prerequisites reject without changes. |
+| A65 | B19, B82, B86 | Each routine starts at Day 1, advances only on completion and cycles after its last day; timeout, cancellation and routine replacement do not repoint a session or advance its routine. |
+| A66 | B21, B37, B65, B87 | Concurrent starts result in one live own session; start resumes it without new entry despite natural expiry or new overdue debt, but writes at or after four hours are rejected and stored data remains readable. |
+| A67 | B33, B36, B63, B64, B88 | Cancellation of the membership bound at start immediately blocks session writes, even if another membership is valid; recorded data remains, with history edits governed separately by role, assignment, eligibility and local-date window. |
 
 ## Verification contract
 
