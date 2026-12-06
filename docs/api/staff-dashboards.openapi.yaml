@@ -1,0 +1,250 @@
+openapi: 3.1.0
+info:
+  title: Local staff dashboard contract
+  version: 0.1.0
+  description: >-
+    Contract only; not an implemented API. All dates are America/Lima calendar dates and amounts are
+    integer PEN centimos. Responses, including every error, carry Cache-Control: no-store. Only aggregates
+    are returned: no member lists, profiles, identifiers, raw audit records or drawer figures. All GETs
+    are read-only. Reject unknown or repeated query parameters and malformed dates with 400; do not echo
+    input. Authentication and role checks precede query validation. A temporary-password staff session
+    remains subject to the existing password-change gate. Public and member sessions are denied.
+    Admin and Trainer date bounds are technical contract limits, not new business policy.
+    Each response derives its authorization, current assignments, dates, cash-session state and aggregates
+    from one atomic consistent query snapshot, with session and authorization rechecked before reads.
+    The blind-close check and any finance reads must be atomic and consistent with cash-session opening
+    and closing; if this cannot be guaranteed, fail closed without finance values. Never read opening float,
+    expected cash or close figures to compute these metrics.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /dashboards/admin:
+    get:
+      operationId: getAdminDashboard
+      summary: Admin aggregate dashboard
+      description: >-
+        Admin only. Attendance counts authorized attendance.local_date in the inclusive range; rejected
+        counts known-member entry rejection events by their timestamp's Lima date, separately, not audit
+        details. Completed workouts are counted by completed_at Lima date, across all members.
+        Active today counts distinct members with at least one valid uncancelled membership today,
+        independent of overdue debt or attendance, and is not a check-in eligibility count. Sales are the
+        cohort of memberships with created_at in the range by Lima date; booked gross is the sum of their
+        immutable total_centimos, including subsequently cancelled sales. The cancelled subtotal is the
+        count and total of that same cohort currently cancelled in the snapshot, not cancellations by date;
+        never subtract it from booked gross. Collections are separate from sales. Sum confirmed payments
+        by recorded_at Lima date and original method; sum reversals by reversed_at Lima date and the
+        original payment method, even if payment was outside the range. Per method net equals gross minus
+        reversals and may be negative; absent methods are zero. No refund or cash-drawer balance is implied.
+        If any cash session remains open, including one with retained first count awaiting justification,
+        finance is exactly {status: unavailable}; no financial values or inferred totals are returned,
+        regardless of requested dates. Non-financial counts remain available. A finance-available result
+        requires an atomic snapshot and cash-state recheck before finance reads so a concurrent open
+        cannot leak values; fail closed when the guarantee cannot be established.
+      x-authorization: { roles: [Admin], scope: aggregate only }
+      x-traceability: { rules: [B60, B69, B70, B89, B90, B91, B92, B93], acceptance: [A54, A68, A69, A70, A71, A72] }
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+      responses:
+        '200':
+          description: Role-scoped aggregate; finance can be unavailable during blind close.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDashboard' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /dashboards/reception:
+    get:
+      operationId: getReceptionDashboard
+      summary: Reception attendance today
+      description: >-
+        Reception only. No query parameters are accepted, including any date or range filters. Count
+        authorized attendance.local_date for today in Lima only. No rejections, finance, training,
+        member information or other indicators are returned.
+      x-authorization: { roles: [Reception], scope: today attendance only }
+      x-traceability: { rules: [B60, B69, B89], acceptance: [A54, A68] }
+      responses:
+        '200':
+          description: Today's authorized attendance count only.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReceptionDashboard' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /dashboards/trainer:
+    get:
+      operationId: getTrainerDashboard
+      summary: Currently assigned members' aggregate activity
+      description: >-
+        Trainer only, scoped solely to members currently assigned to the authenticated trainer in the
+        query snapshot, not assignment at the historical event date. No trainer or member selector is
+        accepted. Count attendance by attendance.local_date and only completed workouts by completed_at
+        Lima date in the inclusive range. Open and automatically closed non-completed workouts are excluded.
+        No member list, individual activity, rejections or finance is returned.
+      x-authorization: { roles: [Trainer], scope: currently assigned members only }
+      x-traceability: { rules: [B64, B68, B69, B89, B90, B93], acceptance: [A54, A68, A69, A72] }
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+      responses:
+        '200':
+          description: Aggregate activity for currently assigned members.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainerDashboard' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    From:
+      name: from
+      in: query
+      description: Inclusive Lima date. Supply together with to, or omit both for today. Ordered, no future date, at most 31 inclusive days; technical bound.
+      schema: { type: string, format: date }
+    To:
+      name: to
+      in: query
+      description: Inclusive Lima date. Supply together with from, or omit both for today. Ordered, no future date, at most 31 inclusive days; technical bound.
+      schema: { type: string, format: date }
+  headers:
+    NoStore:
+      description: Do not store any response.
+      schema: { type: string, const: no-store }
+  responses:
+    Invalid:
+      description: Invalid or unsupported query, date or range.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/InvalidError' } } }
+    Unauthorized:
+      description: No authenticated session.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/UnauthorizedError' } } }
+    Forbidden:
+      description: Wrong role or password change required.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/ForbiddenError' } } }
+    Unavailable:
+      description: A consistent authorized snapshot cannot be established; no metrics are disclosed.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/UnavailableError' } } }
+  schemas:
+    InvalidError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties: { error: { const: invalid_query } }
+    UnauthorizedError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { const: unauthorized }
+        message: { const: 'Authentication required.' }
+    ForbiddenError:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { const: forbidden }
+            message: { const: 'Access denied.' }
+        - type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { const: password_change_required }
+            message: { const: 'Password change required.' }
+    UnavailableError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties: { error: { const: unavailable } }
+    Range:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    Count: { type: integer, minimum: 0 }
+    Amount: { type: integer, minimum: 0, description: Integer PEN centimos. }
+    AdminDashboard:
+      type: object
+      additionalProperties: false
+      required: [range, attendanceCount, rejectedCount, completedWorkoutCount, activeMembersToday, finance]
+      properties:
+        range: { $ref: '#/components/schemas/Range' }
+        attendanceCount: { $ref: '#/components/schemas/Count' }
+        rejectedCount: { $ref: '#/components/schemas/Count' }
+        completedWorkoutCount: { $ref: '#/components/schemas/Count' }
+        activeMembersToday: { $ref: '#/components/schemas/Count' }
+        finance:
+          oneOf:
+            - $ref: '#/components/schemas/FinanceUnavailable'
+            - $ref: '#/components/schemas/FinanceAvailable'
+    FinanceUnavailable:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties: { status: { const: unavailable } }
+    FinanceAvailable:
+      type: object
+      additionalProperties: false
+      required: [status, sales, collections]
+      properties:
+        status: { const: available }
+        sales: { $ref: '#/components/schemas/Sales' }
+        collections: { $ref: '#/components/schemas/Collections' }
+    Sales:
+      type: object
+      additionalProperties: false
+      required: [count, bookedGrossCentimos, cancelledCount, cancelledSubtotalCentimos]
+      properties:
+        count: { $ref: '#/components/schemas/Count' }
+        bookedGrossCentimos: { $ref: '#/components/schemas/Amount' }
+        cancelledCount: { $ref: '#/components/schemas/Count' }
+        cancelledSubtotalCentimos: { $ref: '#/components/schemas/Amount' }
+    Collections:
+      type: object
+      additionalProperties: false
+      required: [cash, yape, plin]
+      properties:
+        cash: { $ref: '#/components/schemas/MethodTotals' }
+        yape: { $ref: '#/components/schemas/MethodTotals' }
+        plin: { $ref: '#/components/schemas/MethodTotals' }
+    MethodTotals:
+      type: object
+      additionalProperties: false
+      required: [grossCentimos, reversalCentimos, netCentimos]
+      properties:
+        grossCentimos: { $ref: '#/components/schemas/Amount' }
+        reversalCentimos: { $ref: '#/components/schemas/Amount' }
+        netCentimos: { type: integer, description: Signed gross minus reversal in PEN centimos. }
+    ReceptionDashboard:
+      type: object
+      additionalProperties: false
+      required: [date, attendanceCount]
+      properties:
+        date: { type: string, format: date }
+        attendanceCount: { $ref: '#/components/schemas/Count' }
+    TrainerDashboard:
+      type: object
+      additionalProperties: false
+      required: [range, attendanceCount, completedWorkoutCount]
+      properties:
+        range: { $ref: '#/components/schemas/Range' }
+        attendanceCount: { $ref: '#/components/schemas/Count' }
+        completedWorkoutCount: { $ref: '#/components/schemas/Count' }

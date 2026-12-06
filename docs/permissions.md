@@ -44,13 +44,17 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Author or delete another member's running session; delete workouts | N | N | N | N | No confirmed permission; no such operation |
 | View own balance while blocked | N | N | N | C | B21 |
 | Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
-| View dashboards | C: all | C: today's attendance | C: assigned members | N | B69 |
+| GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93; A54, A68–A72 |
+| GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
+| GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
 
 ## Enforcement and review
 
 Server-side checks cover both role and record ownership (`assigned`, `own`). One account has one role (B54); a staff member who trains uses a separate member profile.
+
+The three dashboard routes deny the unauthenticated public as well as members, and retain the password-change gate. No cross-role dashboard grant is implied.
 
 Blindness during cash counting covers every endpoint that could reveal expected cash or financial reports while a session is open, not just one label (B60).
 

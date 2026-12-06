@@ -95,8 +95,15 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B86 | Confirmed | Routine days advance automatically only when a workout completes, cycling from the last day to Day 1; a new routine starts at Day 1 | "Avance automático (recomendado)" |
 | B87 | Confirmed | Starting while an own workout remains open resumes that session rather than creating another | "Retomar la sesión abierta (recomendado)" |
 | B88 | Confirmed | Administrative cancellation of the membership that authorized a workout immediately blocks further writes to that session; previously recorded data remains | "Bloquear cambios de inmediato (recomendado)" |
+| B89 | Confirmed | Provide role-scoped staff dashboard metrics under the existing B69 access limits and blind-close rules | "Métricas y panel por rol (recomendado)" |
+| B90 | Confirmed | Dashboard periods support today and a date range where role access permits | "Hoy y rango de fechas (recomendado)" |
+| B91 | Confirmed | Show membership sales and cancelled sales separately | "Mostrar ventas y canceladas aparte (recomendado)" |
+| B92 | Confirmed | Attribute payment reversals to their reversal date | "En la fecha de la reversión (recomendado)" |
+| B93 | Confirmed | The training dashboard metric counts completed workouts | "Entrenamientos completados (recomendado)" |
 
 ## Revision history
+
+- v0.15 adds B89–B93/A68–A72: role-scoped metrics, today/ranges, separate cancelled sales, reversal-date attribution and completed training counts. Technical query bounds and blind-close safeguards are specified in the dashboard contract.
 
 - v0.13 adds B82–B84/A61–A63: one active routine with archive, read-only shared templates, and own-routine read while blocked. Existing assignment and template-edit restrictions remain.
 
@@ -228,6 +235,11 @@ All amounts below are illustrative, not configured plan prices.
 | A65 | B19, B82, B86 | Each routine starts at Day 1, advances only on completion and cycles after its last day; timeout, cancellation and routine replacement do not repoint a session or advance its routine. |
 | A66 | B21, B37, B65, B87 | Concurrent starts result in one live own session; start resumes it without new entry despite natural expiry or new overdue debt, but writes at or after four hours are rejected and stored data remains readable. |
 | A67 | B33, B36, B63, B64, B88 | Cancellation of the membership bound at start immediately blocks session writes, even if another membership is valid; recorded data remains, with history edits governed separately by role, assignment, eligibility and local-date window. |
+| A68 | B60, B69, B70, B89 | Admin, Reception and Trainer each receive only their own role dashboard; public, members and other staff roles are denied. Reception receives only today's attendance and rejects date filters. An open cash session, including a retained count, hides all Admin finance while non-finance remains available; audit details stay separate. |
+| A69 | B69, B90 | Admin and Trainer default to today in Lima; a supplied inclusive range uses both dates, rejects reversed, future or over-31-day ranges, and applies current trainer assignment without a caller-selected trainer. The 31-day limit is technical. |
+| A70 | B69, B91 | Sales are grouped by sale date with immutable booked gross including cancelled memberships; cancelled cohort count and subtotal are separate, never subtracted from gross. Active today counts distinct currently valid uncancelled members, independently of debt or attendance. |
+| A71 | B60, B69, B92 | Collections show gross payments by payment date and reversals by reversal date, grouped by original method; absent methods are zero and net may be negative. An open cash session reveals none of these values. |
+| A72 | B69, B93 | Trainer aggregates only currently assigned members' authorized attendance and completed workouts, using attendance local date and completion timestamp in Lima; unfinished workouts and individual member data are absent. Admin counts completed workouts across all members and counts rejected entries separately, without raw audit records. |
 
 ## Verification contract
 
