@@ -4,8 +4,9 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Current state (2026-12-05)
 
-- Phase: **U1 complete; U2 implemented locally (18 HTTP operations and operator recovery)**. The requirements document remains the policy source; B77 requires DNI at first-admin/bootstrap and staff creation. A46 now aligns with existing B48: the fifth failed activation attempt locks the code.
-- Current branch `feature/sole-admin-recovery-local`: `36b9446` adds [operator-only sole-Admin recovery](odd/tasks/sole-admin-recovery-local.md). Full suite 54/54 before the eligibility and UTF-8 refinements; final affected CLI file 6/6 and independent targeted checks passed. Real email and legal readiness remain outstanding.
+- Phase: **U1 complete; U2 and U3 implemented locally**. The requirements document remains the policy source; B77 requires DNI at first-admin/bootstrap and staff creation. A46 now aligns with existing B48: the fifth failed activation attempt locks the code.
+- Current branch `feature/memberships-local`: [U3 evidence](odd/tasks/memberships-local.md), contract `8ffc598`, runtime `1f9be52`. Eight membership operations run locally: public catalog, Admin-only prices, sales/renewals, private balances, deadlines and cancellation. Full suite 60/60 before the no-backdating refinement; final focused 5/5. Independent auth/financial integrity probes passed for the main U3 candidate. No payment recording or entry enforcement in U3.
+- U2 operator baseline `feature/sole-admin-recovery-local`: `36b9446` adds [operator-only sole-Admin recovery](odd/tasks/sole-admin-recovery-local.md). Full suite 54/54 before the eligibility and UTF-8 refinements; final affected CLI file 6/6 and independent targeted checks passed. Real email and legal readiness remain outstanding.
 - U2 HTTP baseline `e62476b`: [closure evidence](odd/tasks/identity-closure-local.md) records 53 passing tests and the independent HTTP verifier's setup failure.
 - Own-profile baseline `feature/member-own-profile-local`: `da190d3` adds `PATCH /me/profile`, member-only own-account authorization, and local migration 5 for atomic email verification state. All 44 serial tests, build/typecheck/OpenAPI/docs, six CLI differential checks, independent scoped verification and native review `review-ff221c8890984386` passed. Verification generation was checked structurally; there is no HTTP token issuance or delivery yet. The native non-blocking coverage advisory R3-001 is recorded in the task document.
 - Member onboarding baseline `feature/member-onboarding-local`: `919a900` aligns A46 and password schema; `b73b96c` adds registration and in-person issuance; `b4552ea` adds activation and sign-in. The 42-test serial suite, build, typecheck, OpenAPI, docs and independent scoped checks passed. One parallel run timed out in the existing loopback server test; the original timeout passed in the serial run. Registration/issuance native review `review-4c60bddcf30b18ed` closed approved and acknowledged. Native review of activation/sign-in was declined for that candidate; no lineage or native approval. All runtime checks used synthetic local D1 only.
@@ -37,7 +38,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-The next proposed local unit is U3: plans, discounts, memberships, cancellation and balances. Define its OpenAPI contract and reconcile permissions before implementing behavior. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
+The next proposed local unit is U4: verified payments, blind cash close and audited adjustments. Define its OpenAPI and reconcile permissions before implementing behavior. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
 
 ## Session log
 
