@@ -17,6 +17,7 @@ import { registerTrainingAssignment } from './training-assignment.js';
 import { registerTrainingRoutines } from './training-routines.js';
 import { registerWorkoutSessions } from './workout-sessions.js';
 import { registerWorkoutHistory } from './workout-history.js';
+import { registerStaffDashboards } from './staff-dashboards.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -245,6 +246,7 @@ registerTrainingAssignment(app, authenticate, clock);
 registerTrainingRoutines(app, authenticate, clock);
 registerWorkoutSessions(app, authenticate, clock);
 registerWorkoutHistory(app, authenticate, clock);
+registerStaffDashboards(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import StaffDashboard from './staff-dashboard.js';
 
 type Measurement = 'weight_repetitions' | 'repetitions' | 'duration';
 type Exercise = { exerciseId: string; name: string; measurementType: Measurement };
@@ -130,4 +131,4 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(window.location.pathname === '/staff' ? <StaffDashboard /> : <App />);
