@@ -4,8 +4,9 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Current state (2026-12-05)
 
-- Phase: **U1 complete; U2–U5 implemented locally**. The requirements document remains the policy source; B77 requires DNI at first-admin/bootstrap and staff creation. A46 now aligns with existing B48: the fifth failed activation attempt locks the code.
-- Current branch `feature/entry-attendance-local`: [U5 evidence](odd/tasks/entry-attendance-local.md), contract `f4da328`, runtime `b9506b8`. Six local entry/attendance operations implement own QR, private photo confirmation, original-DNI fallback and Admin rejection audit. All 78 tests, 11 migration/CLI differential comparisons and 20 independent synthetic probes passed. No photo provisioning UI, offline UI or remote D1/R2 verification.
+- Phase: **U1 complete; U2–U6 implemented locally**. The requirements document remains the policy source; B77 requires DNI at first-admin/bootstrap and staff creation. A46 now aligns with existing B48: the fifth failed activation attempt locks the code.
+- Current branch `feature/training-routines-local`: [U6 evidence](odd/tasks/training-routines-local.md), contract `b0e7aca`, runtime `67d64db`. Local catalog, shared templates, trainer assignments and independent active routines are implemented. All 83 tests passed serially, plus 11 upgrade/differential checks and six independent probe files. No workout execution, PWA or remote infrastructure.
+- U5 branch `feature/entry-attendance-local`: [U5 evidence](odd/tasks/entry-attendance-local.md), contract `f4da328`, runtime `b9506b8`. Six local entry/attendance operations implement own QR, private photo confirmation, original-DNI fallback and Admin rejection audit. All 78 tests, 11 migration/CLI differential comparisons and 20 independent synthetic probes passed. No photo provisioning UI, offline UI or remote D1/R2 verification.
 - U4 branch `feature/payments-cash-local`: [U4 evidence](odd/tasks/payments-cash-local.md), contract `b1045a7`, runtime `3d4e09d`. Local D1 records confirmed payments, immutable blind cash closes and audited reversals. All 68 tests, nine CLI/loopback differential comparisons and independent financial probes passed. No real payment-provider calls, refunds or deployment.
 - U3 branch `feature/memberships-local`: [U3 evidence](odd/tasks/memberships-local.md), contract `8ffc598`, runtime `1f9be52`. Eight membership operations run locally: public catalog, Admin-only prices, sales/renewals, private balances, deadlines and cancellation. Full suite 60/60 before the no-backdating refinement; final focused 5/5. Independent auth/financial integrity probes passed for the main U3 candidate. No payment recording or entry enforcement in U3.
 - U2 operator baseline `feature/sole-admin-recovery-local`: `36b9446` adds [operator-only sole-Admin recovery](odd/tasks/sole-admin-recovery-local.md). Full suite 54/54 before the eligibility and UTF-8 refinements; final affected CLI file 6/6 and independent targeted checks passed. Real email and legal readiness remain outstanding.
@@ -40,7 +41,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Next step
 
-The next proposed local unit is U6: exercise catalog, templates and personalized assignments. Define its OpenAPI and reconcile permissions before implementing behavior. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
+The next proposed local unit is U7: member training sessions, history, timer and the member PWA; start by defining scope, contracts and permissions. Define its OpenAPI and reconcile permissions before implementing behavior. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
 
 ## Session log
 
