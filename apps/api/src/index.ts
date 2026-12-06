@@ -7,6 +7,7 @@ import { registerMemberProfileRoute } from './member-profile.js';
 import { registerEmailVerification, type SendLocalMail } from './email-verification.js';
 import { registerMemberPassword, registerMemberRecovery } from './member-recovery.js';
 import { registerMemberMedical } from './member-medical.js';
+import { registerMemberships } from './memberships.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -225,6 +226,7 @@ registerMemberRoutes(app, authenticate, clock);
 registerMemberProfileRoute(app, authenticate, clock);
 registerEmailVerification(app, clock, sendLocalMail);
 registerMemberMedical(app, clock);
+registerMemberships(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();
