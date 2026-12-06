@@ -3,7 +3,7 @@ info:
   title: Gym Training Routines API
   version: 0.1.0
   description: >-
-    Contract only, U6. Technical choices: opaque identifiers, full replacements and optimistic
+    Local U6 API. Technical choices: opaque identifiers, full replacements and optimistic
     concurrency using integer revisions. Name and plan size limits are technical bounds. All writes validate completely before atomic commit;
     failures leave all records unchanged. No media uploads or remote URL handling. U7 owns
     workouts, sets, history, timers, expiry and in-progress UI; this contract does not implement them.
@@ -198,7 +198,7 @@ components:
       additionalProperties: false
       required: [name, measurementType]
       properties:
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
     Exercise:
       type: object
@@ -207,7 +207,7 @@ components:
       properties:
         id: { type: string, minLength: 1 }
         revision: { type: integer, minimum: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
     ExerciseReplace:
       type: object
@@ -215,7 +215,7 @@ components:
       required: [expectedRevision, name, measurementType]
       properties:
         expectedRevision: { type: integer, minimum: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
     DayInput:
       type: object
@@ -237,7 +237,7 @@ components:
       required: [exerciseId, name, measurementType]
       properties:
         exerciseId: { type: string, minLength: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         measurementType: { type: string, enum: [weight_repetitions, repetitions, duration] }
     PlanInput:
       description: Days must be ordered, contiguous and numbered Day 1 through N; references must exist.
@@ -245,7 +245,7 @@ components:
       additionalProperties: false
       required: [name, days]
       properties:
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
     PlanReplace:
       description: Days must be ordered and numbered sequentially from 1.
@@ -254,7 +254,7 @@ components:
       required: [expectedRevision, name, days]
       properties:
         expectedRevision: { type: integer, minimum: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
     RoutineReplace:
       description: Days must be ordered and numbered sequentially from 1; null templateId denotes a routine without a template.
@@ -264,7 +264,7 @@ components:
       properties:
         expectedActiveId: { type: [string, 'null'], minLength: 1 }
         templateId: { type: [string, 'null'], minLength: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DayInput' } }
     Template:
       type: object
@@ -274,7 +274,7 @@ components:
         id: { type: string, minLength: 1 }
         creatorId: { type: string, minLength: 1 }
         revision: { type: integer, minimum: 1 }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DaySnapshot' } }
     Routine:
       type: object
@@ -285,7 +285,7 @@ components:
         memberId: { type: string, minLength: 1 }
         templateId: { type: [string, 'null'], minLength: 1 }
         status: { const: active }
-        name: { type: string, minLength: 1, maxLength: 120, pattern: 'S' }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '\S' }
         days: { type: array, minItems: 1, maxItems: 31, items: { $ref: '#/components/schemas/DaySnapshot' } }
     Assignment:
       type: object

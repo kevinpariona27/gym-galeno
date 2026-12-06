@@ -12,6 +12,9 @@ import { registerPaymentsCash } from './payments-cash.js';
 import { registerEntryQr } from './entry-qr.js';
 import { registerEntryPreflight } from './entry-preflight.js';
 import { registerEntryConfirmation } from './entry-confirmation.js';
+import { registerTrainingCatalog } from './training-catalog.js';
+import { registerTrainingAssignment } from './training-assignment.js';
+import { registerTrainingRoutines } from './training-routines.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -235,6 +238,9 @@ registerPaymentsCash(app, authenticate, clock);
 registerEntryQr(app, clock);
 registerEntryPreflight(app, authenticate, clock);
 registerEntryConfirmation(app, authenticate, clock);
+registerTrainingCatalog(app, authenticate, clock);
+registerTrainingAssignment(app, authenticate, clock);
+registerTrainingRoutines(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();
