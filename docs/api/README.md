@@ -1,4 +1,9 @@
-# U2 identity contract
+# API contracts
+
+- [U2 identity OpenAPI](identity.openapi.json) covers the local identity operations.
+- [U3 memberships OpenAPI](memberships.openapi.yaml) defines the plans, sales, renewals, individual balances, deadline changes and cancellation contract. It does not define payment collection, cash reports or check-in. Verify it with `npm run check:api -- docs/api/memberships.openapi.yaml`.
+
+## U2 identity contract
 
 [identity.openapi.json](identity.openapi.json) defines the proposed U2 HTTP interface before behavior implementation. It is OpenAPI 3.1 JSON with a relative `/api/v1` server, reusable schemas/responses and explicit operation-level role, ownership and requirement/acceptance metadata.
 

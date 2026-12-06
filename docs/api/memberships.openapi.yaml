@@ -1,0 +1,312 @@
+openapi: 3.1.0
+info:
+  title: Gym Memberships API
+  version: 0.1.0
+  description: >-
+    U3 only. Amounts use integer PEN centimos and business dates use America/Lima.
+    U4 owns payment and cash records; U5 owns entry decisions and attendance.
+servers:
+  - url: /api/v1
+paths:
+  /plans:
+    get:
+      operationId: readPlanCatalog
+      description: >-
+        Return only the five plans, prices and duration rules. Initial prices in centimos are Daily 700,
+        Traveler 3000, Monthly 7000, Quarterly 18900, and Annual 67200.
+        Traveler lasts one calendar month; U5 enforces three entry days per Monday–Sunday week without carry-over.
+      security: []
+      x-authorization: { roles: [Public], scope: catalog only }
+      x-traceability: { rules: [B02, B03, B31, B45, B81], acceptance: [A27, A41, A42, A43, A60] }
+      responses:
+        '200': { $ref: '#/components/responses/Catalog' }
+  /plans/{basePlanCode}/price:
+    parameters:
+      - name: basePlanCode
+        in: path
+        required: true
+        schema: { type: string, enum: [daily, traveler, monthly] }
+    patch:
+      operationId: changeCatalogPrice
+      description: >-
+        Change the base price of Daily, Traveler or Monthly. Quarterly and Annual derive their list prices
+        from Monthly times months, with fixed discounts of 10% and 20%. Existing sale snapshots never change.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: catalog prices }
+      x-traceability: { rules: [B31, B45, B56, B70, P01], acceptance: [A27, A42, A54] }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/CatalogPriceChange' } }
+      responses:
+        '200': { $ref: '#/components/responses/Catalog' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /members/{memberId}/memberships:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      operationId: sellMembership
+      description: >-
+        Create a membership and its price snapshot. Default the start to Lima today; reject any past start date. The end is exclusive;
+        a calendar-month addition clamps to the last day of the target month. Reject overlapping non-cancelled
+        periods. Record no payment. Apply the greater of fixed and authorized manual discounts, never both,
+        and round half-up to integer centimos. A manual discount requires Admin and a reason.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: 'member sale and initial deadline; manual discount Admin only' }
+      x-traceability: { rules: [B02, B03, B04, B05, B07, B08, B31, B32, B45, B56, B79], acceptance: [A01, A02, A04, A05, A27, A28, A41, A42, A43, A49, A60] }
+      requestBody: { $ref: '#/components/requestBodies/Sale' }
+      responses:
+        '201': { $ref: '#/components/responses/MembershipCreated' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /members/{memberId}/memberships/renewals:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      operationId: renewMembership
+      description: >-
+        Apply sale pricing and initial-deadline rules without recording a payment. Append to the exclusive
+        end of the latest non-cancelled unexpired period, including a scheduled period, preserving remaining days.
+        If none remains, use the agreed start date or Lima today. Reject any supplied past start date. Count months from the new start.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: 'member renewal and initial deadline; manual discount Admin only' }
+      x-traceability: { rules: [B04, B05, B06, B08, B32, B56, B57, B79], acceptance: [A03, A04, A28, A49, A50, A60] }
+      requestBody: { $ref: '#/components/requestBodies/Sale' }
+      responses:
+        '201': { $ref: '#/components/responses/MembershipCreated' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /members/{memberId}/balance:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    get:
+      operationId: readMemberBalance
+      description: >-
+        Read this member's balances and deadlines only, not cash totals or financial reports.
+        Debt becomes overdue after the Lima deadline even on a future membership.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: individual member balance }
+      x-traceability: { rules: [B08, B57, B60, B80], acceptance: [A05, A06, A07, A50, A60] }
+      responses:
+        '200': { $ref: '#/components/responses/Balance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/balance:
+    get:
+      operationId: readOwnBalance
+      description: Read the session member's own balance, including when overdue or expired. No client-selected target.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Member], scope: own individual balance }
+      x-traceability: { rules: [B08, B21, B57, B80], acceptance: [A05, A06, A07, A50, A60] }
+      responses:
+        '200': { $ref: '#/components/responses/Balance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /memberships/{membershipId}/payment-deadline:
+    parameters:
+      - $ref: '#/components/parameters/MembershipId'
+    patch:
+      operationId: changeDebtDeadline
+      description: Audit the new deadline and reason on an outstanding, non-voided debt. Do not edit membership dates or payments.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: one membership with outstanding debt }
+      x-traceability: { rules: [B08, B57, B59], acceptance: [A06, A49, A50] }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/ChangeDeadline' } }
+      responses:
+        '200': { $ref: '#/components/responses/Membership' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /memberships/{membershipId}/cancellation:
+    parameters:
+      - $ref: '#/components/parameters/MembershipId'
+    post:
+      operationId: cancelMembership
+      description: >-
+        Immediately cancel one membership and record time, actor and reason. Void only its unpaid balance.
+        Warn if another scheduled membership remains; do not cancel it or record a payment, refund or freeze.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: one membership }
+      x-traceability: { rules: [B14, B33, B58], acceptance: [A29, A50] }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Cancellation' } }
+      responses:
+        '200': { $ref: '#/components/responses/Cancelled' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    MemberId: { name: memberId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    MembershipId: { name: membershipId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  requestBodies:
+    Sale:
+      required: true
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/MembershipSale' } }
+  responses:
+    Catalog:
+      description: Current public catalog.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Catalog' } }
+    MembershipCreated:
+      description: Membership created.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Membership' } }
+    Membership:
+      description: Updated membership.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Membership' } }
+    Balance:
+      description: Individual member balance.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/MemberBalance' } }
+    Cancelled:
+      description: Cancelled membership and scheduled-membership warning.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/CancelledMembership' } }
+    Invalid:
+      description: Invalid request. No business state changed.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    Unauthorized:
+      description: An authenticated session is required.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    Forbidden:
+      description: Role, ownership or origin denied. No business state changed.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    NotFound:
+      description: Authorized request for an absent target.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    Conflict:
+      description: Conflicting state. No business state changed.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+  schemas:
+    PlanCode: { type: string, enum: [daily, traveler, monthly, quarterly, annual] }
+    Centimos: { type: integer, minimum: 0, maximum: 9007199254740991 }
+    Plan:
+      type: object
+      additionalProperties: false
+      required: [code, currency, calendarDays, calendarMonths, weeklyEntryDays, listPriceCentimos, fixedDiscountPercent, priceCentimos]
+      properties:
+        code: { $ref: '#/components/schemas/PlanCode' }
+        currency: { type: string, const: PEN }
+        calendarDays: { type: integer, enum: [0, 1] }
+        calendarMonths: { type: integer, enum: [0, 1, 3, 12] }
+        weeklyEntryDays: { type: [integer, 'null'], enum: [3, null] }
+        listPriceCentimos: { $ref: '#/components/schemas/Centimos' }
+        fixedDiscountPercent: { type: integer, enum: [0, 10, 20] }
+        priceCentimos: { $ref: '#/components/schemas/Centimos' }
+    Catalog:
+      type: object
+      additionalProperties: false
+      required: [plans]
+      properties:
+        plans: { type: array, minItems: 5, maxItems: 5, items: { $ref: '#/components/schemas/Plan' } }
+    CatalogPriceChange:
+      type: object
+      additionalProperties: false
+      required: [basePriceCentimos]
+      properties:
+        basePriceCentimos: { type: integer, minimum: 1, maximum: 750599937895082 }
+    ManualDiscount:
+      type: object
+      additionalProperties: false
+      required: [percent, reason]
+      properties:
+        percent: { type: integer, minimum: 1, maximum: 15 }
+        reason: { type: string, minLength: 1 }
+    MembershipSale:
+      type: object
+      additionalProperties: false
+      required: [plan, paymentDeadline]
+      properties:
+        plan: { $ref: '#/components/schemas/PlanCode' }
+        startDate: { type: string, format: date }
+        paymentDeadline: { type: string, format: date }
+        manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [id, memberId, plan, currency, startDate, endDateExclusive, status, listPriceCentimos, fixedDiscountPercent, appliedDiscountPercent, totalCentimos, paidCentimos, balanceCentimos, voidedCentimos, paymentDeadline, overdue]
+      properties:
+        id: { type: string, minLength: 1 }
+        memberId: { type: string, minLength: 1 }
+        plan: { $ref: '#/components/schemas/PlanCode' }
+        currency: { type: string, const: PEN }
+        startDate: { type: string, format: date }
+        endDateExclusive: { type: string, format: date }
+        status: { type: string, enum: [scheduled, active, expired, cancelled] }
+        listPriceCentimos: { $ref: '#/components/schemas/Centimos' }
+        fixedDiscountPercent: { type: integer, enum: [0, 10, 20] }
+        appliedDiscountPercent: { type: integer, minimum: 0, maximum: 20 }
+        totalCentimos: { $ref: '#/components/schemas/Centimos' }
+        paidCentimos: { $ref: '#/components/schemas/Centimos' }
+        balanceCentimos: { $ref: '#/components/schemas/Centimos' }
+        voidedCentimos: { $ref: '#/components/schemas/Centimos' }
+        paymentDeadline: { type: string, format: date }
+        overdue: { type: boolean }
+    MemberBalance:
+      type: object
+      additionalProperties: false
+      required: [memberId, currency, outstandingCentimos, overdueCentimos, memberships]
+      properties:
+        memberId: { type: string, minLength: 1 }
+        currency: { type: string, const: PEN }
+        outstandingCentimos: { $ref: '#/components/schemas/Centimos' }
+        overdueCentimos: { $ref: '#/components/schemas/Centimos' }
+        memberships: { type: array, items: { $ref: '#/components/schemas/Membership' } }
+    ChangeDeadline:
+      type: object
+      additionalProperties: false
+      required: [paymentDeadline, reason]
+      properties:
+        paymentDeadline: { type: string, format: date }
+        reason: { type: string, minLength: 1 }
+    Cancellation:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1 }
+    CancelledMembership:
+      type: object
+      additionalProperties: false
+      required: [membership, cancelledAt, cancelledBy, reason, hasScheduledMemberships]
+      properties:
+        membership: { $ref: '#/components/schemas/Membership' }
+        cancelledAt: { type: string, format: date-time }
+        cancelledBy: { type: string, minLength: 1 }
+        reason: { type: string, minLength: 1 }
+        hasScheduledMemberships: { type: boolean }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string, minLength: 1 }
+        message: { type: string, minLength: 1 }

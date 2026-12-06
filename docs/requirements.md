@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.8 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.10 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -11,7 +11,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B01 | Confirmed | Real pilot and academic deliverable; one gym, one location | "Piloto real + entrega académica"; "Un gimnasio y una sede" |
 | B02 | Confirmed | Peru; PEN (S/); local business dates use America/Lima | "peru soles sona horaria de ayacucho o lima" |
 | B03 | Confirmed revision | The five plans are Daily, Traveler, Monthly, Quarterly and Annual; this replaces the former 1/2/3/6/12-month catalog. Monthly, quarterly and annual periods use calendar months. Daily uses local calendar days in America/Lima and covers only its start date. There is no Weekly plan; it is replaced by the Traveler plan ("Viajero"), valid for one calendar month like Monthly and limited to 3 entry days per local Monday–Sunday week; the count resets each Monday and unused days do not carry over | "Precios de los 5 planes: Diario, Semanal, Mensual, Trimestral y Anual."; "Días calendario (Recomendado)"; "ay plan viajero que esta 30 3 dias a la semana , no ay plan semanal"; "Un mes (Recomendado)"; "Lunes a domingo (Recomendado)" |
-| B04 | Confirmed | Reception chooses start date, default today, allowing future dates | "Fecha elegida por recepción — recomendado" |
+| B04 | Confirmed revision | Reception or administrator chooses the start date, defaulting to today in America/Lima. Future dates are allowed; requests with past start dates are rejected for either role, for sales and renewals | "Fecha elegida por recepción — recomendado"; "No permitir fechas pasadas — recomendado" |
 | B05 | Confirmed | Membership end is exclusive; for month-based plans, adjust an unavailable target day to the last day of that month | "Al comenzar el 10 de febrero — recomendado"; selected calendar-month option |
 | B06 | Confirmed | Renewals preserve remaining days; expired memberships start on the date agreed with reception | "Conservar días pendientes — recomendado" |
 | B07 | Confirmed | Manual payments; partial payments create an outstanding balance | "Registro manual de cobros"; "Permitir pagos parciales" |
@@ -85,8 +85,13 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B75 | Accepted recommendation, account pending | Transactional email provider is Resend. Creating its account and verifying a sender domain needs the owner's action | "tu decide todo automticamnete lo recomendado" |
 | B76 | Confirmed | Only the member (own records) and administrator may create/update optional medical information, with separate medical consent and audited changes; assigned trainers remain read-only and reception has no access | "Socio y administrador — recomendado" |
 | B77 | Confirmed | First administrator and newly created staff accounts require a Peruvian DNI of 8 digits, retained as the reference for in-person original-document verification; no legacy records exist and no global staff/member DNI uniqueness rule is implied | "Obligatorio desde el alta — recomendado" |
+| B79 | Confirmed | Administrator and Reception may sell and renew memberships; existing Admin-only discount, cancellation and later deadline-change permissions remain | "Administración y Recepción — recomendado" |
+| B80 | Confirmed | Administrator and Reception may read individual member balances; a member may read only their own balance, including while blocked; trainers and other members are denied | "Administración y Recepción — recomendado" |
+| B81 | Confirmed | The current plan catalog and prices are public without a session; this does not expose memberships, balances or personal data | "Público, sin iniciar sesión — recomendado" |
 
 ## Revision history
+
+- v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
 
 - v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
@@ -145,7 +150,7 @@ All amounts below are illustrative, not configured plan prices.
 | A01 | B03–B05 | One month from January 10: allow January 10 through February 9; deny from February 10 at 00:00 America/Lima |
 | A02 | B03, B05 | One month from January 31 in a non-leap year ends exclusively on February 28; access ends at the start of that date |
 | A03 | B06 | Early renewal starts at the current exclusive end; no remaining days are discarded and periods do not overlap |
-| A04 | B04, B07 | Payment for a future-start membership records funds and balance but does not authorize early entry |
+| A04 | B04, B07 | Payment for a future-start membership records funds and balance but does not authorize early entry. Both Administrator and Reception are denied a sale or renewal with a past start date; no membership or balance changes |
 | A05 | B07, B08 | S/100 sale with S/40 confirmed payment leaves S/60; entry is permitted through the debt deadline if all other conditions hold |
 | A06 | B08 | From the next local day, remaining debt rejects entry, creates a rejection audit and no authorized attendance |
 | A07 | B07, B08 | Paying the remaining S/60 removes the debt block without changing membership dates or reviving an expired membership |
@@ -200,6 +205,7 @@ All amounts below are illustrative, not configured plan prices.
 | A56 | B73, B74 | Synthetic member inactive 2 years is anonymized while payments remain; a restore from the external copy into an isolated database reproduces records; backups older than 30 days are gone |
 | A57 | B55, B73, B76 | Member may create/update own medical data and administrator may correct it only with separate medical consent and change audit; trainer/reception or another member cannot write; denial leaves medical records unchanged |
 | A58 | B51, B77 | First-admin bootstrap and staff creation reject absent, non-digit or non-8-digit DNI without creating accounts; valid DNI is retained for subsequent authorized in-person identity checks, not used as a password or sufficient identity proof |
+| A60 | B79–B81 | Public catalog returns only the current five plans and prices. Administrator and Reception can sell, renew and read individual balances; trainer, member and unauthenticated requests cannot sell or renew. A member can read their own balance, even while blocked, but not another member's; the public cannot read either balance endpoint |
 
 ## Verification contract
 

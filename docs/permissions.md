@@ -1,6 +1,6 @@
 # Action-by-role permission matrix
 
-Planning matrix for B38, not implemented authorization. C = granted, N = denied. Every cell is decided as of requirements v0.8: explicit user decisions plus the recommended defaults the user accepted in bulk (B48–B75). `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
+Planning matrix for B38, not implemented authorization. C = granted, N = denied. Grants reflect explicit user decisions and the defaults the user accepted in bulk (B48–B75). Public access is stated only where explicitly granted. `own` limits a grant to the actor's own records. Unlisted actions are denied until added here.
 
 | Action | Admin | Reception / Cashier | Trainer | Member | Basis |
 | --- | --- | --- | --- | --- | --- |
@@ -18,6 +18,9 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | See expected cash while a session is open | N | N | N | N | B34, B60 |
 | Record confirmed member payment | C | C | N | N | B07, B10 |
 | Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
+| Read current plan catalog and prices | C | C | C | C | B81: public, no session; no personal data |
+| Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
+| Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
 | Change a debt payment deadline | C | N | N | N | B59: with reason |
 | Set or change catalog prices | C | N | N | N | B70: new sales only |
