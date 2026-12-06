@@ -33,7 +33,8 @@ export const localIdentityMigrations = [
   '0010_member_medical.sql',
   '0011_membership_catalog.sql',
   '0012_membership_sales.sql',
-  '0013_membership_events.sql'
+  '0013_membership_events.sql',
+  '0014_payments_cash.sql'
 ];
 
 export async function migrateIdentity(db) {

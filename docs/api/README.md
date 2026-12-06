@@ -4,6 +4,13 @@
 - [U3 memberships OpenAPI](memberships.openapi.yaml) defines plans, sales, renewals, individual balances, deadline changes and cancellation. Verify it with `npm run check:api -- docs/api/memberships.openapi.yaml`.
 - [U4 payments and cash OpenAPI](payments-cash.openapi.yaml) defines confirmed payments, a shared blind drawer close and audited reversals. Verify it with `npm run check:api -- docs/api/payments-cash.openapi.yaml`. It does not define physical refunds, provider calls or financial dashboards.
 
+### Run a local U4 cash session
+
+1. With a staff session, open today's drawer at `POST /cash-sessions` with the counted opening float in céntimos.
+2. Post a confirmed payment to `POST /memberships/{membershipId}/payments`. Reuse the same `paymentId` when retrying; a conflict never records a second payment. For Yape or Plin, include the reference and attest to funds seen in the gym account.
+3. Submit the actual drawer count to `POST /cash-sessions/{date}/close`. If the server returns `202 justification_required`, use the same route with only `justification`. Do not recount or include a new amount. The completed close returns drawer and digital totals separately.
+4. Only Admin can correct an erroneous payment at `POST /payments/{paymentId}/reversal`. The reversal restores collectable debt without refunding money or editing a closed snapshot.
+
 ## U2 identity contract
 
 [identity.openapi.json](identity.openapi.json) defines the proposed U2 HTTP interface before behavior implementation. It is OpenAPI 3.1 JSON with a relative `/api/v1` server, reusable schemas/responses and explicit operation-level role, ownership and requirement/acceptance metadata.
