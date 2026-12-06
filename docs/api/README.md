@@ -1,6 +1,15 @@
 # API contracts
 
-- [U7 workout sessions OpenAPI](workout-sessions.openapi.yaml) is contract-only: start/resume, own running sets and finish, bounded protected history and audited edits. Verify with `npm run check:api -- docs/api/workout-sessions.openapi.yaml`; no runtime or UI is implied. The authenticated same-origin PWA requires connectivity, an offline banner on offline or connectivity failure, static-only caching and no private response cache or replay queue. Its rest timer is local only and never changes the server deadline. Technical request limits and revision checks are contract choices, not additional business permissions.
+- [U7 workout sessions OpenAPI](workout-sessions.openapi.yaml) defines the local start/resume flow, running sets and finish, bounded protected history and audited edits. Verify with `npm run check:api -- docs/api/workout-sessions.openapi.yaml`. The authenticated same-origin PWA requires connectivity, an offline banner on offline or connectivity failure, static-only caching and no private response cache or replay queue. Its rest timer is local only and never changes the server deadline. Technical request limits and revision checks are contract choices, not additional business permissions.
+
+### Run the local member PWA
+
+1. With synthetic data, build the Worker (`npm run build`), migrate the existing local state directory and start `npm run dev:api -- --state-dir <existing-local-directory> --port 8787`.
+2. Build the PWA with `npm run build --workspace @gym/web` and serve it with `npm run preview --workspace @gym/web`. Open the loopback URL Vite prints. The dev/preview API proxy defaults to port 8787 (`GYM_API_PORT` overrides the port, never the host).
+3. Sign in as a synthetic member with an active routine and an authorized U5 entry for today in Lima. Choose **Start or resume workout**, save sets, then finish. The member can read protected history and correct eligible records.
+4. To check offline behavior, load the built PWA once online. Disconnect: the app shell can load, but writes stay disabled and no private responses are cached. Use **Check connection** after reconnecting; no pending write is replayed.
+
+The browser preview does not provision a Cloudflare project or supply a staff scanner, administration screens or real member data.
 
 - [U6 training routines OpenAPI](training-routines.openapi.yaml) documents the local catalog, templates, trainer assignment and active member routine API; verify with `npm run check:api -- docs/api/training-routines.openapi.yaml`. Admin and Trainers manage catalog entries; Trainers read all templates but edit only their own. Admin/Reception manage Trainer-role assignment; only Admin and currently assigned Trainers manage member routines. Members read only their own active routine even while blocked. Replacement archives a stable independent snapshot. No media provisioning, upload, remote URL handling or destructive deletion is defined. U7 owns workouts, actual sets, history, timers, in-progress UI and expiry; The workout, actual-set and history portions of A15/A32/A53 remain U7 work. Revisions and atomic conflict handling are technical contract choices, not new business policy.
 - [U2 identity OpenAPI](identity.openapi.json) covers the local identity operations.

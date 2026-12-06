@@ -50,12 +50,20 @@ test('local scripts and TypeScript project references are wired', () => {
     const workspace = json(`${path}/tsconfig.json`);
     assert.equal(workspace.extends, '../../tsconfig.base.json');
     assert.equal(workspace.compilerOptions.composite, true);
-    assert.deepEqual(workspace.include, ['src/**/*.ts']);
+    assert.deepEqual(workspace.include, path === 'apps/web' ? ['src/**/*.ts', 'src/**/*.tsx'] : ['src/**/*.ts']);
+    assert.equal(workspace.compilerOptions.jsx, path === 'apps/web' ? 'react-jsx' : undefined);
     const source = readFileSync(new URL(`../${path}/src/index.ts`, import.meta.url), 'utf8');
     if (path === 'packages/db') assert.match(source, /export const staff/);
     else if (path === 'apps/api') assert.match(source, /export default app/);
     else assert.match(source, /export\s*\{\s*\}/);
   }
+  assert.deepEqual(json('apps/web/package.json').scripts, {
+    dev: 'vite --host 127.0.0.1',
+    build: 'vite build --outDir dist-pwa',
+    preview: 'vite preview --host 127.0.0.1 --outDir dist-pwa'
+  });
+  const webHtml = readFileSync(new URL('../apps/web/index.html', import.meta.url), 'utf8');
+  assert.match(webHtml, /type="module"\s+src="\/src\/main\.tsx"/);
 });
 
 test('documentation checker validates current links and baseline coverage', () => {
