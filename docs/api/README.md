@@ -18,7 +18,7 @@ The 18 operations cover member registration, administrator-created staff, member
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
-- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation, member sign-in and member own-profile editing. Staff profile editing, medical data, email delivery and sole-admin operator recovery remain future work.
+- The reviewed [local staff slice](staff-local.md) implements five staff operations, local D1 constraints/session storage and operator bootstrap. The local member slice covers registration, in-person activation issuance, activation, member sign-in, member own-profile editing, and Admin/Reception profile editing. DNI correction, medical data, email delivery and sole-admin operator recovery remain future work.
 
 ## Credential lifecycle
 
@@ -31,6 +31,8 @@ For local member onboarding, apply the local migrations first (see the [operator
 The code expires after 72 hours, is single-use, locks after five failed attempts, and is replaced on reissue. Member login locks for 15 minutes after five failures and uses an opaque, hashed-at-rest session in a separate store from staff. A member session cannot authorize staff operations. Use only synthetic data in the local development flow; it does not validate legal consent or production readiness.
 
 A member can use the sign-in cookie on `PATCH /me/profile` to edit their own phone, email or emergency contact; omit fields to keep their values. A supplied contact requires both name and phone. The endpoint does not accept DNI or medical data. Changing the email clears its verification in the same write as the profile change. Migration `0005` adds the generation that future verification tokens must match, so changing away from and back to an address will not re-enable older tokens. This operation does not issue or send verification messages.
+
+An Admin or Reception user can use `PATCH /members/{memberId}/profile` to edit those same fields and the member's name. The route rejects staff with a temporary password, Trainers, and member sessions. DNI correction and medical data are outside this route. Staff email edits follow the same verification invalidation rule as member own-profile edits.
 
 Both contracted email-verification operations require an own-account session and bind to the current email. Completion only verifies that email; it does not create a session or change credentials. Its 30-minute token lifetime is a labeled technical choice. Resend setup remains a prerequisite for real delivery.
 

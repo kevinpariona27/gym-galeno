@@ -14,7 +14,7 @@ const member = { name: 'Test Member', dni: '00987654', phone: '5550101', email: 
 const invalid = { code: 'invalid_request', message: 'Invalid request.' };
 const unauthorized = { code: 'unauthorized', message: 'Authentication required.' };
 
-async function fixture(t) {
+async function fixture(t, testTemporary = false) {
   const dir = mkdtempSync(join(tmpdir(), 'gym-profile-test-'));
   let worker;
   t.after(async () => { if (worker) await worker.dispose(); rmSync(dir, { recursive: true, force: true }); });
@@ -27,6 +27,7 @@ async function fixture(t) {
   const request = (path, body, cookie, method = 'POST', headers = {}) => worker.dispatchFetch(`http://127.0.0.1/api/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: JSON.stringify(body) });
   const cookie = response => { assert.equal(response.status, 204); return response.headers.get('set-cookie').split(';')[0]; };
   const temporary = cookie(await request('/sessions/staff', { email: admin.email, password: admin.password }));
+  if (testTemporary) await expect(await request('/members/absent/profile', {}, temporary, 'PATCH'), 403, { code: 'password_change_required', message: 'Password change required.' });
   assert.equal((await request('/me/password', { currentPassword: admin.password, newPassword: password }, temporary, 'PATCH')).status, 204);
   const staff = cookie(await request('/sessions/staff', { email: admin.email, password }));
   async function create(input) {
@@ -40,7 +41,20 @@ async function fixture(t) {
   const patch = (body, auth = one.cookie, headers = {}) => request('/me/profile', body, auth, 'PATCH', headers);
   const malformed = () => worker.dispatchFetch('http://127.0.0.1/api/v1/me/profile', { method: 'PATCH', headers: { cookie: one.cookie, 'content-type': 'application/json' }, body: '{' });
   const setTime = time => worker.dispatchFetch('http://127.0.0.1/__test_clock', { headers: { 'x-time': String(time) } });
-  return { patch, malformed, one, two, staff, setTime };
+  const staffPatch = (id, body, auth = staff, headers = {}) => request(`/members/${id}/profile`, body, auth, 'PATCH', headers);
+  async function makeStaff(role) {
+    const email = `${role.toLowerCase()}@example.test`;
+    const dni = role === 'Reception' ? '00111222' : '00111223';
+    const created = await request('/staff', { name: role, email, dni, role }, staff);
+    assert.equal(created.status, 201);
+    const { staffId } = await created.json();
+    const issued = await request(`/staff/${staffId}/assisted-recovery`, { originalDocumentChecked: true, observedDni: dni }, staff);
+    assert.equal(issued.status, 200);
+    const { token } = await issued.json();
+    assert.equal((await request('/recovery/completions', { token, newPassword: password })).status, 204);
+    return cookie(await request('/sessions/staff', { email, password }));
+  }
+  return { patch, malformed, one, two, staff, temporary, staffPatch, makeStaff, setTime };
 }
 async function expect(response, status, body) {
   assert.equal(response.status, status); assert.equal(response.headers.get('cache-control'), 'no-store'); assert.equal(response.headers.get('set-cookie'), null);
@@ -69,6 +83,45 @@ test('own profile validates, preserves omitted values, isolates members and deni
   await expect(await patch({ phone: 'bad' }), 401, unauthorized);
   await setTime(later - 28800001);
   await expect(await patch({}), 200, changed);
+});
+
+test('staff profile updates enforce roles, strict fields and target isolation', async t => {
+  const { patch, one, two, staff, staffPatch, makeStaff } = await fixture(t, true);
+  const reception = await makeStaff('Reception');
+  const trainer = await makeStaff('Trainer');
+  const target = one.profile.id;
+  const forbidden = { code: 'forbidden', message: 'Member administration access required.' };
+  await expect(await staffPatch(target, {}, trainer), 403, forbidden);
+  await expect(await staffPatch(target, {}, one.cookie), 401, unauthorized);
+  await expect(await staffPatch(target, {}, ''), 401, unauthorized);
+  await expect(await staffPatch(target, {}, staff, { origin: 'https://other.example.test' }), 403, { code: 'cross_origin', message: 'Cross-origin request denied.' });
+  await expect(await staffPatch('absent', { name: 'Nobody' }), 409, { code: 'conflict', message: 'Member state or authorization changed.' });
+  for (const input of [{ name: null }, { name: '' }, { phone: null }, { email: null }, { email: 'bad' }, { emergencyContact: null }, { emergencyContact: { name: 'X' } }, { emergencyContact: { name: 'X', phone: 'Y', relationship: null } }, { dni: '00000000' }, { medicalInformation: 'X' }, { id: two.profile.id }, { unknown: 1 }]) {
+    await expect(await staffPatch(target, input), 400, invalid);
+    await expect(await patch({}), 200, one.profile);
+  }
+  await expect(await staffPatch(target, {}), 200, one.profile);
+  const changed = { ...one.profile, name: 'Updated', phone: '5551234', email: 'staff@example.test', emergencyContact: { name: 'New', phone: '5552222', relationship: 'Friend' } };
+  await expect(await staffPatch(target, { name: changed.name, phone: changed.phone, email: changed.email, emergencyContact: { name: 'New', phone: '5552222' } }, reception), 200, changed);
+  await expect(await patch({}), 200, changed);
+  await expect(await patch({}, two.cookie), 200, two.profile);
+  await expect(await patch({ name: 'No' }), 400, invalid);
+  await expect(await patch({}), 200, changed);
+});
+
+test('staff concurrent disjoint patches retain both updates', async t => {
+  const { one, staffPatch, patch } = await fixture(t);
+  const id = one.profile.id;
+  const responses = await Promise.all([staffPatch(id, { name: 'Concurrent' }), staffPatch(id, { phone: '5559999' })]);
+  const final = { ...one.profile, name: 'Concurrent', phone: '5559999' };
+  for (const [index, response] of responses.entries()) {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('set-cookie'), null);
+    const body = await response.json();
+    assert.ok([final, index === 0 ? { ...one.profile, name: 'Concurrent' } : { ...one.profile, phone: '5559999' }].some(expected => isDeepStrictEqual(body, expected)));
+  }
+  await expect(await patch({}), 200, final);
 });
 
 test('email changes round-trip and concurrent disjoint patches preserve public profile fields', async t => {

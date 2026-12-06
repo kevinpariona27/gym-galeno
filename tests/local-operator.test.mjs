@@ -77,8 +77,16 @@ test('local operator validates input, bootstraps once, and preserves counts on r
 
 test('split UTF-8 bootstrap password authenticates through the Worker', { timeout: 20000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'gym-operator-utf8-'));
-  let worker;
-  t.after(async () => { if (worker) await worker.close(); rmSync(dir, { recursive: true, force: true }); });
+  let opening, closing;
+  const closeWorker = () => closing ??= (async () => {
+    const worker = await opening?.catch(() => undefined);
+    if (worker) await worker.close();
+  })();
+  t.after(async () => {
+    // A timed-out test can still have Worker startup in flight.
+    await closeWorker();
+    rmSync(dir, { recursive: true, force: true });
+  });
   assert.deepEqual(await run(dir, ['migrate']), ok('{"migrated":true}'));
   const identity = { ...account, password: 'synthetic-password-é-12345' };
   const bytes = Buffer.from(JSON.stringify(identity));
@@ -87,16 +95,17 @@ test('split UTF-8 bootstrap password authenticates through the Worker', { timeou
   assertCreated(created);
   assert.ok(!created.stdout.includes(identity.password));
   assert.deepEqual(await run(dir, ['bootstrap'], JSON.stringify(identity)), fail('An administrator already exists.'));
-  assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
-  worker = await openLocalIdentity(dir, { scriptPath: join(process.cwd(), 'apps/api/dist/worker.mjs') });
+  t.signal.throwIfAborted();
+  opening = openLocalIdentity(dir, { scriptPath: join(process.cwd(), 'apps/api/dist/worker.mjs') });
+  const worker = await opening;
   const response = await fetch(new URL('/api/v1/sessions/staff', await worker.ready), {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', signal: t.signal, headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: identity.email, password: identity.password })
   });
   assert.equal(response.status, 204);
   assert.equal(await response.text(), '');
   assert.match(response.headers.get('set-cookie') || '', /^session=[^;]+;.*Secure;.*HttpOnly;.*SameSite=/i);
-  await worker.close(); worker = null;
+  await closeWorker();
   assert.deepEqual(await run(dir, ['status']), ok(status(1, 1, 1)));
 });
 

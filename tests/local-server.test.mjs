@@ -38,7 +38,8 @@ test('server refuses unmigrated state and serves migrated state under shared loc
   assert.equal(missing.status, 1);
   assert.equal(missing.stdout, '');
   assert.match(missing.stderr, /Migration required/);
-  assert.deepEqual([cli(dir, 'status').status, cli(dir, 'status').stdout], [0, '{"migrated":false,"staff":0,"admins":0,"audits":0}\n']);
+  const unmigrated = cli(dir, 'status');
+  assert.deepEqual([unmigrated.status, unmigrated.stdout, unmigrated.stderr], [0, '{"migrated":false,"staff":0,"admins":0,"audits":0}\n', '']);
   assert.equal(cli(dir, 'migrate').status, 0);
   const created = cli(dir, 'bootstrap', JSON.stringify(account));
   assert.equal(created.status, 0, created.stderr);

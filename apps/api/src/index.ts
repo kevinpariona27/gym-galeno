@@ -197,7 +197,7 @@ app.post('/api/v1/sessions/staff', async c => {
   return c.body(null, 204);
 });
 registerMemberRoutes(app, authenticate, clock);
-registerMemberProfileRoute(app, clock);
+registerMemberProfileRoute(app, authenticate, clock);
 return app;
 }
 const app = createStaffIdentityApp();

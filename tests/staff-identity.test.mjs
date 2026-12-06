@@ -41,10 +41,12 @@ test('real workerd issues a staff session and applies uniform login lockout', as
   const login = (email, password) => worker.dispatchFetch('http://127.0.0.1/api/v1/sessions/staff', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
   for (let i = 0; i < 6; i++) {
     const known = await login(admin.email, 'incorrect synthetic password');
-    const unknown = await login('unknown@example.test', 'incorrect synthetic password');
     assert.equal(known.status, i === 5 ? 429 : 401);
+    // Drain each Miniflare response before dispatching the next request.
+    const knownBody = await known.text();
+    const unknown = await login('unknown@example.test', 'incorrect synthetic password');
     assert.equal(unknown.status, known.status);
-    assert.equal(await known.text(), await unknown.text());
+    assert.equal(await unknown.text(), knownBody);
     assert.equal(known.headers.get('cache-control'), 'no-store');
   }
 });

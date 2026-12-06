@@ -62,8 +62,12 @@ test('documentation checker validates current links and baseline coverage', () =
   const result = spawnSync(process.execPath, ['scripts/check-docs.mjs'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
-  assert.match(result.stdout, /B: 77, P: 8, A: 58/);
-  assert.match(result.stdout, /delivery coverage: 58/);
+  const requirements = readFileSync(new URL('../docs/requirements.md', import.meta.url), 'utf8');
+  const count = kind => [...requirements.matchAll(new RegExp(`^\\| ${kind}\\d+ \\|`, 'gm'))].length;
+  const [rules, proposals, scenarios] = ['B', 'P', 'A'].map(count);
+  assert.ok(rules >= 77 && proposals >= 8 && scenarios >= 58, 'existing documented baseline is present');
+  assert.match(result.stdout, new RegExp(`^Definitions: B: ${rules}, P: ${proposals}, A: ${scenarios}; ` +
+    `delivery coverage: ${scenarios}; local links: [1-9]\\d*\\r?\\n$`));
 });
 
 test('documentation checker rejects missing links, undefined IDs and missing coverage', t => {

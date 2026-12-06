@@ -1,19 +1,84 @@
 /// <reference types="@cloudflare/workers-types" />
-import type { Hono } from 'hono';
+import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from './index.js';
 
 const nonempty = z.string().min(1);
-const update = z.strictObject({
+const fields = {
   phone: nonempty.optional(),
   email: z.email().optional(),
   emergencyContact: z.strictObject({ name: nonempty, phone: nonempty, relationship: nonempty.optional() }).optional()
-});
+};
+const update = z.strictObject(fields);
+const staffUpdate = z.strictObject({ name: nonempty.optional(), ...fields });
 const unauthorized = { code: 'unauthorized', message: 'Authentication required.' };
+const invalid = { code: 'invalid_request', message: 'Invalid request.' };
+const conflict = { code: 'conflict', message: 'Member state or authorization changed.' };
 const sessionMember = 'SELECT member_id FROM member_sessions WHERE token_hash = ? AND expires_at > ?';
+const staffTarget = `
+  SELECT id
+  FROM members
+  WHERE id = ? AND EXISTS (
+    SELECT 1
+    FROM staff_sessions AS session
+    JOIN staff AS issuer ON issuer.id = session.staff_id
+    WHERE session.token_hash = ?
+      AND issuer.id = ?
+      AND session.expires_at > ?
+      AND issuer.role IN ('Admin', 'Reception')
+      AND issuer.must_change_password = 0
+      AND issuer.password_hash = ?
+  )`;
 type Profile = { id: string; name: string; dni: string; phone: string; email: string | null; emergency_name: string; emergency_phone: string; emergency_relationship: string | null };
+type Update = z.infer<typeof staffUpdate>;
 
-export function registerMemberProfileRoute(app: Hono<AppEnv>, clock: () => number) {
+// Only these fixed caller-to-target selectors may be used in the shared batch.
+async function persist(db: D1Database, data: Update, target: { kind: 'member'; hash: string; now: number } | { kind: 'staff'; id: string; hash: string; actorId: string; now: number; passwordHash: string }) {
+  const selector = target.kind === 'member' ? sessionMember : staffTarget;
+  const guard = target.kind === 'member'
+    ? [target.hash, target.now]
+    : [target.id, target.hash, target.actorId, target.now, target.passwordHash];
+  const { phone, email, emergencyContact } = data;
+  const nameAssignment = target.kind === 'staff' ? 'name = COALESCE(?, name),' : '';
+  const nameBinding = target.kind === 'staff' ? [data.name ?? null] : [];
+  // Invalidate before writing the address in the same serialized batch. Missing
+  // state denotes unverified generation zero; future tokens bind to generation.
+  const results = await db.batch([
+    db.prepare(`
+      INSERT INTO member_email_verification (member_id, generation, verified_at)
+      SELECT id, 1, NULL
+      FROM members
+      WHERE id = (${selector})
+        AND ? IS NOT NULL
+        AND email IS NOT ?
+      ON CONFLICT(member_id) DO UPDATE
+      SET generation = generation + 1, verified_at = NULL`)
+      .bind(...guard, email ?? null, email ?? null),
+    db.prepare(`
+      UPDATE members
+      SET ${nameAssignment}
+          phone = COALESCE(?, phone),
+          email = COALESCE(?, email),
+          emergency_name = COALESCE(?, emergency_name),
+          emergency_phone = COALESCE(?, emergency_phone),
+          emergency_relationship = COALESCE(?, emergency_relationship)
+      WHERE id = (${selector})`)
+      .bind(
+        ...nameBinding, phone ?? null, email ?? null, emergencyContact?.name ?? null,
+        emergencyContact?.phone ?? null, emergencyContact?.relationship ?? null, ...guard
+      ),
+    db.prepare(`
+      SELECT id, name, dni, phone, email, emergency_name, emergency_phone, emergency_relationship
+      FROM members
+      WHERE id = (${selector})`).bind(...guard)
+  ]);
+  const profile = results[2].results[0] as Profile | undefined;
+  if (results[1].meta.changes !== 1 || !profile) return undefined;
+  const emergency = { name: profile.emergency_name, phone: profile.emergency_phone, ...(profile.emergency_relationship !== null ? { relationship: profile.emergency_relationship } : {}) };
+  return { id: profile.id, name: profile.name, dni: profile.dni, phone: profile.phone, email: profile.email, emergencyContact: emergency };
+}
+
+export function registerMemberProfileRoute(app: Hono<AppEnv>, authenticate: MiddlewareHandler<AppEnv>, clock: () => number) {
   app.patch('/api/v1/me/profile', async c => {
     const origin = c.req.header('origin');
     if (origin !== undefined && origin !== new URL(c.req.url).origin) return c.json({ code: 'cross_origin', message: 'Cross-origin request denied.' }, 403);
@@ -22,28 +87,22 @@ export function registerMemberProfileRoute(app: Hono<AppEnv>, clock: () => numbe
     if (!/^[0-9a-f]{64}$/.test(token)) return c.json(unauthorized, 401);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), b => b.toString(16).padStart(2, '0')).join('');
     const db = c.env.DB;
-    // Authenticate before validation, and reauthorize inside the atomic mutation.
     if (!await db.prepare(sessionMember).bind(hash, clock()).first()) return c.json(unauthorized, 401);
     const parsed = update.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) return c.json({ code: 'invalid_request', message: 'Invalid request.' }, 400);
-    const { phone, email, emergencyContact } = parsed.data;
-    const now = clock();
-    // Invalidate before writing the address, in the same serialized D1 batch. Missing
-    // state denotes unverified generation zero; future tokens must bind to generation.
-    const results = await db.batch([
-      db.prepare(`INSERT INTO member_email_verification (member_id, generation, verified_at)
-        SELECT id, 1, NULL FROM members WHERE id = (${sessionMember}) AND ? IS NOT NULL AND email IS NOT ?
-        ON CONFLICT(member_id) DO UPDATE SET generation = generation + 1, verified_at = NULL`)
-        .bind(hash, now, email ?? null, email ?? null),
-      db.prepare(`UPDATE members SET phone = COALESCE(?, phone), email = COALESCE(?, email),
-        emergency_name = COALESCE(?, emergency_name), emergency_phone = COALESCE(?, emergency_phone),
-        emergency_relationship = COALESCE(?, emergency_relationship) WHERE id = (${sessionMember})`)
-        .bind(phone ?? null, email ?? null, emergencyContact?.name ?? null, emergencyContact?.phone ?? null, emergencyContact?.relationship ?? null, hash, now),
-      db.prepare(`SELECT id, name, dni, phone, email, emergency_name, emergency_phone, emergency_relationship FROM members WHERE id = (${sessionMember})`).bind(hash, now)
-    ]);
-    const profile = results[2].results[0] as Profile | undefined;
-    if (results[1].meta.changes !== 1 || !profile) return c.json(unauthorized, 401);
-    const emergency = { name: profile.emergency_name, phone: profile.emergency_phone, ...(profile.emergency_relationship !== null ? { relationship: profile.emergency_relationship } : {}) };
-    return c.json({ id: profile.id, name: profile.name, dni: profile.dni, phone: profile.phone, email: profile.email, emergencyContact: emergency }, 200);
+    if (!parsed.success) return c.json(invalid, 400);
+    const profile = await persist(db, parsed.data, { kind: 'member', hash, now: clock() });
+    if (!profile) return c.json(unauthorized, 401);
+    return c.json(profile, 200);
+  });
+
+  app.patch('/api/v1/members/:memberId/profile', authenticate, async c => {
+    const actor = c.get('actor');
+    if (actor.must_change_password) return c.json({ code: 'password_change_required', message: 'Password change required.' }, 403);
+    if (actor.role !== 'Admin' && actor.role !== 'Reception') return c.json({ code: 'forbidden', message: 'Member administration access required.' }, 403);
+    const parsed = staffUpdate.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(invalid, 400);
+    const profile = await persist(c.env.DB, parsed.data, { kind: 'staff', id: c.req.param('memberId'), hash: actor.sessionHash, actorId: actor.id, now: clock(), passwordHash: actor.password_hash });
+    if (!profile) return c.json(conflict, 409);
+    return c.json(profile, 200);
   });
 }
