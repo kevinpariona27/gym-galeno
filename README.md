@@ -1,6 +1,6 @@
 # Gym platform — specification baseline
 
-Specifications and first local staff backend for a single-location gym in Peru, combining a real pilot with an academic project. No complete application or deployment is delivered.
+Specifications and local software for a single-location gym in Peru, combining a pilot and an academic project. Local backend and member PWA evidence is tracked in [MEMORY.md](MEMORY.md); production delivery remains pending.
 
 ## Review path
 
@@ -11,7 +11,9 @@ Specifications and first local staff backend for a single-location gym in Peru, 
 4. Read [delivery plan](docs/delivery-plan.md): implementation order, checks and unresolved decisions.
 5. Read the [U2 identity contract guide](docs/api/README.md) and OpenAPI before identity behavior.
 
-## Status
+## Historical baseline: first staff slice
+
+For current state and verification, see [MEMORY.md](MEMORY.md). This table records the initial implementation checkpoint.
 
 | Area | Status |
 | --- | --- |
@@ -42,9 +44,9 @@ npm run build
 npm run wrangler:version
 ```
 
-`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local staff API is implemented, verified and reviewed for local use; there is no frontend or complete U2 delivery. No Cloudflare login is needed for local tooling checks.
+`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local API and member PWA can be exercised with synthetic data. No Cloudflare login is needed for these local tooling checks.
 
-See the [local staff identity guide](docs/api/staff-local.md) for the operator workflow and explicit HTTP readiness limits.
+See the [local staff identity guide](docs/api/staff-local.md) for the operator workflow and the [member PWA guide](docs/api/README.md#run-the-local-member-pwa) for browser setup. For backup evidence, run the [synthetic D1/R2 restore drill](docs/synthetic-restore-drill.md). It never opens an existing state directory or a cloud resource.
 
 Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0, Workers types 5.20261203.1 and Redocly CLI 2.87.0 for OpenAPI validation. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed. Native review was approved and acknowledged for the U1 tooling candidate, committed as `01f5a67`.
 
