@@ -14,9 +14,9 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Correct a member's DNI | C | N | N | N | B53: with reason |
 | Access member medical information | C | N | C: assigned | C: own | B55 |
 | Create/update member medical information | C | N | N | C: own | B76: separate medical consent and audited changes |
-| Open / close daily cash | C | C | N | N | B27, blind close under B34, B60 |
+| Open / close daily cash; justify a retained count | C | C | N | N | B27, blind close under B34, B60 |
 | See expected cash while a session is open | N | N | N | N | B34, B60 |
-| Record confirmed member payment | C | C | N | N | B07, B10 |
+| Record confirmed member payment; personally verify Yape/Plin funds | C | C | N | N | B07, B10 |
 | Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
 | Read current plan catalog and prices | C | C | C | C | B81: public, no session; no personal data |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |

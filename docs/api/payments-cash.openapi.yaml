@@ -1,0 +1,215 @@
+openapi: 3.1.0
+info:
+  title: Gym payments and daily cash API
+  version: 0.1.0
+  description: U4 local contract. Server dates are America/Lima dates; amounts are integer PEN céntimos. Financial writes, session checks and audit attribution are atomic. No refunds, financial dashboard or payment provider calls.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /cash-sessions:
+    post:
+      operationId: openCashSession
+      summary: Open today's shared cash session
+      description: Record the opener's counted float and actor. A date has only one session. An earlier unfinished session must be closed first. Attach pending cash adjustments from earlier closed sessions without changing their saved totals.
+      x-authorization: { roles: [Admin, Reception], scope: 'Shared drawer; no expected cash or reports' }
+      x-traceability: { rules: [B11, B13, B27, B60, B61], acceptance: [A10, A23, A51] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenCash' }
+      responses:
+        '201':
+          description: Session opened; contains no expected cash or aggregate totals.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenedCash' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cash-sessions/{date}/close:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    post:
+      operationId: closeCashSession
+      summary: Submit the blind count or justify a retained count
+      description: >-
+        Submit countedCentimos, optionally with justification. The absolute difference threshold is strictly above 1000.
+        If justification is required and absent, the first count is retained and movements affecting the closing snapshot stop for this session.
+        The session remains open until staff send the justification alone; the retained count cannot be replaced.
+        A pending count response reveals no expected amount, difference, direction, or totals.
+        A successful close returns the frozen snapshot once, including counted minus expected and separate net Yape and Plin totals.
+        No count or totals are exposed by a conflict or replay after close. A close can never be edited.
+      x-authorization: { roles: [Admin, Reception], scope: 'Blind count; no financial figures before close' }
+      x-traceability: { rules: [B11, B27, B34, B60], acceptance: [A08, A23, A30, A51] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseCash' }
+      responses:
+        '200':
+          description: Session closed with an immutable snapshot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClosedCash' }
+        '202':
+          description: First count retained, no figures disclosed; submit justification to complete.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: justification_required }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /memberships/{membershipId}/payments:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    post:
+      operationId: recordPayment
+      summary: Record a confirmed payment against a specific membership
+      description: >-
+        Require today's open, uncounted session and a membership with collectable balance. Do not modify its dates or deadline.
+        For digital methods, the authenticated recorder confirms that they saw the funds in the gym account; do not accept screenshots.
+        A reference is unique per digital method even after reversal. A caller-generated paymentId prevents duplicate collection
+        on retries: reuse returns a conflict without another write. Cash alone contributes to drawer cash.
+      x-authorization: { roles: [Admin, Reception], scope: 'Authorized recorder personally verifies digital funds' }
+      x-traceability: { rules: [B07, B08, B09, B10, B11, B59, B62], acceptance: [A05, A07, A08, A49] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordPayment' }
+      responses:
+        '201':
+          description: Payment recorded; this is an acknowledgment, not a cash report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRecorded' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /payments/{paymentId}/reversal:
+    parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/PaymentId' }
+    post:
+      operationId: reversePayment
+      summary: Reverse an erroneous payment once with a preserved reason
+      description: >-
+        Record the original payment link, reason, reversing actor and time. Restore collectable debt immediately unless
+        the membership was canceled, in which case the restored amount remains void and access remains canceled.
+        This is not a physical refund. If the original session is still open and uncounted, apply the adjustment there.
+        If that session has a count pending, complete its close first. Never edit a closed session; attach a post-close cash
+        adjustment to the next open uncounted session or queue it if none exists. Post-close digital reversals never affect drawer cash.
+      x-authorization: { roles: [Admin], scope: 'Reversal of an existing confirmed payment; no refund' }
+      x-traceability: { rules: [B12, B13, B14, B33, B61], acceptance: [A09, A10, A51] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Justification' }
+      responses:
+        '204': { description: Reversal recorded. }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  responses:
+    Invalid: { description: Invalid request; no financial or cash state changes. }
+    Unauthenticated: { description: No active staff session; no financial or cash state changes. }
+    Forbidden: { description: 'Role, origin or password-change gate denies operation; no financial or cash state changes.' }
+    NotFound: { description: Authorized target not found; no financial or cash state changes. }
+    Conflict: { description: 'Duplicate, exceeds collectable balance or incompatible state; no figures disclosed and no financial or cash state changes.' }
+  schemas:
+    NonnegativeMoney: { type: integer, minimum: 0, maximum: 9007199254740991 }
+    SignedMoney: { type: integer, minimum: -9007199254740991, maximum: 9007199254740991 }
+    PaymentId:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    Reason: { type: string, minLength: 1, maxLength: 500, pattern: '\S' }
+    OpenCash:
+      type: object
+      additionalProperties: false
+      required: [openingFloatCentimos]
+      properties:
+        openingFloatCentimos: { $ref: '#/components/schemas/NonnegativeMoney' }
+    OpenedCash:
+      type: object
+      additionalProperties: false
+      required: [date, openedBy]
+      properties:
+        date: { type: string, format: date }
+        openedBy: { type: string }
+    CloseCash:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [countedCentimos]
+          properties:
+            countedCentimos: { $ref: '#/components/schemas/NonnegativeMoney' }
+            justification: { $ref: '#/components/schemas/Reason' }
+        - $ref: '#/components/schemas/Justification'
+    Justification:
+      type: object
+      additionalProperties: false
+      required: [justification]
+      properties:
+        justification: { $ref: '#/components/schemas/Reason' }
+    ClosedCash:
+      type: object
+      additionalProperties: false
+      required: [date, openedBy, countedBy, closedBy, countedCentimos, expectedCentimos, differenceCentimos, yapeCentimos, plinCentimos]
+      properties:
+        date: { type: string, format: date }
+        openedBy: { type: string }
+        countedBy: { type: string }
+        closedBy: { type: string }
+        countedCentimos: { $ref: '#/components/schemas/NonnegativeMoney' }
+        expectedCentimos: { $ref: '#/components/schemas/SignedMoney' }
+        differenceCentimos: { $ref: '#/components/schemas/SignedMoney' }
+        yapeCentimos: { $ref: '#/components/schemas/SignedMoney' }
+        plinCentimos: { $ref: '#/components/schemas/SignedMoney' }
+    RecordPayment:
+      type: object
+      additionalProperties: false
+      required: [paymentId, amountCentimos, method]
+      properties:
+        paymentId: { $ref: '#/components/schemas/PaymentId' }
+        amountCentimos: { type: integer, minimum: 1, maximum: 9007199254740991 }
+        method: { enum: [cash, yape, plin] }
+        reference: { type: string, minLength: 1, maxLength: 100, pattern: '^\S(?:.*\S)?$' }
+        fundsVerified: { const: true }
+      if: { properties: { method: { enum: [yape, plin] } } }
+      then: { required: [reference, fundsVerified] }
+      else: { not: { anyOf: [{ required: [reference] }, { required: [fundsVerified] }] } }
+    PaymentRecorded:
+      type: object
+      additionalProperties: false
+      required: [paymentId]
+      properties:
+        paymentId: { $ref: '#/components/schemas/PaymentId' }

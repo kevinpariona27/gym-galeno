@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.10 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.11 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -17,7 +17,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B07 | Confirmed | Manual payments; partial payments create an outstanding balance | "Registro manual de cobros"; "Permitir pagos parciales" |
 | B08 | Confirmed | Reception sets a payment deadline; overdue debt blocks access after that local date | "Fecha límite de pago — recomendado" |
 | B09 | Confirmed | Payment methods are cash, Yape and Plin | "Efectivo"; "Yape / Plin" |
-| B10 | Confirmed | Reception verifies digital funds in the gym account and records the operation reference | "Recepción verifica y confirma — recomendado" |
+| B10 | Confirmed revision | Reception or Administrator personally verifies digital funds in the gym account and records the operation reference | "Recepción verifica y confirma — recomendado"; "Recepción y Admin (recomendado)" |
 | B11 | Confirmed | One shared cash session per day; identify the actor of each movement | "Una caja por día" |
 | B12 | Confirmed | Only administrators reverse erroneous payments, with a reason and preserved history | "Administrador revierte con motivo — recomendado" |
 | B13 | Confirmed | Post-close corrections use the next open cash session without rewriting the previous close | "Ajuste en la siguiente caja abierta — recomendado" |
@@ -41,7 +41,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B31 | Confirmed | Quarterly fixed discount is 10%; annual fixed discount is 20%; base prices and discount reference amounts are not supplied | "trimestral −10 %, anual −20 %" |
 | B32 | Confirmed revision | Only administrator applies manual discounts, with recorded reason. Cap is 15% of the list price (monthly × months for Quarterly/Annual). Manual and fixed discounts do not stack: Quarterly/Annual use the manual discount only when it exceeds the fixed one | "Los descuentos manuales solo los aplica un administrador"; "Tope 15 %, no se suma (Recomendado)" |
 | B33 | Confirmed revision | Only administrator cancels, with reason. Cancellation records canceled status, date, reason and actor and takes effect immediately (no entry from that moment). The membership's unpaid balance is voided and kept in history, not collected; no refund; freezing remains excluded | "la membresía queda en estado cancelada con la fecha, el motivo y quién la canceló"; "Solo admin; deuda se anula (Recomendado)"; "Mantenerlo fuera del MVP — recomendado" |
-| B34 | Confirmed | Cashier submits a blind cash count; system then stores counted minus expected; absolute difference greater than S/10 requires justification; closes are immutable and corrections are new adjustments | "sin ver lo que espera el sistema"; "Sí, diferencia absoluta mayor a S/ 10"; "Un cierre no se edita" |
+| B34 | Confirmed revision | Cashier submits a blind cash count; system then stores counted minus expected; absolute difference greater than S/10 requires justification. If it is missing, retain the first submitted count and keep the session open until that count is justified. Closes are immutable; corrections are new adjustments | "sin ver lo que espera el sistema"; "Sí, diferencia absoluta mayor a S/ 10"; "Un cierre no se edita"; "Conservar el conteo enviado (recomendado)" |
 | B35 | Confirmed | Member name, unique DNI, phone and emergency contact person are required; verified email is required only for email recovery; photo, birth date and medical information are optional | "nombre, DNI (único), teléfono y una persona de contacto para emergencias"; "La foto, la fecha de nacimiento y los datos médicos son opcionales." |
 | B36 | Confirmed | Members may edit their workouts from the last 7 days; trainers may edit workouts of any age with change attribution. B15 assignment restriction remains (B64); boundary and blocked-member rule in B63 | "el socio puede editar solo los de los últimos 7 días. El entrenador puede editar cualquiera, y queda registrado quién cambió qué." |
 | B37 | Confirmed revision | A workout already in progress may finish after membership expiry; eligibility is checked on entry, not stopped mid-session | "se deja terminar la sesión. El control se hace al entrar (con el QR), no a mitad de la sesión." |
@@ -92,6 +92,8 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 ## Revision history
 
 - v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
+- v0.11 revises B10/A08 to include Administrator as a digital funds verifier and B34/A30 to retain the first count when justification is missing. Other blind-close and reversal rules are unchanged.
+
 
 - v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
@@ -154,7 +156,7 @@ All amounts below are illustrative, not configured plan prices.
 | A05 | B07, B08 | S/100 sale with S/40 confirmed payment leaves S/60; entry is permitted through the debt deadline if all other conditions hold |
 | A06 | B08 | From the next local day, remaining debt rejects entry, creates a rejection audit and no authorized attendance |
 | A07 | B07, B08 | Paying the remaining S/60 removes the debt block without changing membership dates or reviving an expired membership |
-| A08 | B09–B11 | A confirmed Yape/Plin payment appears in digital totals, not drawer cash; an unverified screenshot does not confirm funds |
+| A08 | B09–B11 | A Yape/Plin payment verified by Reception or Administrator appears in digital totals, not drawer cash; an unverified screenshot does not confirm funds |
 | A09 | B12 | Reception cannot reverse a payment; rejection leaves payment, balance and cash records unchanged |
 | A10 | B12, B13 | Administrator reversal records reason and actor; a prior closed session retains its figures and the adjustment links to the original payment |
 | A11 | B16 | First valid daily entry creates one attendance; a second attempt is rejected and does not create another |
@@ -176,7 +178,7 @@ All amounts below are illustrative, not configured plan prices.
 | A27 | B03, B31 | Catalog supports exactly the five selected durations; quarterly and annual pricing expose their fixed 10%/20% discounts against the agreed reference; totals are fixed by B45 and A42 |
 | A28 | B32 | Reception/trainer/member cannot apply manual discounts. Administrator with a reason: Monthly 15% → S/59.50 accepted; 16% rejected; Annual 15% → S/714 is not applied because the fixed 20% (S/672) is larger; Quarterly 15% → S/178.50 replaces the fixed 10%. Missing reason or denied request leaves sale price and financial records unchanged |
 | A29 | B14, B33 | Authorized cancellation retains date/reason/actor and canceled status; creates no refund and no freeze. Monthly sold at S/70 with S/40 paid, canceled by administrator: entry is denied immediately, outstanding balance becomes S/0 with a voided S/30 recorded, and the S/40 payment remains. Reception, trainer or member cancellation is denied without changes |
-| A30 | B34 | Before count submission, closing workflow hides expected cash; afterward stores counted minus expected. Differences of +S/10 or -S/10 need no threshold justification; +S/10.01 or -S/10.01 require it. Rejected close leaves the session open; accepted close cannot be edited |
+| A30 | B34 | Before count submission, closing workflow hides expected cash; afterward stores counted minus expected. Differences of +S/10 or -S/10 need no threshold justification; +S/10.01 or -S/10.01 require it. If justification is missing, the session remains open with its initial count retained and no figures disclosed. A retry cannot replace the count; justification alone finalizes it. Accepted close cannot be edited |
 | A31 | B29, B35 | Missing required profile fields or duplicate DNI are rejected without partial records; no medical/photo/birth-date field is required; absent verified email disables email recovery, not DNI login |
 | A32 | B15, B36 | Member may edit own workouts inside the agreed seven-day boundary, not others or older workouts; assigned trainer may edit older workouts; history identifies actor and changed fields; a blocked member's edit is rejected without changes (B63) |
 | A33 | B21, B37 | Session started before membership expiry accepts remaining sets and completion after expiry; a new session after expiry is denied without writes |

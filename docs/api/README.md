@@ -1,7 +1,8 @@
 # API contracts
 
 - [U2 identity OpenAPI](identity.openapi.json) covers the local identity operations.
-- [U3 memberships OpenAPI](memberships.openapi.yaml) defines the plans, sales, renewals, individual balances, deadline changes and cancellation contract. It does not define payment collection, cash reports or check-in. Verify it with `npm run check:api -- docs/api/memberships.openapi.yaml`.
+- [U3 memberships OpenAPI](memberships.openapi.yaml) defines plans, sales, renewals, individual balances, deadline changes and cancellation. Verify it with `npm run check:api -- docs/api/memberships.openapi.yaml`.
+- [U4 payments and cash OpenAPI](payments-cash.openapi.yaml) defines confirmed payments, a shared blind drawer close and audited reversals. Verify it with `npm run check:api -- docs/api/payments-cash.openapi.yaml`. It does not define physical refunds, provider calls or financial dashboards.
 
 ## U2 identity contract
 
