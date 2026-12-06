@@ -14,7 +14,7 @@ The user requested continued planning and allowed necessary installations: "cont
 | U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57, A58 | U1 done; [identity contract reviewed](api/README.md); B77 resolves staff DNI source; [first local staff slice](../odd/tasks/staff-identity-local.md) verified/reviewed in `1cd9be3`, remaining identity behavior future; email account B75 needed for real email delivery |
 | U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50, A60 | U2 done; validate the U3 OpenAPI and linked permissions before behavior |
 | U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51 | Completed locally; [U4 verification](../odd/tasks/payments-cash-local.md), [OpenAPI](api/payments-cash.openapi.yaml) and [permissions](permissions.md) |
-| U5 | Signed dynamic QR/DNI check-in and audit | A06, A11, A12, A19, A20, A35, A38, A44, A45 | U3 done |
+| U5 | Signed dynamic QR/DNI check-in and scoped rejection audit | A06, A11, A12, A19, A20, A35, A38, A43, A44, A45 | U3 done; [contract](api/entry-attendance.openapi.yaml) and [permissions](permissions.md) precede behavior; offline notice and dashboards remain UI/U8 work |
 | U6 | Exercise catalog, templates and personalized assignments | A13–A15, A32, A53 | U2 done |
 | U7 | Member PWA, training/history/timer and expiry exception | A15–A17, A32, A33, A38, A52, A55 | U5, U6 done |
 | U8 | Metrics, backups/restoration, privacy readiness and academic delivery | A39, A40, A54, A56 plus end-to-end demo and B72 targets | Legal validation (B73), backup provider account (B74), production approval |
@@ -24,7 +24,7 @@ Every implemented API operation needs OpenAPI first (B38). Resolve its cells in 
 ## Confirmed revision decisions
 
 - v0.6: the user accepted every recommended default (B48–B75): activation/recovery timing, lockouts, profile and medical-data access, payment edge cases, cash float, edit windows, session auto-close, dashboards, retention, backups and Resend.
-- Check-in: reception scans a signed QR valid 60 s and consumed on first use, seeing the member's photo; DNI fallback with physical document check under the same rules.
+- Check-in: staff scans a signed QR valid 60 s and consumed on first valid unexpired scan, even on eligibility or photo failure; scan alone is not attendance. When the photo is unavailable or the member has no phone, switch to original physical DNI, with the same eligibility rules and DNI-marked attendance.
 - Daily uses the local calendar day (America/Lima): start date only.
 - Catalog is Daily S/7, Traveler S/30 (one calendar month, max 3 entry days per Monday–Sunday week, no carry-over), Monthly S/70, Quarterly S/189, Annual S/672. There is no Weekly plan. Fixed quarterly/annual discounts are 10%/20% over monthly × months.
 - Manual discounts are administrator-only with a reason, capped at 15% of list price, and never stack with fixed discounts (the larger one applies).

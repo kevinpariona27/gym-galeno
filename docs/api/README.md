@@ -3,6 +3,7 @@
 - [U2 identity OpenAPI](identity.openapi.json) covers the local identity operations.
 - [U3 memberships OpenAPI](memberships.openapi.yaml) defines plans, sales, renewals, individual balances, deadline changes and cancellation. Verify it with `npm run check:api -- docs/api/memberships.openapi.yaml`.
 - [U4 payments and cash OpenAPI](payments-cash.openapi.yaml) defines confirmed payments, a shared blind drawer close and audited reversals. Verify it with `npm run check:api -- docs/api/payments-cash.openapi.yaml`. It does not define physical refunds, provider calls or financial dashboards.
+- [U5 entry and attendance OpenAPI](entry-attendance.openapi.yaml) is a contract only: own-member QR issuance, staff scan or DNI lookup, private photo and same-staff identity confirmation, plus Admin-only rejection audit. Verify with `npm run check:api -- docs/api/entry-attendance.openapi.yaml`. It provisions no photos and implements no runtime, offline UI or U8 dashboard. QR and confirmation handles are sensitive and must not be logged; photo retrieval is private and scoped to the initiating staff check. Technical bounds in the contract are implementation choices, not additional business policy.
 
 ### Run a local U4 cash session
 

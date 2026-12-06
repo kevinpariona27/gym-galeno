@@ -26,8 +26,10 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Set or change catalog prices | C | N | N | N | B70: new sales only |
 | Cancel membership without refund | C | N | N | N | B33, B58 |
 | Approve exceptional expired/debt entry | N | N | N | N | B17 |
-| Operate check-in scanner | C | C | N | N | B46; member only displays QR |
-| Record DNI check-in after physical document check | C | C | N | N | B47 |
+| Issue and display own check-in QR | N | N | N | C: own | B39, B46; existing member-only display intent includes own issuance; no public or staff issuance on another's behalf |
+| Operate check-in scanner and retrieve its private identity photo | C | C | N | N | B39, B46, A44; same staff's bounded check-in only |
+| Look up DNI and confirm check-in after physical identity check | C | C | N | N | B47, A45; same staff confirms; QR and DNI eligibility rechecked; no public access |
+| Read entry rejection audit | C | N | N | N | B69, B70, A06; rejection records are distinct from attendance |
 | Assign or change a member's trainer | C | C | N | N | B68 |
 | Manage exercise catalog | C | N | C | N | B67 |
 | Manage templates | C | N | C: own templates | N | B67 |

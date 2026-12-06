@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.11 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.12 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -54,7 +54,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B44 | Confirmed privacy objective; legal validation pending | Address Peruvian personal-data obligations, registration consent, sensitive-data encryption and a defined retention policy; the two-year example is not a selected retention period | "En Perú aplica la Ley 29733"; "pedí consentimiento al registrar al socio, cifrá los datos sensibles y definí un plazo de conservación" |
 | B45 | Confirmed | Monthly price is S/70. Fixed discounts apply to the equivalent monthly total: Quarterly S/189 (3 × 70 − 10%), Annual S/672 (12 × 70 − 20%). Daily is S/7. Traveler is S/30 | "70" (answer to the monthly-price question); "diario 7 soles ay plan viajero que esta 30 3 dias a la semana" |
 | B46 | Confirmed | Reception scans the member's QR with the app on a phone or tablet under their own staff session; the scanner shows the member's photo and name so reception confirms the person. No unattended kiosk | "Recepción con celular/tablet (Recomendado)" |
-| B47 | Confirmed | DNI check-in fallback: when the member has no phone, reception looks the member up by DNI, compares the physical document with the profile and records the entry. Same eligibility rules as QR (membership, overdue debt, one entry per day, Traveler limit); the attendance is marked as DNI entry | "Sí, recepción con DNI físico (Recomendado)" |
+| B47 | Confirmed revision | DNI check-in fallback: when the member has no phone or the identity photo is unavailable, reception switches to the original physical DNI, compares it with the person and profile and records the entry. Same eligibility rules as QR (membership, overdue debt, one entry per day, Traveler limit); attendance is marked as DNI entry | "Sí, recepción con DNI físico (Recomendado)"; "Pasar a DNI físico (recomendado)" |
 | B48 | Accepted recommendation | Member activation code: 8 characters, valid 72 hours, single-use; 5 failed attempts lock it; reissuing invalidates the previous code. Recovery token lifetime is 30 minutes (within B41) | "tu decide todo automticamnete lo recomendado" |
 | B49 | Accepted recommendation | Login and recovery: 5 failed attempts lock the account for 15 minutes; responses never reveal whether a DNI or email exists | "tu decide todo automticamnete lo recomendado" |
 | B50 | Accepted recommendation | Bootstrap and sole-administrator recovery are operator CLI commands requiring infrastructure access; bootstrap refuses to run if any administrator exists; recovery issues a new temporary password and is audited. No in-app path exists | "tu decide todo automticamnete lo recomendado" |
@@ -91,10 +91,12 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 
 ## Revision history
 
-- v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
+- v0.12 revises B47/A45 to require original DNI fallback when the identity photo is unavailable; photo remains optional. QR scanning alone never authorizes attendance.
+
 - v0.11 revises B10/A08 to include Administrator as a digital funds verifier and B34/A30 to retain the first count when justification is missing. Other blind-close and reversal rules are unchanged.
 
 
+- v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
 - v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
 - v0.7 resolves medical-data write authorization (B76/A57): member-own and administrator may write with consent/audit; trainer access remains assigned-member read-only and reception remains denied. All other v0.6 policies are preserved.
@@ -192,8 +194,8 @@ All amounts below are illustrative, not configured plan prices.
 | A41 | B03, B05, B16 | Daily plan sold March 5 at 21:00 allows entry through 23:59:59 on March 5 and denies from March 6 00:00 America/Lima |
 | A42 | B03, B31, B45 | Catalog shows exactly Daily S/7.00, Traveler S/30.00, Monthly S/70.00, Quarterly S/189.00 and Annual S/672.00; selling each without a manual discount records exactly that price in centimos (700, 3000, 7000, 18900, 67200); no Weekly plan exists |
 | A43 | B03, B05, B16 | Traveler starting January 10 is valid through February 9 like Monthly; entries on Monday, Wednesday and Friday are authorized, a Saturday entry in the same week is rejected without authorized attendance, and the following Monday is authorized again |
-| A44 | B46 | Reception session can scan and sees the member's photo and name; trainer or member sessions cannot submit scans and create no attendance |
-| A45 | B47 | Reception records a DNI entry for an eligible member and the attendance is marked as DNI; the same DNI entry is rejected for expired membership, overdue debt, a second entry that day or an exhausted Traveler week; unknown DNI creates nothing |
+| A44 | B39, B46 | Admin or Reception can scan and see the member's name and available private photo; scan alone creates no attendance. First valid unexpired scan consumes the QR even if eligibility or photo fails; reuse is rejected. Trainer, Member and public cannot scan. A positive physical identity check and eligibility recheck are required for confirmation |
+| A45 | B35, B47 | Admin or Reception switches to the original physical DNI when the QR photo is unavailable or the member has no phone, checks the person against the document and profile, and confirms an eligible entry marked DNI. QR cannot be confirmed without a photo. DNI entry is rejected for expired membership, overdue debt, a second entry that day or an exhausted Traveler week; unknown DNI creates no records |
 | A46 | B48, B49 | Activation code works once within 72 h; the fifth failed attempt locks the code; the sixth attempt is rejected even with the correct code; reissue invalidates the old code. Five failed logins lock the account 15 minutes; error messages are identical for unknown and wrong DNI |
 | A47 | B50, B51 | Bootstrap fails when an administrator already exists; operator recovery issues a temporary password and an audit entry; no HTTP route performs either |
 | A48 | B52, B53, B54, B55 | Profile without emergency phone is rejected; reception edits phone but DNI correction by reception is denied; member edits own phone; reception cannot read medical data; a staff account cannot log in as member |

@@ -1,0 +1,248 @@
+openapi: 3.1.0
+info:
+  title: Gym Entry and Attendance API
+  version: 0.1.0
+  description: >-
+    Contract only; no behavior, photo provisioning, offline interface or dashboard is delivered.
+    All business dates use America/Lima. Connection is required; no offline check-in or queue.
+    Responses containing credentials or personal information use Cache-Control no-store. Never log QR tokens,
+    confirmation handles, DNI or photo content; rejection responses never echo tokens or disclose private data.
+    Technical handle and query limits below are contract choices, not new business defaults.
+servers:
+  - url: /api/v1
+paths:
+  /me/entry-qr:
+    post:
+      operationId: issueOwnEntryQr
+      description: >-
+        Issue only for the authenticated member, without a client-selected member. The opaque signed token
+        contains no PII; HMAC-SHA256 authentication and a fixed 60-second lifetime are mandatory. Staff and
+        public cannot issue on another's behalf. Return the token only here, never in rejection responses.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Member], scope: own }
+      x-traceability: { rules: [B39, B46, P06], acceptance: [A20, A35, A44] }
+      responses:
+        '201':
+          description: Sensitive own QR token.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [token, expiresAt]
+                properties:
+                  token: { type: string, minLength: 1 }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/QrUnavailable' }
+  /entry/qr-scans:
+    post:
+      operationId: scanEntryQr
+      description: >-
+        Admin or Reception scans under their own staff session. Atomically validate signature, expiry and
+        single use, then consume the first valid unexpired token before eligibility or photo checks, even
+        if either fails. Invalid, expired and reused tokens fail without token echo. A scan never creates
+        attendance. For an eligible member with an available photo, return a staff-bound check and name;
+        retrieve the photo privately through the check endpoint. If photo is unavailable, fail closed and
+        switch to original DNI lookup; do not confirm the QR. Rejections for known members are audited
+        separately from attendance; do not persist token material.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: staff scan }
+      x-traceability: { rules: [B03, B08, B16, B17, B39, B46, B47, B57, B69, P05, P06], acceptance: [A06, A11, A12, A19, A20, A35, A43, A44, A45] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties: { token: { type: string, minLength: 1 } }
+      responses:
+        '200': { $ref: '#/components/responses/Check' }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Rejected' }
+        '503': { $ref: '#/components/responses/QrUnavailable' }
+  /entry/dni-lookups:
+    post:
+      operationId: lookupEntryDni
+      description: >-
+        Staff looks up an eight-digit DNI for an in-person original-document identity check. Unknown DNI
+        creates no records, including checks, rejection audits and attendance. For a known eligible member,
+        return a staff-bound check and name; photo is not required for this original-DNI path. Lookup alone
+        never creates attendance. Known-member eligibility rejection is audited separately from attendance.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: staff DNI lookup }
+      x-traceability: { rules: [B08, B16, B17, B29, B47, B57, B69], acceptance: [A06, A11, A12, A43, A45] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [dni]
+              properties: { dni: { type: string, pattern: '^[0-9]{8}$' } }
+      responses:
+        '200': { $ref: '#/components/responses/Check' }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Rejected' }
+        '409': { $ref: '#/components/responses/Rejected' }
+  /entry/checks/{checkId}/photo:
+    parameters:
+      - $ref: '#/components/parameters/CheckId'
+    post:
+      operationId: retrieveEntryPhoto
+      description: >-
+        Return image bytes only to the same staff actor who initiated a live QR check, using the existing
+        optional private identity photo reference. Record successful retrieval against the check as a prerequisite
+        for QR confirmation. No public photo URL or reference is returned. If the photo cannot be retrieved,
+        invalidate QR confirmation, fail closed and use original DNI instead.
+        This is not general photo management or provisioning.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: same staff live QR check }
+      x-traceability: { rules: [B35, B46, B47], acceptance: [A44, A45] }
+      responses:
+        '200':
+          description: Private photo bytes.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Rejected' }
+  /entry/checks/{checkId}/confirmation:
+    parameters:
+      - $ref: '#/components/parameters/CheckId'
+    post:
+      operationId: confirmEntry
+      description: >-
+        Only the initiating staff actor may confirm a live, unused check with positive physical identity
+        attestation. QR requires a successfully retrieved, still available photo compared with the person;
+        DNI requires the original physical document compared with the person and profile. Recheck in the
+        same atomic attendance transaction: current valid non-cancelled membership, overdue debt on any
+        collectable membership (overdue after its Lima deadline), one entry per Lima local date, and for
+        Traveler at most three entry days in the local Monday–Sunday week without carry-over. Reject
+        failures, audit known-member rejections distinctly, and create no attendance. Concurrent checks
+        cannot create more than one daily entry or exceed the Traveler limit. No staff bypass exists.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: same initiating staff and live check }
+      x-traceability: { rules: [B02, B03, B08, B16, B17, B39, B46, B47, B57, B69, P05], acceptance: [A06, A11, A12, A19, A35, A43, A44, A45] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [physicalIdentityConfirmed]
+              properties: { physicalIdentityConfirmed: { const: true } }
+      responses:
+        '201':
+          description: One authorized attendance, marked with its actual method.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [attendanceId, method, localDate]
+                properties:
+                  attendanceId: { type: string }
+                  method: { type: string, enum: [qr, dni] }
+                  localDate: { type: string, format: date }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Rejected' }
+        '409': { $ref: '#/components/responses/Rejected' }
+  /entry/rejection-audit:
+    get:
+      operationId: readEntryRejectionAudit
+      description: >-
+        Admin-only scoped rejection history, not an attendance list or dashboard. Require an inclusive
+        Lima local date range of at most 31 days and return at most 100 records, newest first; these are
+        technical bounds. No token, DNI, photo, photo reference or medical data appears in audit output.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: bounded entry rejection audit }
+      x-traceability: { rules: [B08, B69, B70], acceptance: [A06, A54] }
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Bounded rejection records, separate from authorized attendance.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [rejections]
+                properties:
+                  rejections:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [occurredAt, memberId, staffId, method, reason]
+                      properties:
+                        occurredAt: { type: string, format: date-time }
+                        memberId: { type: string }
+                        staffId: { type: string }
+                        method: { type: string, enum: [qr, dni] }
+                        reason: { type: string, enum: [ineligible, overdue, daily_limit, traveler_limit, photo_unavailable, identity_failed] }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    CheckId:
+      name: checkId
+      in: path
+      required: true
+      description: Opaque sensitive handle bound to the initiating staff actor; live for at most five minutes as a technical limit, and single-use on confirmation.
+      schema: { type: string, minLength: 1 }
+  headers:
+    NoStore:
+      description: Do not cache sensitive response content.
+      schema: { type: string, const: no-store }
+  responses:
+    Check:
+      description: Staff-bound pending identity check; not attendance.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [checkId, name, method, expiresAt]
+            properties:
+              checkId: { type: string, minLength: 1 }
+              name: { type: string }
+              method: { type: string, enum: [qr, dni] }
+              expiresAt: { type: string, format: date-time }
+    Rejected:
+      description: Rejected without authorized attendance, token echo or private information. A photo-unavailable result directs staff to original DNI.
+      headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error: { type: string, enum: [rejected, use_original_dni] }
+    QrUnavailable: { description: QR signing is not configured; no token is issued or consumed and no attendance is created. }
+    Unauthorized: { description: Authentication required. }
+    Forbidden: { description: Role or ownership denied. }
