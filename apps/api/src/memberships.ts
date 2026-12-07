@@ -15,21 +15,24 @@ type BasePlan = Duration['base'];
 type Price = { code: BasePlan; base_price_centimos: number };
 const basePlan = z.enum(['daily', 'traveler', 'monthly']);
 const priceChange = z.strictObject({ basePriceCentimos: z.number().int().min(1).max(750599937895082) });
-const invalid = { code: 'invalid_request', message: 'Invalid request.' };
+export const invalid = { code: 'invalid_request', message: 'Invalid request.' };
 const unauthorized = { code: 'unauthorized', message: 'Authentication required.' };
 const reason = z.string().trim().min(1);
 const changeDeadline = z.strictObject({ paymentDeadline: z.iso.date(), reason });
 const cancel = z.strictObject({ reason });
-const forbidden = { code: 'forbidden', message: 'Membership operation denied.' };
-const notFound = { code: 'not_found', message: 'Membership target not found.' };
-const conflict = { code: 'conflict', message: 'Membership state changed or periods overlap.' };
+export const forbidden = { code: 'forbidden', message: 'Membership operation denied.' };
+export const notFound = { code: 'not_found', message: 'Membership target not found.' };
+export const conflict = { code: 'conflict', message: 'Membership state changed or periods overlap.' };
+const promotionUnavailable = { code: 'promotion_unavailable', message: 'Promotion cannot be used for this sale.' };
+export const planCode = z.enum(['daily', 'traveler', 'monthly', 'quarterly', 'annual']);
 const sale = z.strictObject({
-  plan: z.enum(['daily', 'traveler', 'monthly', 'quarterly', 'annual']),
+  plan: planCode,
   startDate: z.iso.date().optional(),
   paymentDeadline: z.iso.date(),
-  manualDiscount: z.strictObject({ percent: z.number().int().min(1).max(15), reason: z.string().trim().min(1) }).optional()
-});
-const limaCalendar = new Intl.DateTimeFormat('en-CA', {
+  manualDiscount: z.strictObject({ percent: z.number().int().min(1).max(15), reason: z.string().trim().min(1) }).optional(),
+  promotionId: z.string().min(1).optional()
+}).refine(input => !input.manualDiscount || !input.promotionId);
+export const limaCalendar = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
 });
 const lastEnd = `SELECT max(end_date_exclusive) FROM memberships
@@ -39,8 +42,8 @@ const salesGuard = `
   WHERE session.token_hash = ? AND issuer.id = ? AND session.expires_at > ? AND issuer.password_hash = ?
     AND issuer.must_change_password = 0
     AND (issuer.role = 'Admin' OR (? = 0 AND issuer.role = 'Reception'))`;
-const needsPassword = { code: 'password_change_required', message: 'Password change required.' };
-const adminGuard = `
+export const needsPassword = { code: 'password_change_required', message: 'Password change required.' };
+export const adminGuard = `
   SELECT 1 FROM staff_sessions AS session JOIN staff AS issuer ON issuer.id = session.staff_id
   WHERE session.token_hash = ? AND issuer.id = ? AND session.expires_at > ?
     AND issuer.password_hash = ? AND issuer.role = 'Admin' AND issuer.must_change_password = 0`;
@@ -56,6 +59,21 @@ function asPlan(duration: Duration, basePrice: number) {
     listPriceCentimos: list, fixedDiscountPercent: duration.fixed, priceCentimos: discounted(list, duration.fixed)
   };
 }
+
+export async function currentPlan(db: D1Database, code: Duration['code']) {
+  const duration = durations.find(plan => plan.code === code)!;
+  const basePrice = await db.prepare('SELECT base_price_centimos FROM membership_catalog_prices WHERE code = ?')
+    .bind(duration.base).first<number>('base_price_centimos');
+  if (basePrice === null) throw new Error('Membership catalog seed missing');
+  return { ...asPlan(duration, basePrice), base: duration.base, basePrice };
+}
+
+// The plan's price is checked too: a catalog cut can leave an old promotion more expensive than the plan.
+const usablePromotion = `SELECT name, price_centimos FROM promotions
+  WHERE id = ? AND plan = ? AND ended_at IS NULL AND start_date <= ? AND end_date >= ? AND price_centimos < ?`;
+const promotionName = (membershipId: string) => `(SELECT promotion.name FROM membership_promotions AS used
+  JOIN promotions AS promotion ON promotion.id = used.promotion_id
+  WHERE used.membership_id = ${membershipId}) AS promotion_name`;
 
 function endOfPeriod(start: string, duration: Duration) {
   const date = new Date(`${start}T00:00:00Z`);
@@ -74,6 +92,7 @@ type MembershipRow = {
   payment_deadline: string; list_price_centimos: number; fixed_discount_percent: number;
   applied_discount_percent: number; total_centimos: number; paid_centimos: number; voided_centimos: number;
   cancelled_at: number | null; cancelled_by: string | null; cancellation_reason: string | null;
+  promotion_name: string | null;
 };
 function membership(row: MembershipRow, today: string) {
   const balance = row.total_centimos - row.paid_centimos - row.voided_centimos;
@@ -85,7 +104,8 @@ function membership(row: MembershipRow, today: string) {
     listPriceCentimos: row.list_price_centimos, fixedDiscountPercent: row.fixed_discount_percent,
     appliedDiscountPercent: row.applied_discount_percent, totalCentimos: row.total_centimos,
     paidCentimos: row.paid_centimos, balanceCentimos: balance, voidedCentimos: row.voided_centimos,
-    paymentDeadline: row.payment_deadline, overdue: balance > 0 && today > row.payment_deadline
+    paymentDeadline: row.payment_deadline, overdue: balance > 0 && today > row.payment_deadline,
+    ...(row.promotion_name === null ? {} : { promotionName: row.promotion_name })
   };
 }
 
@@ -98,7 +118,7 @@ async function readBalance(
 ) {
   const selector = target === 'member' ? ownBalanceTarget : staffBalanceTarget;
   const { results } = await db.prepare(`
-    SELECT account.id AS target_id, period.*
+    SELECT account.id AS target_id, period.*, ${promotionName('period.id')}
     FROM (${selector}) AS account LEFT JOIN memberships AS period ON period.member_id = account.id
     ORDER BY period.start_date, period.end_date_exclusive, period.id`)
     .bind(...bindings).all<{ target_id: string } & Omit<MembershipRow, 'id'> & { id: string | null }>();
@@ -164,15 +184,17 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
     const start = latest ?? input.startDate ?? today;
     const end = endOfPeriod(start, duration);
     if (!z.iso.date().safeParse(end).success) return c.json(invalid, 400);
-    const basePrice = await db.prepare('SELECT base_price_centimos FROM membership_catalog_prices WHERE code = ?')
-      .bind(duration.base).first<number>('base_price_centimos');
-    if (basePrice === null) throw new Error('Membership catalog seed missing');
-    const plan = asPlan(duration, basePrice);
-    const applied = Math.max(duration.fixed, input.manualDiscount?.percent ?? 0);
-    const price = discounted(plan.listPriceCentimos, applied);
+    const plan = await currentPlan(db, input.plan);
+    const usable = input.promotionId === undefined ? null
+      : [input.promotionId, input.plan, today, today, plan.priceCentimos];
+    const promotion = usable && await db.prepare(usablePromotion).bind(...usable).first<{ name: string; price_centimos: number }>();
+    if (usable && !promotion) return c.json(promotionUnavailable, 409);
+    const applied = promotion ? 0 : Math.max(duration.fixed, input.manualDiscount?.percent ?? 0);
+    const price = promotion?.price_centimos ?? discounted(plan.listPriceCentimos, applied);
     const now = clock();
     if (limaCalendar.format(now) !== today) return c.json(conflict, 409);
-    const created = await db.prepare(`
+    const id = crypto.randomUUID();
+    const insert = db.prepare(`
       INSERT INTO memberships (id, member_id, plan, start_date, end_date_exclusive, payment_deadline,
         list_price_centimos, fixed_discount_percent, applied_discount_percent, total_centimos,
         manual_discount_percent, manual_discount_reason, created_by, created_at)
@@ -185,19 +207,23 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
             AND start_date < ? AND end_date_exclusive > ?
         ) AND COALESCE((
           SELECT sum(total_centimos - paid_centimos - voided_centimos) FROM memberships WHERE member_id = ?
-        ), 0) <= ?
+        ), 0) <= ?${usable ? ` AND EXISTS (${usablePromotion})` : ''}
       RETURNING *`).bind(
-        crypto.randomUUID(), memberId, input.plan, start, end, input.paymentDeadline,
+        id, memberId, input.plan, start, end, input.paymentDeadline,
         plan.listPriceCentimos, duration.fixed, applied, price, input.manualDiscount?.percent ?? null,
         input.manualDiscount?.reason ?? null, actor.id, now, memberId,
         actor.sessionHash, actor.id, now, actor.password_hash, input.manualDiscount ? 1 : 0,
-        duration.base, basePrice, renewal ? 1 : 0, memberId, today, latest,
-        memberId, end, start, memberId, Number.MAX_SAFE_INTEGER - price
-      ).first<MembershipRow>();
-    if (created) return c.json(membership(created, today), 201);
+        plan.base, plan.basePrice, renewal ? 1 : 0, memberId, today, latest,
+        memberId, end, start, memberId, Number.MAX_SAFE_INTEGER - price, ...(usable ?? [])
+      );
+    const [sold] = await db.batch<MembershipRow>([insert, ...(usable ? [db.prepare(`
+      INSERT INTO membership_promotions (membership_id, promotion_id) SELECT ?, ? WHERE changes() = 1`)
+      .bind(id, input.promotionId)] : [])]);
+    if (sold.results[0]) return c.json(membership({ ...sold.results[0], promotion_name: promotion?.name ?? null }, today), 201);
     if (!await db.prepare(salesGuard).bind(actor.sessionHash, actor.id, clock(), actor.password_hash,
       input.manualDiscount ? 1 : 0).first()) return c.json(forbidden, 403);
     if (!await db.prepare('SELECT 1 FROM members WHERE id = ?').bind(memberId).first()) return c.json(notFound, 404);
+    if (usable && !await db.prepare(usablePromotion).bind(...usable).first()) return c.json(promotionUnavailable, 409);
     return c.json(conflict, 409);
   };
   app.post('/api/v1/members/:memberId/memberships', authenticate, sell(false));
@@ -244,7 +270,7 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
         UPDATE memberships SET payment_deadline = ?
         WHERE id = ? AND cancelled_at IS NULL AND total_centimos > paid_centimos + voided_centimos
           AND EXISTS (${adminGuard})
-        RETURNING *`).bind(paymentDeadline, id, ...session),
+        RETURNING *, ${promotionName('memberships.id')}`).bind(paymentDeadline, id, ...session),
       db.prepare(`
         INSERT INTO membership_events (id, membership_id, staff_id, action, reason, payment_deadline, created_at)
         SELECT ?, ?, ?, 'deadline_change', ?, ?, ? WHERE changes() = 1`)
@@ -272,7 +298,7 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
         UPDATE memberships SET cancelled_at = ?, cancelled_by = ?, cancellation_reason = ?,
           voided_centimos = total_centimos - paid_centimos
         WHERE id = ? AND cancelled_at IS NULL AND EXISTS (${adminGuard})
-        RETURNING *`).bind(now, actor.id, parsed.data.reason, id, ...session),
+        RETURNING *, ${promotionName('memberships.id')}`).bind(now, actor.id, parsed.data.reason, id, ...session),
       db.prepare(`
         INSERT INTO membership_events (id, membership_id, staff_id, action, reason, created_at)
         SELECT ?, ?, ?, 'cancel', ?, ? WHERE changes() = 1`)

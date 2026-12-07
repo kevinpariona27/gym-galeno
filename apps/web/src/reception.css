@@ -59,8 +59,11 @@
 .rx-plans legend, .rx-methods legend { font-size: .86rem; font-weight: 700; padding: 0; margin-bottom: 6px; }
 .rx-plans label { display: flex; align-items: center; gap: 12px; font-size: 1rem; font-weight: 500; margin: 0; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
 .rx-plans strong { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rx-plans small { display: block; font-size: .86rem; color: #42554c; overflow-wrap: anywhere; }
+.rx-plans .rx-promotions { margin: 12px 0 4px; font-size: .86rem; font-weight: 700; }
+.rx-end { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 8px; }
 .rx-plans label:has(:checked) { background: #e9f6d2; }
-.rx-plans input, .rx-methods input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #235a32; }
+.rx-plans input, .rx-methods input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #235a32; }
 .rx-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .rx-methods label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0; border: 1px solid #aabbb0; border-radius: 9px; font-size: 1rem; cursor: pointer; }
 .rx-methods label:has(:checked) { border-color: #172b29; background: #e9f6d2; }

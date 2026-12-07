@@ -96,7 +96,8 @@ async function fixture(t, authenticated = false) {
     const db = await worker.getD1Database('DB', 'local-identity');
     await db.prepare('UPDATE memberships SET paid_centimos = ? WHERE id = ?').bind(amount, id).run();
   };
-  return { request, admin, createStaff, createMember, memberSession, seedPriorPayment };
+  const database = () => worker.getD1Database('DB', 'local-identity');
+  return { request, admin, createStaff, createMember, memberSession, seedPriorPayment, database };
 }
 
 async function expectJson(response, status, body) {
@@ -290,4 +291,116 @@ test('sales use Lima dates and authorized discounts; renewals append without ove
     plan: 'monthly', startDate: '2026-01-31', endDateExclusive: '2026-02-28', listPriceCentimos: 7000,
     appliedDiscountPercent: 15, totalCentimos: 5950
   }));
+});
+
+const promotionUnavailable = { code: 'promotion_unavailable', message: 'Promotion cannot be used for this sale.' };
+const promotionInput = {
+  name: 'Synthetic promo', plan: 'monthly', priceCentimos: 5500, startDate: '2026-01-31', endDate: '2026-01-31',
+  condition: 'Synthetic purchase of S/ 100'
+};
+
+test('A80 only Admin creates and ends promotions; Reception lists them; invalid ones are never stored', async t => {
+  const { request, admin, createStaff, createMember, memberSession } = await fixture(t, true);
+  const reception = await createStaff('Reception', '00002222');
+  const trainer = await createStaff('Trainer', '00003333');
+  const member = await memberSession(await createMember('00004444'), '00004444');
+  const create = (body, cookie) => request('/promotions', 'POST', body, cookie);
+  const list = cookie => request('/promotions', 'GET', undefined, cookie);
+  for (const cookie of [undefined, member]) {
+    await expectJson(await create(promotionInput, cookie), 401, unauthorized);
+    await expectJson(await list(cookie), 401, unauthorized);
+  }
+  for (const cookie of [reception, trainer]) await expectJson(await create(promotionInput, cookie), 403, forbidden);
+  await expectJson(await list(trainer), 403, forbidden);
+  for (const change of [{ name: ' ' }, { name: 'x'.repeat(81) }, { plan: 'weekly' }, { priceCentimos: 0 }, { priceCentimos: 55.5 },
+    { startDate: '2026-02-30' }, { startDate: '2026-02-01' }, { startDate: '2026-01-01', endDate: '2026-01-30' },
+    { condition: '' }, { extra: true }]) {
+    await expectJson(await create({ ...promotionInput, ...change }, admin), 400, invalid);
+  }
+  const notCheaper = { code: 'promotion_not_cheaper', message: 'Promotion price must be below the current plan price.' };
+  await expectJson(await create({ ...promotionInput, priceCentimos: 7000 }, admin), 409, notCheaper);
+  // Quarterly already costs 18900 after its fixed discount, below its 21000 list price.
+  await expectJson(await create({ ...promotionInput, plan: 'quarterly', priceCentimos: 18900 }, admin), 409, notCheaper);
+  await expectJson(await list(admin), 200, { canManage: true, promotions: [] });
+
+  const { condition: _, ...plain } = promotionInput;
+  const later = await responseBody(await create({ ...plain, startDate: '2026-02-01', endDate: '2026-02-10' }, admin), 201);
+  assert.deepEqual(later, { ...plain, id: later.id, currency: 'PEN', startDate: '2026-02-01', endDate: '2026-02-10',
+    condition: null, status: 'scheduled' });
+  const current = await responseBody(await create(promotionInput, admin), 201);
+  assert.deepEqual(current, { ...promotionInput, id: current.id, currency: 'PEN', status: 'active' });
+  await expectJson(await list(reception), 200, { canManage: false, promotions: [current, later] });
+
+  const end = (id, cookie) => request(`/promotions/${id}/end`, 'POST', undefined, cookie);
+  await expectJson(await end(current.id), 401, unauthorized);
+  for (const cookie of [reception, trainer]) await expectJson(await end(current.id, cookie), 403, forbidden);
+  await expectJson(await list(admin), 200, { canManage: true, promotions: [current, later] });
+  assert.equal((await end('unknown', admin)).status, 404);
+  assert.equal((await end(later.id, admin)).status, 204);
+  assert.equal((await end(later.id, admin)).status, 409);
+  await expectJson(await list(admin), 200, { canManage: true, promotions: [current] });
+});
+
+test('A81–A83 Reception sells at the promotion price only while it applies, and sold prices never change', async t => {
+  const { request, admin, createStaff, createMember, memberSession, database } = await fixture(t, true);
+  const db = await database();
+  const reception = await createStaff('Reception', '00002222');
+  const id = await createMember('00004444');
+  const another = await createMember('00005555');
+  const promote = async change => (await responseBody(
+    await request('/promotions', 'POST', { ...promotionInput, ...change }, admin), 201)).id;
+  const promotionId = await promote({});
+  const tomorrow = await promote({ startDate: '2026-02-01', endDate: '2026-02-10' });
+  const passed = await promote({ startDate: '2026-01-01' });
+  await db.prepare("UPDATE promotions SET end_date = '2026-01-30' WHERE id = ?").bind(passed).run();
+  const ended = await promote({});
+  assert.equal((await request(`/promotions/${ended}/end`, 'POST', undefined, admin)).status, 204);
+  const input = { plan: 'monthly', paymentDeadline: '2026-02-03', promotionId };
+  const sell = (body, cookie = reception, memberId = id) => request(`/members/${memberId}/memberships`, 'POST', body, cookie);
+  const renew = body => request(`/members/${id}/memberships/renewals`, 'POST', body, reception);
+  const stored = async () => (await db.prepare(`SELECT (SELECT count(*) FROM memberships) AS sold,
+    (SELECT count(*) FROM membership_promotions) AS linked`).first());
+
+  for (const other of [tomorrow, passed, ended, 'unknown']) {
+    await expectJson(await sell({ ...input, promotionId: other }), 409, promotionUnavailable);
+    await expectJson(await renew({ ...input, promotionId: other }), 409, promotionUnavailable);
+  }
+  await expectJson(await sell({ ...input, plan: 'traveler' }), 409, promotionUnavailable);
+  await expectJson(await sell({ ...input, manualDiscount: { percent: 5, reason: 'Synthetic' } }, admin), 400, invalid);
+  assert.deepEqual({ ...await stored() }, { sold: 0, linked: 0 });
+
+  const fields = { plan: 'monthly', listPriceCentimos: 7000, totalCentimos: 5500, promotionName: promotionInput.name };
+  await createdMembership(await sell(input), membership(id, { ...fields, startDate: '2026-01-31', endDateExclusive: '2026-02-28' }));
+  await expectJson(await sell(input), 409, saleConflict);
+  // The sale happens inside the promotion even though the renewed period starts after it.
+  await createdMembership(await renew(input), membership(id, {
+    ...fields, status: 'scheduled', startDate: '2026-02-28', endDateExclusive: '2026-03-28'
+  }));
+  assert.deepEqual({ ...await stored() }, { sold: 2, linked: 2 });
+
+  const annual = await promote({ plan: 'annual', priceCentimos: 50000 });
+  await createdMembership(await sell({ ...input, plan: 'annual', promotionId: annual }, reception, another), membership(another, {
+    plan: 'annual', startDate: '2026-01-31', endDateExclusive: '2027-01-31', listPriceCentimos: 84000,
+    fixedDiscountPercent: 20, totalCentimos: 50000, promotionName: promotionInput.name
+  }));
+
+  const read = async () => responseBody(await request(`/members/${id}/balance`, 'GET', undefined, reception), 200);
+  const before = await read();
+  assert.deepEqual(before.memberships.map(row => [row.totalCentimos, row.promotionName]),
+    [[5500, promotionInput.name], [5500, promotionInput.name]]);
+  assert.equal((await request('/plans/monthly/price', 'PATCH', { basePriceCentimos: 5500 }, admin)).status, 200);
+  await expectJson(await renew(input), 409, promotionUnavailable);
+  assert.equal((await request('/plans/monthly/price', 'PATCH', { basePriceCentimos: 7000 }, admin)).status, 200);
+  assert.equal((await request(`/promotions/${promotionId}/end`, 'POST', undefined, admin)).status, 204);
+  await expectJson(await renew(input), 409, promotionUnavailable);
+  assert.deepEqual(await read(), before);
+  assert.deepEqual(await responseBody(await request('/me/balance', 'GET', undefined, await memberSession(id, '00004444')), 200), before);
+
+  const [first, second] = before.memberships;
+  const moved = await responseBody(await request(`/memberships/${first.id}/payment-deadline`, 'PATCH',
+    { paymentDeadline: '2026-02-05', reason: 'Synthetic' }, admin), 200);
+  assert.deepEqual(moved, { ...first, paymentDeadline: '2026-02-05' });
+  const cancelled = await responseBody(await request(`/memberships/${second.id}/cancellation`, 'POST', { reason: 'Synthetic' }, admin), 200);
+  assert.equal(cancelled.membership.promotionName, promotionInput.name);
+  assert.equal(cancelled.membership.voidedCentimos, 5500);
 });

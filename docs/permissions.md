@@ -28,6 +28,8 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
+| Create or end a promotion | C | N | N | N | B97: own price and dates |
+| List current and upcoming promotions; pick one when selling | C | C | N | N | B97, P09 |
 | Change a debt payment deadline | C | N | N | N | B59: with reason |
 | Set or change catalog prices | C | N | N | N | B70: new sales only |
 | Cancel membership without refund | C | N | N | N | B33, B58 |

@@ -43,6 +43,58 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /promotions:
+    get:
+      operationId: listPromotions
+      description: List active and upcoming promotions, by first date. Finished and ended ones are left out.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: active and upcoming promotions }
+      x-traceability: { rules: [B97, P09], acceptance: [A80, A83] }
+      responses:
+        '200':
+          description: Active and upcoming promotions.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/PromotionList' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createPromotion
+      description: >-
+        Create a promotion for one plan. The first date cannot follow the last, and the last cannot be before
+        Lima today. The price must be below the plan's current price; otherwise respond 409 promotion_not_cheaper.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: promotions }
+      x-traceability: { rules: [B97, P03, P09], acceptance: [A80] }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/PromotionInput' } }
+      responses:
+        '201':
+          description: Promotion created.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Promotion' } }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /promotions/{promotionId}/end:
+    parameters:
+      - { name: promotionId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    post:
+      operationId: endPromotion
+      description: >-
+        End an active or upcoming promotion now, without a request body. Sold memberships do not change.
+        An already ended or finished promotion conflicts.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin], scope: one promotion }
+      x-traceability: { rules: [B97, P01, P09], acceptance: [A80, A83] }
+      responses:
+        '204': { description: Promotion ended. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /members/{memberId}/memberships:
     parameters:
       - $ref: '#/components/parameters/MemberId'
@@ -53,9 +105,11 @@ paths:
         a calendar-month addition clamps to the last day of the target month. Reject overlapping non-cancelled
         periods. Record no payment. Apply the greater of fixed and authorized manual discounts, never both,
         and round half-up to integer centimos. A manual discount requires Admin and a reason.
+        With promotionId, the total is the promotion price and no percentage applies. It cannot be combined with
+        a manual discount (400). A promotion that cannot be used today for this plan responds 409 promotion_unavailable.
       security: [{ sessionCookie: [] }]
       x-authorization: { roles: [Admin, Reception], scope: 'member sale and initial deadline; manual discount Admin only' }
-      x-traceability: { rules: [B02, B03, B04, B05, B07, B08, B31, B32, B45, B56, B79], acceptance: [A01, A02, A04, A05, A27, A28, A41, A42, A43, A49, A60] }
+      x-traceability: { rules: [B02, B03, B04, B05, B07, B08, B31, B32, B45, B56, B79, B97, P09], acceptance: [A01, A02, A04, A05, A27, A28, A41, A42, A43, A49, A60, A81, A82] }
       requestBody: { $ref: '#/components/requestBodies/Sale' }
       responses:
         '201': { $ref: '#/components/responses/MembershipCreated' }
@@ -70,12 +124,12 @@ paths:
     post:
       operationId: renewMembership
       description: >-
-        Apply sale pricing and initial-deadline rules without recording a payment. Append to the exclusive
+        Apply sale pricing, promotion and initial-deadline rules without recording a payment. Append to the exclusive
         end of the latest non-cancelled unexpired period, including a scheduled period, preserving remaining days.
         If none remains, use the agreed start date or Lima today. Reject any supplied past start date. Count months from the new start.
       security: [{ sessionCookie: [] }]
       x-authorization: { roles: [Admin, Reception], scope: 'member renewal and initial deadline; manual discount Admin only' }
-      x-traceability: { rules: [B04, B05, B06, B08, B32, B56, B57, B79], acceptance: [A03, A04, A28, A49, A50, A60] }
+      x-traceability: { rules: [B04, B05, B06, B08, B32, B56, B57, B79, B97, P09], acceptance: [A03, A04, A28, A49, A50, A60, A81, A82] }
       requestBody: { $ref: '#/components/requestBodies/Sale' }
       responses:
         '201': { $ref: '#/components/responses/MembershipCreated' }
@@ -240,6 +294,38 @@ components:
       properties:
         percent: { type: integer, minimum: 1, maximum: 15 }
         reason: { type: string, minLength: 1 }
+    PromotionInput:
+      type: object
+      additionalProperties: false
+      required: [name, plan, priceCentimos, startDate, endDate]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        plan: { $ref: '#/components/schemas/PlanCode' }
+        priceCentimos: { type: integer, minimum: 1, maximum: 9007199254740991 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, description: Last Lima date it can be sold. }
+        condition: { type: string, minLength: 1, maxLength: 200, description: What staff must check before using it. }
+    Promotion:
+      type: object
+      additionalProperties: false
+      required: [id, name, plan, currency, priceCentimos, startDate, endDate, condition, status]
+      properties:
+        id: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1 }
+        plan: { $ref: '#/components/schemas/PlanCode' }
+        currency: { type: string, const: PEN }
+        priceCentimos: { $ref: '#/components/schemas/Centimos' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        condition: { type: [string, 'null'] }
+        status: { type: string, enum: [scheduled, active] }
+    PromotionList:
+      type: object
+      additionalProperties: false
+      required: [canManage, promotions]
+      properties:
+        canManage: { type: boolean, description: Whether this session may create and end promotions. }
+        promotions: { type: array, items: { $ref: '#/components/schemas/Promotion' } }
     MembershipSale:
       type: object
       additionalProperties: false
@@ -249,6 +335,8 @@ components:
         startDate: { type: string, format: date }
         paymentDeadline: { type: string, format: date }
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
+        promotionId: { type: string, minLength: 1 }
+      not: { required: [manualDiscount, promotionId] }
     Membership:
       type: object
       additionalProperties: false
@@ -270,6 +358,7 @@ components:
         voidedCentimos: { $ref: '#/components/schemas/Centimos' }
         paymentDeadline: { type: string, format: date }
         overdue: { type: boolean }
+        promotionName: { type: string, minLength: 1, description: Present only when sold with a promotion. }
     MemberBalance:
       type: object
       additionalProperties: false

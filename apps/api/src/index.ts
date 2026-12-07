@@ -8,6 +8,7 @@ import { registerEmailVerification, type SendLocalMail } from './email-verificat
 import { registerMemberPassword, registerMemberRecovery } from './member-recovery.js';
 import { registerMemberMedical } from './member-medical.js';
 import { registerMemberships } from './memberships.js';
+import { registerPromotions } from './promotions.js';
 import { registerPaymentsCash } from './payments-cash.js';
 import { registerEntryQr } from './entry-qr.js';
 import { registerEntryPreflight } from './entry-preflight.js';
@@ -238,6 +239,7 @@ registerMemberProfileRoute(app, authenticate, clock);
 registerEmailVerification(app, clock, sendLocalMail);
 registerMemberMedical(app, clock);
 registerMemberships(app, authenticate, clock);
+registerPromotions(app, authenticate, clock);
 registerPaymentsCash(app, authenticate, clock);
 registerEntryQr(app, clock);
 registerEntryPreflight(app, authenticate, clock);

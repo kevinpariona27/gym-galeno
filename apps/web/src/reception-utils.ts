@@ -4,7 +4,16 @@ export type Period = {
 };
 export type Failure = { status: number; code: string };
 export type Task = 'signIn' | 'changePassword' | 'find' | 'register' | 'activate' | 'load' | 'sell' | 'charge' | 'openCash' | 'closeCash'
-  | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode';
+  | 'createPromotion' | 'endPromotion' | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode';
+
+export type PlanCode = 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual';
+export const planNames: Record<PlanCode, string> = {
+  daily: 'Diario', traveler: 'Viajero (3 días por semana)', monthly: 'Mensual', quarterly: 'Trimestral', annual: 'Anual'
+};
+export type Promotion = {
+  id: string; name: string; plan: PlanCode; priceCentimos: number; startDate: string; endDate: string;
+  condition: string | null; status: 'scheduled' | 'active';
+};
 
 /** Reads soles typed by staff. Works on digits, never on floating-point amounts. */
 export function parseSoles(text: string): number | null {
@@ -33,6 +42,7 @@ const conflicts: Partial<Record<Task, string>> = {
   register: 'Este DNI ya está registrado. Busca al socio.',
   activate: 'No se creó el código. Es posible que el socio ya tenga contraseña.',
   sell: 'No se vendió. El precio o los planes del socio cambiaron. Busca al socio otra vez.',
+  endPromotion: 'Esta promoción ya había terminado.',
   charge: 'No se registró el cobro. Revisa que la caja de hoy esté abierta y sin contar, que el monto no supere la deuda y que el número de operación no se haya usado.',
   openCash: 'No se abrió la caja. La de hoy ya existe, o falta cerrar la de un día anterior.',
   closeCash: 'No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.',
@@ -49,6 +59,8 @@ export function explain(task: Task, failure: Failure | null): string {
       : 'El servidor no respondió. Revisa la conexión y los datos antes de intentarlo otra vez.';
   }
   const { status, code } = failure;
+  if (code === 'promotion_unavailable') return 'No se vendió. Esta promoción ya no se puede usar hoy. Busca al socio otra vez y elige otro precio.';
+  if (code === 'promotion_not_cheaper') return 'El precio de la promoción debe ser menor que el precio actual del plan.';
   if (code === 'use_original_dni') return 'No hay foto para comparar. Busca al socio por DNI y pide su DNI original.';
   if (code === 'qr_unavailable') return task === 'entryQr' ? 'El ingreso con QR no está disponible. Muestra tu DNI original en recepción.' : 'El ingreso con QR no está disponible. Busca al socio por DNI y pide su DNI original.';
   if (code === 'photo_storage_unavailable') return 'Guardar fotos no está disponible. El socio puede entrar con su DNI original.';

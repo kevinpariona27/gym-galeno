@@ -3,6 +3,8 @@ import { api, failureOf, useTask } from './api.js';
 import { ScanEntry } from './entry-scan.js';
 import ReceptionCash from './reception-cash.js';
 import { MemberPanel, RegisterMember, type Member } from './reception-member.js';
+import ReceptionPromotions from './reception-promotions.js';
+import type { Promotion } from './reception-utils.js';
 import './reception.css';
 
 type Access = 'checking' | 'unreachable' | 'signedOut' | 'mustChange' | 'denied' | 'ready';
@@ -63,13 +65,17 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
   const [unknownDni, setUnknownDni] = useState('');
   const [scanning, setScanning] = useState(false);
   const { busy, error, run } = useTask('find', onSignedOut);
+  const [offers, setOffers] = useState<{ canManage: boolean; promotions: Promotion[] }>({ canManage: false, promotions: [] });
+  const loading = useTask('load', onSignedOut);
+  const loadOffers = () => void loading.run(async () => setOffers(await api('GET', '/promotions')));
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => { input.current?.focus(); loadOffers(); }, []);
 
   const clear = () => { setMember(null); setUnknownDni(''); setScanning(false); };
   const find = (event: FormEvent) => {
     event.preventDefault();
     clear();
+    loadOffers();
     void run(async () => {
       try { setMember(await api<Member>('POST', '/members/lookups', { dni })); }
       catch (caught) {
@@ -90,11 +96,14 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
       </div>
     </form>
     {error && <p className="alert" role="alert">{error}</p>}
+    {loading.error && <p className="alert" role="alert">No se cargaron las promociones. {loading.error} <button type="button" className="secondary" onClick={loadOffers}>Cargar otra vez</button></p>}
     {scanning && <ScanEntry onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}
-    {member && <MemberPanel key={member.id} member={member} onSignedOut={onSignedOut} />}
+    {member && <MemberPanel key={member.id} member={member}
+      promotions={offers.promotions.filter(item => item.status === 'active')} onSignedOut={onSignedOut} />}
     <ReceptionCash onSignedOut={onSignedOut} />
+    {offers.canManage && <ReceptionPromotions promotions={offers.promotions} onChanged={loadOffers} onSignedOut={onSignedOut} />}
   </>;
 }
 

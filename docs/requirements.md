@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.17 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.18 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -104,9 +104,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B94 | Confirmed scope; roles derived from existing rules | The API supports the staff screens with exact-DNI member lookup, staff and trainer lists, one membership's payments, sign-out and member photo upload. Access follows existing duties: Admin and Reception look up members and set photos (B46, B53, B79) and list trainers (B68); only Admin lists staff (B26, B30) and a membership's payments (B12); every account signs out its own session | "Sí, seguí" (answer to "¿Sigo con las operaciones que le faltan a recepción en la API?") |
 | B95 | Confirmed | Every screen for members and staff is in Spanish. Code, specs, API messages and commits stay in English | "Sí, a español" (answer to "¿Paso los textos de las pantallas a español o los dejo en inglés?") |
 | B96 | Confirmed | The pilot gym is Gym Galeno, in Ayacucho; screens show that name. Its logo and contact details are used only once the user supplies or approves them | "esta es la pagina del gym" (with https://www.facebook.com/gimnasio.galeno) |
+| B97 | Confirmed | The administrator creates promotions with their own price and dates; Reception only picks one when selling | "Sí, agregalas" (answer to "¿El sistema tiene que manejar promociones por fechas […]? […] el administrador crearía la promo con su precio y sus fechas, y recepción solo la elegiría al vender") |
 
 ## Revision history
 
+- v0.18 adds B97/P09/A80–A83: promotions by date. P09 holds the details the user has not decided.
 - v0.17 adds B95–B96/A78–A79: screens in Spanish, under the name Gym Galeno.
 - v0.16 adds B94/A73–A77: member lookup, staff and trainer lists, membership payments, sign-out and photo upload for staff screens. Roles follow existing rules.
 
@@ -170,6 +172,7 @@ The source's freezing feature is superseded by B14. Its sub-100 ms, sub-second a
 | P06 | Keep QR payloads free of DNI and personal data; validate access on the server |
 | P07 | Use expiring, single-use activation/recovery credentials; never expose existing passwords |
 | P08 | Invalidate previous sessions after credential recovery |
+| P09 | Promotion defaults for B97: one plan per promotion; inclusive Lima first and last dates, judged on the day of the sale; fixed price above zero and below the plan's current price; optional condition that staff check by eye, because products are not sold here; valid for sales and renewals; never combined with fixed or manual discounts; not edited, only ended early by the administrator; sold memberships keep their price. The 15% manual cap (B32) does not apply to promotions |
 
 ## Acceptance scenarios
 
@@ -256,6 +259,10 @@ All amounts below are illustrative, not configured plan prices.
 | A77 | B35, B46, B53, B94 | Admin or Reception uploads a JPEG or PNG of at most 2 MiB (technical limit) and the next QR check shows it. Mismatched content, oversize files, unknown members and other roles store nothing; replacement removes the member's previous object and each change is attributed. |
 | A78 | B95 | Member, reception and dashboard screens show Spanish labels, messages, plan names, statuses and dates, and declare Spanish as the page language; API codes are never shown as text. |
 | A79 | B96 | Every screen, page title and the installed app show the name Gym Galeno. |
+| A80 | B97, P09 | Administrator creates a Monthly promotion at S/55 with first and last dates. Public, members, Trainer and Reception cannot create or end one; Trainer and members cannot list them. A zero price, a price not below the plan's, reversed dates and a past last date are rejected without creating anything |
+| A81 | B97, P09 | Reception sells or renews Monthly with that promotion on its first or last date: the total is S/55, no percentage discount applies and the membership names the promotion |
+| A82 | B97, P09, B32 | A promotion that has not started, has passed, was ended, belongs to another plan, is unknown or is no longer cheaper than the plan is refused; so is combining one with a manual discount. No membership is created |
+| A83 | B97, P09, P01 | Ending a promotion stops new sales at once and leaves the price and promotion name of sold memberships unchanged; ending it twice conflicts |
 
 ## Verification contract
 

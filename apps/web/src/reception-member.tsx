@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, failureOf, uncertain, useTask } from './api.js';
-import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, solesInput, type Period, type Task } from './reception-utils.js';
+import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, planNames, solesInput,
+  type Period, type PlanCode, type Promotion, type Task } from './reception-utils.js';
 import { EntryPhoto } from './entry-photo.js';
 import { DniEntry } from './entry-scan.js';
 import { day, moment } from './dates.js';
@@ -11,18 +12,14 @@ export type Member = {
   id: string; dni: string; name: string; phone: string; email: string | null;
   emergencyContact: Contact; activated: boolean; hasPhoto: boolean;
 };
-type PlanCode = 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual';
 type Plan = { code: PlanCode; priceCentimos: number };
-type Membership = Period & { plan: PlanCode; totalCentimos: number; paymentDeadline: string; overdue: boolean };
+type Membership = Period & { plan: PlanCode; promotionName?: string; totalCentimos: number; paymentDeadline: string; overdue: boolean };
 type Balance = { outstandingCentimos: number; overdueCentimos: number; memberships: Membership[] };
 type Method = 'cash' | 'yape' | 'plin';
 type Result = { kind: 'done' | 'failed'; text: string };
 type Payment = { periodId: string; amountCentimos: number; balanceBefore: number };
 type Attempt = (task: Task, action: () => Promise<string>, payment?: Payment) => Promise<void>;
 
-const planNames: Record<PlanCode, string> = {
-  daily: 'Diario', traveler: 'Viajero (3 días por semana)', monthly: 'Mensual', quarterly: 'Trimestral', annual: 'Anual'
-};
 const methodNames: Record<Method, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' };
 const statusNames: Record<Period['status'], string> = { active: 'Vigente', scheduled: 'Programado', expired: 'Vencido', cancelled: 'Cancelado' };
 
@@ -86,20 +83,22 @@ function Activation({ member, onSignedOut }: { member: Member; onSignedOut: () =
   </form>;
 }
 
-function Sell({ plans, periods, busy, memberId, attempt }: {
-  plans: Plan[]; periods: Membership[]; busy: boolean; memberId: string; attempt: Attempt;
+function Sell({ plans, promotions, periods, busy, memberId, attempt }: {
+  plans: Plan[]; promotions: Promotion[]; periods: Membership[]; busy: boolean; memberId: string; attempt: Attempt;
 }) {
   const today = limaDate();
   const continues = currentPeriodEnd(periods);
-  const [plan, setPlan] = useState<PlanCode>('monthly');
+  // A plan code or a promotion id. If a chosen promotion ends, nothing stays selected, so it never sells at another price.
+  const [choice, setChoice] = useState<string>('monthly');
+  const promotion = promotions.find(item => item.id === choice);
   const [start, setStart] = useState(today);
   const [deadline, setDeadline] = useState(today);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void attempt('sell', async () => {
       const sold = await api<Membership>('POST', `/members/${encodeURIComponent(memberId)}/memberships${continues ? '/renewals' : ''}`,
-        { plan, paymentDeadline: deadline, ...(continues ? {} : { startDate: start }) });
-      return `Plan vendido: ${planNames[sold.plan]}, ${money(sold.totalCentimos)}, desde el ${day(sold.startDate)}.`;
+        { ...(promotion ? { plan: promotion.plan, promotionId: promotion.id } : { plan: choice }), paymentDeadline: deadline, ...(continues ? {} : { startDate: start }) });
+      return `Plan vendido: ${planNames[sold.plan]}${sold.promotionName ? `, promoción ${sold.promotionName}` : ''}, ${money(sold.totalCentimos)}, desde el ${day(sold.startDate)}.`;
     });
   };
   return <form onSubmit={submit}>
@@ -107,8 +106,14 @@ function Sell({ plans, periods, busy, memberId, attempt }: {
     <fieldset className="rx-plans">
       <legend>Plan</legend>
       {plans.map(item => <label key={item.code}>
-        <input type="radio" name="plan" value={item.code} checked={plan === item.code} onChange={() => setPlan(item.code)} />
+        <input type="radio" name="plan" value={item.code} required checked={choice === item.code} onChange={() => setChoice(item.code)} />
         <span>{planNames[item.code]}</span><strong>{money(item.priceCentimos)}</strong>
+      </label>)}
+      {promotions.length > 0 && <p className="rx-promotions">Promociones de hoy</p>}
+      {promotions.map(item => <label key={item.id}>
+        <input type="radio" name="plan" value={item.id} required checked={choice === item.id} onChange={() => setChoice(item.id)} />
+        <span>{item.name}<small>{planNames[item.plan]}, hasta el {day(item.endDate)}</small>
+          {item.condition && <small>Requisito: {item.condition}</small>}</span><strong>{money(item.priceCentimos)}</strong>
       </label>)}
     </fieldset>
     {continues && <p>Empieza el {day(continues)}, cuando termina el plan anterior.</p>}
@@ -178,7 +183,7 @@ function periodDebt(period: Membership) {
   return period.status === 'cancelled' ? 'Sin deuda' : 'Pagado';
 }
 
-export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedOut: () => void }) {
+export function MemberPanel({ member, promotions, onSignedOut }: { member: Member; promotions: Promotion[]; onSignedOut: () => void }) {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -246,11 +251,11 @@ export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedO
         {!balance ? loading.busy && <p role="status">Cargando planes y saldo…</p> : <>
           {balance.memberships.length === 0 ? <p>Todavía no tiene planes. Véndele el primero aquí.</p>
             : <ul className="rx-periods">{[...balance.memberships].reverse().map(period => <li key={period.id} data-status={period.status}>
-              <div><strong>{planNames[period.plan]}</strong><p>Del {day(period.startDate)} al {day(period.endDateExclusive)}</p></div>
+              <div><strong>{planNames[period.plan]}</strong>{period.promotionName && <p>Promoción: {period.promotionName}</p>}<p>Del {day(period.startDate)} al {day(period.endDateExclusive)}</p></div>
               <div><span>{statusNames[period.status]}</span>
                 <p className={period.overdue ? 'rx-problem' : undefined}>{periodDebt(period)}</p></div>
             </li>)}</ul>}
-          <Sell plans={plans} periods={balance.memberships} busy={busy} memberId={member.id} attempt={attempt} />
+          <Sell plans={plans} promotions={promotions} periods={balance.memberships} busy={busy} memberId={member.id} attempt={attempt} />
         </>}
       </div>
       <div className="rx-till" data-owes={(balance?.outstandingCentimos ?? 0) > 0}>

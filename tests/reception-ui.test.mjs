@@ -42,3 +42,10 @@ test('a payment with no answer asks staff to check the balance before charging a
   assert.match(explain('sell', { status: 403, code: 'forbidden' }), /no tiene permiso/i);
   assert.match(explain('sell', { status: 500, code: 'internal_error' }), /500/);
 });
+
+test('B97 refused promotions say what to do next', () => {
+  assert.match(explain('sell', { status: 409, code: 'promotion_unavailable' }), /promoción ya no se puede usar/i);
+  assert.match(explain('createPromotion', { status: 409, code: 'promotion_not_cheaper' }), /menor que el precio actual/i);
+  assert.match(explain('endPromotion', { status: 409, code: 'conflict' }), /ya había terminado/i);
+  assert.match(explain('sell', { status: 409, code: 'conflict' }), /precio o los planes/i);
+});
