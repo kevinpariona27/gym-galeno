@@ -11,6 +11,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | List staff accounts | C | N | N | N | B26, B30, B94; `listStaff`; no DNI or credentials |
 | List trainers for assignment | C | C | N | N | B68, B94; `listTrainers`; identifier and name only |
 | Authorize assisted staff recovery | C | N | N | N | B30, B51; sole-admin recovery is operator CLI (B50) |
+| Deactivate or reactivate a staff account | C: never their own | N | N | N | B106, P11; `deactivateStaff`, `reactivateStaff` |
 | Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
 | End the presented session | C: own | C: own | C: own | C: own | B23, B26, B94; `signOut` |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |

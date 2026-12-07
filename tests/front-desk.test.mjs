@@ -96,11 +96,11 @@ test('A74 staff and trainer lists expose only role-appropriate fields', async t 
   const staff = await call('GET', '/staff', 'admin');
   assert.equal(staff.status, 200);
   assert.deepEqual(staff.json, { staff: [
-    { id: 'pending', name: 'Ana Trainer', email: 'pending@example.test', role: 'Trainer', activated: false },
-    { id: 'gated', name: 'Gina Gated', email: 'gated@example.test', role: 'Admin', activated: true },
-    { id: 'reception', name: 'Rita Reception', email: 'reception@example.test', role: 'Reception', activated: true },
-    { id: 'trainer', name: 'Tom Trainer', email: 'trainer@example.test', role: 'Trainer', activated: true },
-    { id: 'admin', name: 'Zoe Admin', email: 'admin@example.test', role: 'Admin', activated: true }
+    { id: 'pending', name: 'Ana Trainer', email: 'pending@example.test', role: 'Trainer', activated: false, deactivated: false },
+    { id: 'gated', name: 'Gina Gated', email: 'gated@example.test', role: 'Admin', activated: true, deactivated: false },
+    { id: 'reception', name: 'Rita Reception', email: 'reception@example.test', role: 'Reception', activated: true, deactivated: false },
+    { id: 'trainer', name: 'Tom Trainer', email: 'trainer@example.test', role: 'Trainer', activated: true, deactivated: false },
+    { id: 'admin', name: 'Zoe Admin', email: 'admin@example.test', role: 'Admin', activated: true, deactivated: false }
   ] });
   for (const actor of ['admin', 'reception']) {
     const trainers = await call('GET', '/trainers', actor);

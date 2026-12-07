@@ -20,6 +20,7 @@ import { registerWorkoutSessions } from './workout-sessions.js';
 import { registerWorkoutHistory } from './workout-history.js';
 import { registerStaffDashboards } from './staff-dashboards.js';
 import { registerFrontDesk } from './front-desk.js';
+import { notDeactivated, registerStaffDeactivation } from './staff-deactivation.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
 type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -126,8 +127,9 @@ app.post('/api/v1/staff/:staffId/assisted-recovery', async c => {
   if (!parsed.success) return c.json(failure('invalid_request', 'Invalid request.'), 400);
   const db = c.env.DB;
   const targetId = c.req.param('staffId');
-  const target = await db.prepare("SELECT id, dni, role, password_hash, (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) AS admins FROM staff WHERE id = ?").bind(targetId).first<{ id: string; dni: string; role: string; password_hash: string | null; admins: number }>();
+  const target = await db.prepare("SELECT id, dni, role, password_hash, EXISTS (SELECT 1 FROM staff_deactivations WHERE staff_id = staff.id) AS deactivated, (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) AS admins FROM staff WHERE id = ?").bind(targetId).first<{ id: string; dni: string; role: string; password_hash: string | null; deactivated: number; admins: number }>();
   if (!target || target.dni !== parsed.data.observedDni) return c.json(failure('identity_mismatch', 'Identity verification failed.'), 403);
+  if (target.deactivated) return c.json(failure('staff_deactivated', 'Reactivate the account first.'), 409);
   if (target.role === 'Admin' && target.password_hash && target.admins <= 1) return c.json(failure('operator_required', 'Operator recovery required.'), 403);
   const selector = encode(crypto.getRandomValues(new Uint8Array(16)));
   const secret = encode(crypto.getRandomValues(new Uint8Array(32)));
@@ -135,7 +137,7 @@ app.post('/api/v1/staff/:staffId/assisted-recovery', async c => {
   const expires = now + 1800000;
   const auditId = crypto.randomUUID();
   const result = await db.batch([
-    db.prepare("INSERT INTO staff_recovery (selector,staff_id,secret_hash,expires_at,consumed) SELECT ?,target.id,?,?,0 FROM staff AS target WHERE target.id = ? AND target.dni = ? AND NOT (target.role = 'Admin' AND target.password_hash IS NOT NULL AND (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) <= 1) AND EXISTS (SELECT 1 FROM staff_sessions JOIN staff AS issuer ON issuer.id = staff_sessions.staff_id WHERE staff_sessions.token_hash = ? AND staff_sessions.staff_id = ? AND staff_sessions.expires_at > ? AND issuer.role = 'Admin' AND issuer.must_change_password = 0 AND issuer.password_hash = ?)").bind(selector, await digest(secret), expires, targetId, parsed.data.observedDni, actor.sessionHash, actor.id, now, actor.password_hash),
+    db.prepare("INSERT INTO staff_recovery (selector,staff_id,secret_hash,expires_at,consumed) SELECT ?,target.id,?,?,0 FROM staff AS target WHERE target.id = ? AND target.dni = ? AND " + notDeactivated('target.id') + " AND NOT (target.role = 'Admin' AND target.password_hash IS NOT NULL AND (SELECT count(*) FROM staff WHERE role = 'Admin' AND password_hash IS NOT NULL) <= 1) AND EXISTS (SELECT 1 FROM staff_sessions JOIN staff AS issuer ON issuer.id = staff_sessions.staff_id WHERE staff_sessions.token_hash = ? AND staff_sessions.staff_id = ? AND staff_sessions.expires_at > ? AND issuer.role = 'Admin' AND issuer.must_change_password = 0 AND issuer.password_hash = ?)").bind(selector, await digest(secret), expires, targetId, parsed.data.observedDni, actor.sessionHash, actor.id, now, actor.password_hash),
     db.prepare('UPDATE staff_recovery SET consumed = 1 WHERE staff_id = ? AND selector <> ? AND EXISTS (SELECT 1 FROM staff_recovery WHERE selector = ?)').bind(targetId, selector, selector),
     db.prepare("INSERT INTO identity_audit (id,actor_id,target_id,action,created_at) SELECT ?,?,?,'staff_recovery_issue',? WHERE EXISTS (SELECT 1 FROM staff_recovery WHERE selector = ?)").bind(auditId, actor.id, targetId, now, selector)
   ]);
@@ -170,7 +172,7 @@ app.post('/api/v1/recovery/completions', async c => {
   const result = await db.batch([
     db.prepare(`
       UPDATE staff SET password_salt = ?, password_hash = ?, must_change_password = 0
-      WHERE id = ? AND EXISTS (
+      WHERE id = ? AND ${notDeactivated('staff.id')} AND EXISTS (
         SELECT 1 FROM staff_recovery AS recovery
         LEFT JOIN staff_recovery_email AS mail ON mail.selector = recovery.selector
         WHERE recovery.selector = ? AND recovery.staff_id = ? AND recovery.secret_hash = ?
@@ -251,6 +253,7 @@ registerWorkoutSessions(app, authenticate, clock);
 registerWorkoutHistory(app, authenticate, clock);
 registerStaffDashboards(app, authenticate, clock);
 registerFrontDesk(app, authenticate, clock);
+registerStaffDeactivation(app, clock);
 return app;
 }
 const app = createStaffIdentityApp();

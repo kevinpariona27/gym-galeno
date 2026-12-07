@@ -85,6 +85,39 @@ paths:
                     items: { $ref: '#/components/schemas/StaffSummary' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /staff/{staffId}/deactivation:
+    parameters:
+      - { $ref: '#/components/parameters/StaffId' }
+    post:
+      operationId: deactivateStaff
+      summary: Close a staff account
+      description: >-
+        In one step removes the password, ends every session, cancels pending recovery keys and leaves the trainer's
+        members without a trainer. The account and everything it recorded remain. An administrator cannot close their
+        own account, so one working administrator always remains.
+      x-authorization: { roles: [Admin], scope: 'Any other staff account' }
+      x-traceability: { rules: [B26, B30, B106], acceptance: [A94, A95] }
+      responses:
+        '204': { description: Account closed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Own account (own_account), or already closed (conflict); nothing changed.' }
+  /staff/{staffId}/reactivation:
+    parameters:
+      - { $ref: '#/components/parameters/StaffId' }
+    post:
+      operationId: reactivateStaff
+      summary: Reopen a closed staff account
+      description: The account returns without a password. The person needs a new in-person access key (B51). Former trainer assignments do not return.
+      x-authorization: { roles: [Admin], scope: 'Any closed staff account' }
+      x-traceability: { rules: [B51, B106, P11], acceptance: [A94, A95] }
+      responses:
+        '204': { description: 'Account open again, without a password.' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: The account was not closed; nothing changed. }
   /trainers:
     get:
       operationId: listTrainers
@@ -93,7 +126,7 @@ paths:
       x-traceability: { rules: [B68, B94], acceptance: [A74] }
       responses:
         '200':
-          description: Trainers ordered by name.
+          description: Trainers with an open account, ordered by name.
           content:
             application/json:
               schema:
@@ -156,6 +189,12 @@ paths:
 components:
   securitySchemes:
     sessionCookie: { type: apiKey, in: cookie, name: session }
+  parameters:
+    StaffId:
+      name: staffId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1 }
   responses:
     Invalid: { description: Invalid request; nothing changed. }
     Unauthenticated: { description: No active staff session. }
@@ -185,13 +224,14 @@ components:
     StaffSummary:
       type: object
       additionalProperties: false
-      required: [id, name, email, role, activated]
+      required: [id, name, email, role, activated, deactivated]
       properties:
         id: { type: string }
         name: { type: string }
         email: { type: string }
         role: { enum: [Admin, Reception, Trainer] }
         activated: { type: boolean, description: The account has a password. }
+        deactivated: { type: boolean, description: The account is closed until an administrator reopens it. }
     Payment:
       type: object
       additionalProperties: false

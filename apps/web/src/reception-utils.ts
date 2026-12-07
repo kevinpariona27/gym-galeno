@@ -5,7 +5,7 @@ export type Period = {
 export type Failure = { status: number; code: string };
 export type Task = 'signIn' | 'changePassword' | 'find' | 'register' | 'activate' | 'load' | 'sell' | 'charge' | 'openCash' | 'closeCash'
   | 'createPromotion' | 'endPromotion' | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode'
-  | 'createStaff' | 'staffAccess' | 'newPassword' | 'cancelPlan' | 'reversePayment'
+  | 'createStaff' | 'staffAccess' | 'deactivateStaff' | 'reactivateStaff' | 'newPassword' | 'cancelPlan' | 'reversePayment'
   | 'assignTrainer' | 'saveExercise' | 'saveTemplate' | 'loadTraining' | 'saveRoutine' | 'saveWorkout';
 
 export type Method = 'cash' | 'yape' | 'plin';
@@ -70,6 +70,8 @@ const conflicts: Partial<Record<Task, string>> = {
   cancelPlan: 'No se canceló. Este plan ya estaba cancelado.',
   reversePayment: 'No se anuló. El cobro ya estaba anulado, o la caja de ese día está contada y falta cerrarla.',
   createStaff: 'No se creó la cuenta porque tu sesión cambió. Inicia sesión otra vez.',
+  deactivateStaff: 'No se desactivó porque la cuenta ya había cambiado. La lista ya está actualizada.',
+  reactivateStaff: 'No se reactivó porque la cuenta ya había cambiado. La lista ya está actualizada.',
   staffAccess: 'No se creó el QR porque la cuenta o tu sesión cambió. Recarga la página.',
   openCash: 'No se abrió la caja. La de hoy ya existe, o falta cerrar la de un día anterior.',
   closeCash: 'No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.',
@@ -99,6 +101,8 @@ export function explain(task: Task, failure: Failure | null): string {
   if (code === 'promotion_not_cheaper') return 'El precio de la promoción debe ser menor que el precio actual del plan.';
   if (code === 'duplicate_email') return 'Ya hay una cuenta con este correo.';
   if (code === 'identity_mismatch') return 'El DNI no coincide con el de esta cuenta. Revisa el número y que sea la persona correcta.';
+  if (code === 'own_account') return 'No puedes desactivar tu propia cuenta. Debe hacerlo otra persona de administración.';
+  if (code === 'staff_deactivated') return 'Esta cuenta está desactivada. Reactívala antes de dar acceso.';
   if (code === 'operator_required') return 'Es la única cuenta de administración con contraseña. Solo puede recuperarla quien opera el sistema.';
   if (code === 'invalid_recovery') return 'Este enlace ya se usó o venció. Pide otro a administración.';
   if (code === 'use_original_dni') return 'No hay foto para comparar. Busca al socio por DNI y pide su DNI original.';

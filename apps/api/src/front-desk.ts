@@ -3,6 +3,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from './index.js';
 import { allowedStaff, memberIssuer } from './member-onboarding.js';
+import { notDeactivated } from './staff-deactivation.js';
 
 const failure = (code: string, message: string) => ({ code, message });
 const invalid = failure('invalid_request', 'Invalid request.');
@@ -70,13 +71,16 @@ export function registerFrontDesk(app: Hono<AppEnv>, authenticate: MiddlewareHan
   // The app already authenticates every /staff path.
   app.get('/api/v1/staff', adminOnly, async c => {
     const { results } = await c.env.DB.prepare(`
-      SELECT id, name, email, role, password_hash IS NOT NULL AS activated FROM staff ORDER BY name, id`)
-      .all<{ id: string; name: string; email: string; role: string; activated: number }>();
-    return c.json({ staff: results.map(row => ({ ...row, activated: row.activated === 1 })) }, 200);
+      SELECT id, name, email, role, password_hash IS NOT NULL AS activated,
+        EXISTS (SELECT 1 FROM staff_deactivations WHERE staff_id = staff.id) AS deactivated
+      FROM staff ORDER BY name, id`)
+      .all<{ id: string; name: string; email: string; role: string; activated: number; deactivated: number }>();
+    return c.json({ staff: results.map(row => ({ ...row, activated: row.activated === 1, deactivated: row.deactivated === 1 })) }, 200);
   });
 
   app.get('/api/v1/trainers', authenticate, allowedStaff, async c => {
-    const { results } = await c.env.DB.prepare("SELECT id, name FROM staff WHERE role = 'Trainer' ORDER BY name, id")
+    const { results } = await c.env.DB.prepare(`SELECT id, name FROM staff
+      WHERE role = 'Trainer' AND ${notDeactivated('staff.id')} ORDER BY name, id`)
       .all<{ id: string; name: string }>();
     return c.json({ trainers: results }, 200);
   });

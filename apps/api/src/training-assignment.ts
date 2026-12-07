@@ -1,6 +1,7 @@
 import { type Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { type AppEnv } from './index.js';
+import { notDeactivated } from './staff-deactivation.js';
 
 const failure = (code: string, message: string) => ({ code, message });
 const input = z.strictObject({ trainerId: z.string().min(1).nullable(), expectedRevision: z.number().int().min(0).safe() });
@@ -46,7 +47,7 @@ export function registerTrainingAssignment(app: Hono<AppEnv>, authenticate: Midd
       LEFT JOIN member_trainer_assignments AS a ON a.member_id = m.id
       WHERE m.id = ? AND COALESCE(r.revision, CASE WHEN a.staff_id IS NULL THEN 0 ELSE 1 END) = ?
       AND ? < 9007199254740991
-      AND (? IS NULL OR EXISTS (SELECT 1 FROM staff WHERE id = ? AND role = 'Trainer'))
+      AND (? IS NULL OR EXISTS (SELECT 1 FROM staff WHERE id = ? AND role = 'Trainer' AND ${notDeactivated('staff.id')}))
       AND EXISTS (SELECT 1 FROM staff_sessions AS s JOIN staff AS actor ON actor.id = s.staff_id
         WHERE s.token_hash = ? AND s.staff_id = ? AND s.expires_at > ? AND actor.role = ?
         AND actor.role IN ('Admin','Reception') AND actor.must_change_password = 0
@@ -67,7 +68,7 @@ export function registerTrainingAssignment(app: Hono<AppEnv>, authenticate: Midd
       const member = await db.prepare('SELECT id FROM members WHERE id = ?').bind(memberId).first();
       if (!member) return c.json(failure('not_found', 'Not found.'), 404);
       if (trainerId !== null) {
-        const trainer = await db.prepare("SELECT id FROM staff WHERE id = ? AND role = 'Trainer'")
+        const trainer = await db.prepare(`SELECT id FROM staff WHERE id = ? AND role = 'Trainer' AND ${notDeactivated('staff.id')}`)
           .bind(trainerId).first();
         if (!trainer) return c.json(failure('not_found', 'Not found.'), 404);
       }
