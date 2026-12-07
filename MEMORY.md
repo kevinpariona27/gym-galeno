@@ -40,7 +40,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Remaining (real-world actions, not design decisions)
 
-0. GitHub repository required by the professor (B78): not created yet; needs user authorization to create and push.
+0. GitHub repository required by the professor (B78): private repository `kevinpariona27/gym-galeno`, created 2026-12-07 with the user's authorization; `main` holds all the work. The professor is not invited yet. Later pushes still need authorization.
 1. Legal validation of consent, retention and medical data (B44, B73).
 2. Accounts: Resend + sender domain, external backup provider, Cloudflare access.
 3. Explicit approval for any paid resource, deploy or production data change.
