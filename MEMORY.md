@@ -2,9 +2,10 @@
 
 Short, current snapshot for anyone (human or agent) resuming work. Update it at the end of each session; details live in `docs/`.
 
-## Current state (2026-12-05)
+## Current state (2026-12-06)
 
 - Phase: **U1 complete; U2–U7 implemented locally**. The requirements document remains the policy source; B77 requires DNI at first-admin/bootstrap and staff creation. A46 now aligns with existing B48: the fifth failed activation attempt locks the code.
+- Latest work on `feature/synthetic-checkin-benchmark` (2026-12-06): (1) PBKDF2 lowered to 100,000 iterations because deployed Workers reject more, and derivation faults now return 500 instead of "invalid credentials"; login CPU on the Free plan is unmeasured. (2) B94/A73–A77 [front-desk API](docs/api/front-desk.openapi.yaml): member lookup by DNI, staff and trainer lists, membership payments, sign-out and photo upload. Serial 105/105 and independent checks passed. Staff screens for these and for registration, sales, payments, cash and entry do not exist yet; trainers have no way to list their assigned members. (3) `/reception` screen: staff sign-in and forced password change, find or register by DNI, app access code, sell or renew, charge (cash, Yape, Plin), open and close daily cash. Tried in a browser with synthetic data, including a lost answer while charging. Not in it: check-in and QR scanning, photo upload, Admin discounts, cancellations and reversals. No API reads whether cash is open, and `/staff` asks to sign in again even with a live session.
 - Current branch `feature/synthetic-checkin-benchmark`: [U8 local benchmark](docs/synthetic-checkin-benchmark.md), `769697c`. Three independent Miniflare runs consumed 500 synthetic members and five logical staff lanes each, with 1,500 distinct run-scoped verified check-ins and zero errors. Mixed local p95 51.58–55.84 ms; B72 server-only latency and Cloudflare capacity remain unverified. Serial 98/98, local build/docs, independent methodology and smoke checks passed.
 - U8 dashboards branch `feature/staff-dashboards-local`: [U8 dashboard evidence](odd/tasks/staff-dashboards-local.md), contract `15574cf`, implementation `a0b2f56`. Three role-specific local API snapshots and `/staff` UI verified with 96 serial tests, 13 independent probes and Chromium against synthetic D1. Admin finance is withheld whenever a cash session is open. No B72 benchmark or production claim.
 - U8 restore branch `feature/synthetic-restore-drill`: first U8 slice, [isolated synthetic D1/R2 restore](docs/synthetic-restore-drill.md), implemented in `508ab69`. An independent destination retained five linked D1 records and the synthetic R2 PNG, bytes and ownership metadata. All 92 serial tests and documentation checks passed. No external copy, schedule, production retention or real data.
@@ -39,13 +40,14 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Remaining (real-world actions, not design decisions)
 
+0. GitHub repository required by the professor (B78): not created yet; needs user authorization to create and push.
 1. Legal validation of consent, retention and medical data (B44, B73).
 2. Accounts: Resend + sender domain, external backup provider, Cloudflare access.
 3. Explicit approval for any paid resource, deploy or production data change.
 
 ## Next step
 
-U8 local readiness is partial: the synthetic restore drill, role dashboards and local check-in benchmark are complete. Privacy readiness evidence and the academic Word report remain; B72 still requires server-only timing in an authorized test environment. External accounts, legal approval, publishing and deployment remain separate. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
+U8 local readiness is partial: the synthetic restore drill, role dashboards and local check-in benchmark are complete. The [privacy readiness inventory](docs/privacy-readiness.md) identifies missing registration consent policy-version capture, unverified production controls and pending legal validation. The [academic Word draft](docs/integrative-project-draft.docx) and its [editable source](docs/integrative-project-draft.md) are available. Cover details and institutional formatting are pending; B72 still requires server-only timing in an authorized test environment. External accounts, legal approval, publishing and deployment remain separate. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
 
 ## Session log
 

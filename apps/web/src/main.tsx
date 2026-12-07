@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import StaffDashboard from './staff-dashboard.js';
+import Reception from './reception.js';
 
 type Measurement = 'weight_repetitions' | 'repetitions' | 'duration';
 type Exercise = { exerciseId: string; name: string; measurementType: Measurement };
@@ -131,4 +132,6 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')!).render(window.location.pathname === '/staff' ? <StaffDashboard /> : <App />);
+const pages: Partial<Record<string, ComponentType>> = { '/staff': StaffDashboard, '/reception': Reception };
+const Page = pages[window.location.pathname] ?? App;
+createRoot(document.getElementById('root')!).render(<Page />);

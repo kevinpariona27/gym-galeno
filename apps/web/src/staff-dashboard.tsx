@@ -66,7 +66,7 @@ export default function StaffDashboard() {
     finally { if (current === generation.current) setBusy(false); }
   }
   return <div className="staff-app">
-    <header><div className="staff-header"><span aria-hidden="true">✳</span><strong>Gym / Staff</strong></div></header>
+    <header><div className="staff-header"><span aria-hidden="true">✳</span><strong>Gym / Staff</strong><a href="/reception">Reception</a></div></header>
     <main>
       <div className="staff-intro"><p className="staff-eyebrow">STAFF DASHBOARDS</p><h1>Today's picture.</h1><p>Role-scoped figures, directly from the server.</p></div>
       {offline && <p className="staff-notice" role="status">You are offline. Dashboard figures are not available.</p>}
