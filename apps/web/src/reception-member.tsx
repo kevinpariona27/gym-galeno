@@ -10,6 +10,7 @@ import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, planName
   type Period, type PlanCode, type Promotion, type Task } from './reception-utils.js';
 import { EntryPhoto } from './entry-photo.js';
 import { DniEntry } from './entry-scan.js';
+import { MemberTrainer } from './reception-trainer.js';
 import { day, moment } from './dates.js';
 import { money } from './staff-dashboard-utils.js';
 
@@ -286,6 +287,7 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
         </Panel>}
         {/* Outside the balance, so an issued code stays visible while selling or charging. */}
         {!member.activated && <Activation member={member} onSignedOut={onSignedOut} />}
+        <MemberTrainer memberId={member.id} onSignedOut={onSignedOut} />
       </div>
     </div>
   </section>;

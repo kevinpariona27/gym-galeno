@@ -109,6 +109,36 @@ test('A74 staff and trainer lists expose only role-appropriate fields', async t 
   }
 });
 
+test('A90 a trainer lists only the members assigned to them now', async t => {
+  const { db, call, denies } = await setup(t);
+  const path = '/me/assigned-members';
+  await denies('GET', path, [null, 'member', 'admin', 'reception', 'gated']);
+  assert.deepEqual((await call('GET', path, 'trainer')).json, { trainerId: 'trainer', members: [] });
+
+  await db.prepare("UPDATE members SET name = 'Ana First' WHERE id = 'other'").run();
+  const assign = (memberId, trainerId, expectedRevision) =>
+    call('PUT', `/members/${memberId}/trainer-assignment`, 'reception', { trainerId, expectedRevision });
+  assert.equal((await assign('member', 'trainer', 0)).status, 200);
+  assert.equal((await assign('other', 'trainer', 0)).status, 200);
+  const routine = name => call('PUT', '/members/member/routine', 'trainer', { expectedActiveId: null, templateId: null, name, days: [{ day: 1, exerciseIds: [] }] });
+  const first = await routine('Old plan');
+  assert.equal(first.status, 200);
+  assert.equal((await call('PUT', '/members/member/routine', 'trainer',
+    { expectedActiveId: first.json.id, templateId: null, name: 'New plan', days: [{ day: 1, exerciseIds: [] }] })).status, 200);
+  assert.deepEqual((await call('GET', path, 'trainer')).json, { trainerId: 'trainer', members: [
+    { id: 'other', name: 'Ana First', routineName: null },
+    { id: 'member', name: 'Synthetic Member', routineName: 'New plan' }
+  ] });
+
+  assert.equal((await assign('member', 'pending', 1)).status, 200);
+  assert.equal((await assign('other', null, 1)).status, 200);
+  assert.deepEqual((await call('GET', path, 'trainer')).json, { trainerId: 'trainer', members: [] });
+
+  await db.prepare("UPDATE staff SET must_change_password = 1 WHERE id = 'trainer'").run();
+  const gated = await call('GET', path, 'trainer');
+  assert.deepEqual([gated.status, gated.json.code], [403, 'password_change_required']);
+});
+
 test('A75 sign-out ends only the presented session', async t => {
   const { call } = await setup(t);
   const cleared = /^session=; Path=\/api\/v1; Max-Age=0; Secure; HttpOnly; SameSite=Strict$/;

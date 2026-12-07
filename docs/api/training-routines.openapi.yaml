@@ -109,6 +109,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /me/assigned-members:
+    get:
+      operationId: listAssignedMembers
+      description: Members currently assigned to the authenticated trainer, ordered by name. trainerId is the caller, so a screen can tell which templates it may edit. No DNI, contact, financial or medical data.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Trainer], scope: own current assignments }
+      x-traceability: { rules: [B15, B68, B104], acceptance: [A90] }
+      responses:
+        '200':
+          description: Own assigned members.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [trainerId, members]
+                properties:
+                  trainerId: { type: string, minLength: 1 }
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, routineName]
+                      properties:
+                        id: { type: string, minLength: 1 }
+                        name: { type: string }
+                        routineName: { type: [string, 'null'], description: Null when there is no active routine. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /members/{memberId}/trainer-assignment:
     parameters: [{ $ref: '#/components/parameters/MemberId' }]
     get:

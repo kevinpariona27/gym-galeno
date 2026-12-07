@@ -82,7 +82,10 @@ export default function StaffDashboard() {
   const admin = result?.role === 'admin' ? result.data : null;
   const finance = admin?.finance.status === 'available' ? admin.finance : null;
   return <>
-    <AppBar className="max-w-5xl"><a href="/reception" className="py-2 underline-offset-8 hover:underline">Recepción</a></AppBar>
+    <AppBar className="max-w-5xl"><nav className="flex gap-5">
+      <a href="/reception" className="py-2 underline-offset-8 hover:underline">Recepción</a>
+      <a href="/trainer" className="py-2 underline-offset-8 hover:underline">Entrenamiento</a>
+    </nav></AppBar>
     <main className="mx-auto grid w-full grid-cols-1 max-w-5xl gap-5 px-5 py-8 md:px-8 md:py-12">
       <div className="mb-3">
         <h1 className="text-5xl md:text-6xl">Así va el gym</h1>

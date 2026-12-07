@@ -4,7 +4,8 @@ export type Period = {
 };
 export type Failure = { status: number; code: string };
 export type Task = 'signIn' | 'changePassword' | 'find' | 'register' | 'activate' | 'load' | 'sell' | 'charge' | 'openCash' | 'closeCash'
-  | 'createPromotion' | 'endPromotion' | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode';
+  | 'createPromotion' | 'endPromotion' | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode'
+  | 'assignTrainer' | 'saveExercise' | 'saveTemplate' | 'loadTraining' | 'saveRoutine' | 'saveWorkout';
 
 export type PlanCode = 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual';
 export const planNames: Record<PlanCode, string> = {
@@ -48,8 +49,14 @@ const conflicts: Partial<Record<Task, string>> = {
   closeCash: 'No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.',
   scan: 'No se aceptó este QR. Puede estar usado o vencido: pide un QR nuevo. Si vuelve a fallar, busca al socio por DNI y revisa su plan y su deuda.',
   enter: 'No puede entrar. No tiene un plan vigente, tiene deuda vencida, ya entró hoy o ya usó sus 3 días del plan Viajero esta semana.',
+  assignTrainer: 'No se guardó. El entrenador cambió mientras tanto: revisa quién está ahora.',
+  saveExercise: 'No se guardó porque otra persona cambió este ejercicio. La lista ya está actualizada: pulsa Editar para ver la versión nueva.',
+  saveTemplate: 'No se guardó porque esta plantilla cambió. La lista ya está actualizada: pulsa Editar para ver la versión nueva.',
+  saveRoutine: 'No se guardó porque la rutina cambió mientras la editabas. Vuelve a abrir al socio.',
+  saveWorkout: 'No se guardó porque el entrenamiento cambió o sigue en curso. Búscalo otra vez.',
   photo: 'No se guardó la foto porque los datos del socio cambiaron. Busca al socio otra vez.'
 };
+const training: Task[] = ['loadTraining', 'saveRoutine', 'saveWorkout'];
 /** Null failure means the server never answered. */
 export function explain(task: Task, failure: Failure | null): string {
   if (!failure) {
@@ -71,8 +78,10 @@ export function explain(task: Task, failure: Failure | null): string {
   if (status === 401 && code === 'invalid_credentials') return 'La contraseña temporal no es correcta.';
   if (status === 401) return 'Tu sesión terminó. Inicia sesión otra vez.';
   if (status === 429) return 'Demasiados intentos fallidos. Espera 15 minutos.';
+  if (status === 403 && training.includes(task)) return 'Este socio ya no está asignado a ti. Recarga tu lista de socios.';
   if (status === 403) return 'Tu cuenta no tiene permiso para hacer esto.';
   if (status === 404 && (task === 'scan' || task === 'enter')) return 'Esta revisión de ingreso terminó. Empieza otra vez.';
+  if (status === 404 && (task === 'saveExercise' || task === 'saveTemplate' || training.includes(task))) return 'No se encontró. Recarga la página e inténtalo otra vez.';
   if (status === 404) return task === 'closeCash' ? 'No se abrió caja en esa fecha.' : 'No se encontró. Busca al socio otra vez.';
   if (status === 409) return conflicts[task] ?? 'Los datos cambiaron. Cárgalos otra vez.';
   if (status === 400) return 'Algunos datos no son válidos. Revísalos e inténtalo otra vez.';

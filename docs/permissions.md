@@ -39,6 +39,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Look up DNI and confirm check-in after physical identity check | C | C | N | N | B47, A45; same staff confirms; QR and DNI eligibility rechecked; no public access |
 | Read entry rejection audit | C | N | N | N | B69, B70, A06; rejection records are distinct from attendance |
 | Read, set, change or clear a member's Trainer-role assignment | C | C | N | N | B68; at most one, null allowed |
+| List own assigned members | N | N | C: currently assigned | N | B15, B104; `listAssignedMembers`; identifier, name and active routine name only |
 | List and manage exercise catalog | C | N | C | N | B66, B67 |
 | Read templates | C: all | N | C: all, read-only | N | B67, B83 |
 | Create templates | C | N | C: own creator | N | B67 |

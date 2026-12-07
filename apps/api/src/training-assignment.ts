@@ -6,6 +6,16 @@ const failure = (code: string, message: string) => ({ code, message });
 const input = z.strictObject({ trainerId: z.string().min(1).nullable(), expectedRevision: z.number().int().min(0).safe() });
 
 export function registerTrainingAssignment(app: Hono<AppEnv>, authenticate: MiddlewareHandler<AppEnv>, clock: () => number) {
+  app.get('/api/v1/me/assigned-members', authenticate, async c => {
+    const actor = c.get('actor');
+    if (actor.must_change_password) return c.json(failure('password_change_required', 'Password change required.'), 403);
+    if (actor.role !== 'Trainer') return c.json(failure('forbidden', 'Access denied.'), 403);
+    const { results } = await c.env.DB.prepare(`SELECT m.id, m.name, r.name AS routineName
+      FROM member_trainer_assignments AS a JOIN members AS m ON m.id = a.member_id
+      LEFT JOIN member_training_routines AS r ON r.member_id = m.id AND r.archived_at IS NULL
+      WHERE a.staff_id = ? ORDER BY m.name, m.id`).bind(actor.id).all<{ id: string; name: string; routineName: string | null }>();
+    return c.json({ trainerId: actor.id, members: results });
+  });
   const path = '/api/v1/members/:memberId/trainer-assignment';
   app.use(path, authenticate, async (c, next) => {
     const actor = c.get('actor');

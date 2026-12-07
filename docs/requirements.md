@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.23 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.24 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -111,9 +111,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B101 | Confirmed | Basic interface components are built with shadcn | "para los componentes atomicos quiero que usemos shadcn para la implementacion de ellos" |
 | B102 | Confirmed | Free stock photos may be used while the page is under review; the gym's own photos replace them before publishing | "Sí, todas" and "si" (accepting provisional Pexels or Unsplash photos, replaced with real ones before publishing) |
 | B103 | Confirmed | Members see and type training weights in kilos | "Sí, a kilos" (answer to "¿Cambio el peso de gramos a kilos en la app del socio?") |
+| B104 | Confirmed scope; access derived from existing rules | Trainers get a screen to see their assigned members, set routines, review and correct workouts, and manage exercises and templates (B15, B36, B66, B67, B83). It needs a list of the trainer's own assigned members with identifier, name and active routine name only. Reception gets the control to choose a member's trainer (B68) | "Sí, entrenador" (answer to "¿Empiezo con las pantallas del entrenador?") |
 
 ## Revision history
 
+- v0.24 adds B104/A90–A91: trainer screens, the list of assigned members and the trainer choice at Reception. No existing access changes.
 - v0.23 adds B103/A89: training weights in kilos instead of grams.
 - v0.22 revises B100 and adds A88: the user approved the style for Reception, the member app and the dashboards, which until now waited for that review.
 - v0.21 adds B100–B102/A86–A87: the agreed visual style, shadcn components and provisional photos. A85 no longer expects empty photo frames.
@@ -280,6 +282,8 @@ All amounts below are illustrative, not configured plan prices.
 | A87 | B102, B99 | Where the public page presents photos as the gym, it says they are samples. Each provisional photo has its source recorded |
 | A88 | B100, B101 | Reception, the member app and the dashboards follow the style guide on phone and desktop without sideways page scrolling, and every action they had still works. The installed member app keeps its fonts without a connection |
 | A89 | B103, B19 | A member types 2.5 kg and sees 2.5 kg after saving and loading again, with no rounding. The API keeps whole grams, so earlier records show the same weight in kilos. An empty weight or one with more than three decimals cannot be saved |
+| A90 | B15, B68, B104 | A trainer lists only members assigned to them now, ordered by name, with identifier, name and active routine name or none. Reassigning a member moves them between lists at once. No DNI, phone, balance or medical data appears. Admin, Reception, members, the public and staff who must change their password are denied |
+| A91 | B36, B67, B68, B82, B83, B86, B104 | Reception or Admin chooses or clears a member's trainer from the member's page. The trainer then creates an exercise and a template, gives that member a routine from the template or from scratch, reorders its exercises, and sees and corrects the member's workouts. Other trainers' templates can be used but not edited. Before replacing a routine, the screen says that the old one is archived and the member starts again at Day 1 |
 
 ## Verification contract
 
