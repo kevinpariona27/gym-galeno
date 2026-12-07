@@ -35,10 +35,10 @@ test('business dates follow Lima, not the device', () => {
 });
 
 test('a payment with no answer asks staff to check the balance before charging again', () => {
-  assert.match(explain('charge', null), /check the balance/i);
-  assert.match(explain('charge', { status: 409, code: 'financial_conflict' }), /cash/i);
-  assert.match(explain('signIn', { status: 401, code: 'invalid_credentials' }), /email or password/i);
-  assert.match(explain('signIn', { status: 429, code: 'locked' }), /15 minutes/);
-  assert.match(explain('sell', { status: 403, code: 'forbidden' }), /not allowed/i);
+  assert.match(explain('charge', null), /revisa el saldo/i);
+  assert.match(explain('charge', { status: 409, code: 'financial_conflict' }), /caja/i);
+  assert.match(explain('signIn', { status: 401, code: 'invalid_credentials' }), /correo o contraseña/i);
+  assert.match(explain('signIn', { status: 429, code: 'locked' }), /15 minutos/);
+  assert.match(explain('sell', { status: 403, code: 'forbidden' }), /no tiene permiso/i);
   assert.match(explain('sell', { status: 500, code: 'internal_error' }), /500/);
 });

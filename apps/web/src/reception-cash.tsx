@@ -4,7 +4,7 @@ import { limaDate, parseSoles } from './reception-utils.js';
 import { money } from './staff-dashboard-utils.js';
 
 type Closed = { countedCentimos: number; expectedCentimos: number; differenceCentimos: number; yapeCentimos: number; plinCentimos: number };
-const amountProblem = 'Enter an amount in soles, such as 50 or 120.50.';
+const amountProblem = 'Escribe un monto en soles, como 50 o 120.50.';
 
 function OpenCash({ onSignedOut }: { onSignedOut: () => void }) {
   const [float, setFloat] = useState('');
@@ -23,13 +23,13 @@ function OpenCash({ onSignedOut }: { onSignedOut: () => void }) {
     });
   };
   return <form onSubmit={submit}>
-    <h3>Open today's cash</h3>
-    <p>Payments can be charged only while today's cash is open.</p>
-    <label>Cash in the drawer now, in soles<input inputMode="decimal" autoComplete="off" required value={float} onChange={e => setFloat(e.target.value)} /></label>
+    <h3>Abrir la caja de hoy</h3>
+    <p>Solo se puede cobrar con la caja de hoy abierta.</p>
+    <label>Efectivo en caja ahora, en soles<input inputMode="decimal" autoComplete="off" required value={float} onChange={e => setFloat(e.target.value)} /></label>
     {problem && <p className="rx-problem">{amountProblem}</p>}
     {error && <p className="alert" role="alert">{error}</p>}
-    {opened && <p className="notice" role="status">Cash opened. You can charge now.</p>}
-    <button className="secondary" disabled={busy || problem}>Open cash</button>
+    {opened && <p className="notice" role="status">Caja abierta. Ya puedes cobrar.</p>}
+    <button className="secondary" disabled={busy || problem}>Abrir caja</button>
   </form>;
 }
 
@@ -59,26 +59,26 @@ function CloseCash({ onCounted, onSignedOut }: { onCounted: () => void; onSigned
   };
   const switchTo = (next: boolean) => { setJustifying(next); setClosed(null); };
   return <form onSubmit={submit}>
-    <h3>Close cash</h3>
-    <label>Day<input type="date" required max={limaDate()} value={date} onChange={e => { setDate(e.target.value); switchTo(false); }} /></label>
+    <h3>Cerrar la caja</h3>
+    <label>Día<input type="date" required max={limaDate()} value={date} onChange={e => { setDate(e.target.value); switchTo(false); }} /></label>
     {justifying ? <>
-      <p role="status">For a saved count that differs by more than S/ 10. Explain the difference to finish closing.</p>
-      <label>Reason for the difference<input required pattern=".*\S.*" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
+      <p role="status">Para un conteo guardado que difiere en más de S/ 10. Explica la diferencia para terminar de cerrar.</p>
+      <label>Motivo de la diferencia<input required pattern=".*\S.*" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
     </> : <>
-      <p>Count all the cash in the drawer, including the opening amount. The count cannot be changed afterwards.</p>
-      <label>Cash counted, in soles<input inputMode="decimal" autoComplete="off" required value={count} onChange={e => setCount(e.target.value)} /></label>
+      <p>Cuenta todo el efectivo, incluido el monto con que abriste. Después no se puede cambiar.</p>
+      <label>Efectivo contado, en soles<input inputMode="decimal" autoComplete="off" required value={count} onChange={e => setCount(e.target.value)} /></label>
     </>}
     {problem && <p className="rx-problem">{amountProblem}</p>}
     {error && <p className="alert" role="alert">{error}</p>}
-    <button className="secondary" disabled={busy || problem}>{justifying ? 'Save reason and close' : 'Close cash'}</button>
+    <button className="secondary" disabled={busy || problem}>{justifying ? 'Guardar motivo y cerrar' : 'Cerrar caja'}</button>
     <button type="button" className="text-button" disabled={busy} onClick={() => switchTo(!justifying)}>
-      {justifying ? 'Enter a count instead' : 'Explain a saved count'}</button>
+      {justifying ? 'Volver al conteo' : 'Explicar un conteo guardado'}</button>
     {closed && <div className="rx-closing" role="status">
-      <p className="notice">Cash closed.</p>
+      <p className="notice">Caja cerrada.</p>
       <dl className="rx-closed">
-        <div><dt>Counted</dt><dd>{money(closed.countedCentimos)}</dd></div>
-        <div><dt>Expected</dt><dd>{money(closed.expectedCentimos)}</dd></div>
-        <div><dt>Difference</dt><dd>{money(closed.differenceCentimos)}</dd></div>
+        <div><dt>Contado</dt><dd>{money(closed.countedCentimos)}</dd></div>
+        <div><dt>Esperado</dt><dd>{money(closed.expectedCentimos)}</dd></div>
+        <div><dt>Diferencia</dt><dd>{money(closed.differenceCentimos)}</dd></div>
         <div><dt>Yape</dt><dd>{money(closed.yapeCentimos)}</dd></div>
         <div><dt>Plin</dt><dd>{money(closed.plinCentimos)}</dd></div>
       </dl>
@@ -90,7 +90,7 @@ export default function ReceptionCash({ onSignedOut }: { onSignedOut: () => void
   // Counting ends the day's charges, so the message that cash is open must go.
   const [counts, setCounts] = useState(0);
   return <details className="rx-cash">
-    <summary>Daily cash: open or close</summary>
+    <summary>Caja del día: abrir o cerrar</summary>
     <div className="rx-columns">
       <OpenCash key={counts} onSignedOut={onSignedOut} />
       <CloseCash onCounted={() => setCounts(counts + 1)} onSignedOut={onSignedOut} />

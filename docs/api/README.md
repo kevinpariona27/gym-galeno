@@ -15,9 +15,9 @@ Results are snapshots. Refresh the dashboard for current data. While any cash se
 
 1. With synthetic data, build the Worker (`npm run build`), migrate the existing local state directory and start `npm run dev:api -- --state-dir <existing-local-directory> --port 8787`.
 2. Build the PWA with `npm run build --workspace @gym/web` and serve it with `npm run preview --workspace @gym/web`. Open the loopback URL Vite prints. The dev/preview API proxy defaults to port 8787 (`GYM_API_PORT` overrides the port, never the host).
-3. For QR entry, set `QR_SIGNING_KEY_HEX` to at least 32 random bytes in hexadecimal before starting the API. Open `/reception` as Admin or Reception to register, sell, charge and check in members. A new member creates a password with the access code from reception, then chooses **Show entry QR**. Browsers allow the camera only on HTTPS or on this computer's loopback address.
-4. Sign in as a synthetic member with an active routine and an authorized U5 entry for today in Lima. Choose **Start or resume workout**, save sets, then finish. The member can read protected history and correct eligible records.
-5. To check offline behavior, load the built PWA once online. Disconnect: the app shell can load, but writes stay disabled and no private responses are cached. Use **Check connection** after reconnecting; no pending write is replayed.
+3. For QR entry, set `QR_SIGNING_KEY_HEX` to at least 32 random bytes in hexadecimal before starting the API. Open `/reception` as Admin or Reception to register, sell, charge and check in members. A new member creates a password with the access code from reception, then chooses **Mostrar mi QR**. Browsers allow the camera only on HTTPS or on this computer's loopback address.
+4. Sign in as a synthetic member with an active routine and an authorized U5 entry for today in Lima. Choose **Empezar o continuar entrenamiento**, save sets, then finish. The member can read protected history and correct eligible records.
+5. To check offline behavior, load the built PWA once online. Disconnect: the app shell can load, but writes stay disabled and no private responses are cached. Use **Comprobar conexión** after reconnecting; no pending write is replayed.
 
 The browser preview does not provision a Cloudflare project or supply administration screens or real member data.
 

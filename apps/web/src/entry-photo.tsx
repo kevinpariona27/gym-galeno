@@ -28,18 +28,18 @@ export function EntryPhoto({ memberId, initial, onSignedOut }: { memberId: strin
       if (!photo) { setUnreadable(true); return; }
       await api('PUT', `/members/${encodeURIComponent(memberId)}/photo`, photo);
       setSaved(true);
-      setMessage('Photo saved.');
+      setMessage('Foto guardada.');
     });
   };
   return <div className="rx-photo">
-    <label>{saved ? 'Replace entry photo' : 'Add entry photo (needed to enter with QR)'}
+    <label>{saved ? 'Cambiar foto' : 'Agregar foto (necesaria para entrar con QR)'}
       <input type="file" accept="image/*" disabled={busy} onChange={event => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (file) choose(file);
       }} /></label>
-    {busy && <p role="status">Saving photo…</p>}
+    {busy && <p role="status">Guardando foto…</p>}
     {message && <p className="notice" role="status">{message}</p>}
-    {(error || unreadable) && <p className="alert" role="alert">{error || 'This browser cannot open that file. Choose a JPEG or PNG photo.'}</p>}
+    {(error || unreadable) && <p className="alert" role="alert">{error || 'Este navegador no puede abrir ese archivo. Elige una foto JPEG o PNG.'}</p>}
   </div>;
 }

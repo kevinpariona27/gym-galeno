@@ -44,13 +44,13 @@ function Camera({ hint, onText }: { hint: string; onText: (text: string) => void
       } catch {
         if (stopped) return;
         stop();
-        setProblem('The camera did not start. Allow it in the browser, then open the scanner again. You can also find the member by DNI.');
+        setProblem('No se pudo abrir la cámara. Permítela en el navegador y abre el lector otra vez. También puedes buscar al socio por DNI.');
       }
     })();
     return stop;
   }, []);
   return problem ? <p className="alert" role="alert">{problem}</p>
-    : <><p role="status">{hint}</p><video ref={video} className="rx-camera" muted playsInline aria-label="Camera view" /></>;
+    : <><p role="status">{hint}</p><video ref={video} className="rx-camera" muted playsInline aria-label="Vista de la cámara" /></>;
 }
 
 export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSignedOut: () => void }) {
@@ -85,21 +85,21 @@ export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSig
   const error = scan.error || enter.error;
   return <section className="rx-panel rx-scan" aria-labelledby="rx-scan-title">
     <div className="section-heading">
-      <h1 id="rx-scan-title">Scan entry QR</h1>
-      <button type="button" className="secondary" onClick={onClose}>Close scanner</button>
+      <h1 id="rx-scan-title">Escanear QR de ingreso</h1>
+      <button type="button" className="secondary" onClick={onClose}>Cerrar lector</button>
     </div>
-    {entered && <p className="notice rx-entered" role="status">{entered} can go in.</p>}
+    {entered && <p className="notice rx-entered" role="status">{entered} puede entrar.</p>}
     {error && <p className="alert" role="alert">{error}</p>}
     {check ? <div className="rx-identity">
-      <img src={check.photo} alt={`Photo of ${check.name}`} />
+      <img src={check.photo} alt={`Foto de ${check.name}`} />
       <div>
         <h2>{check.name}</h2>
-        <p>Compare the photo with the person in front of you.</p>
-        <button type="button" disabled={enter.busy} onClick={() => void letIn(check)}>Same person, let in</button>
-        <button type="button" className="secondary" disabled={enter.busy} onClick={() => setCheck(null)}>Not the same person</button>
+        <p>Compara la foto con la persona que tienes delante.</p>
+        <button type="button" disabled={enter.busy} onClick={() => void letIn(check)}>Es la misma persona, puede entrar</button>
+        <button type="button" className="secondary" disabled={enter.busy} onClick={() => setCheck(null)}>No es la misma persona</button>
       </div>
     </div> : <Camera onText={read}
-      hint={scan.busy ? 'Checking…' : strange ? 'That is not a gym entry code.' : 'Hold the QR of the member in front of the camera.'} />}
+      hint={scan.busy ? 'Revisando…' : strange ? 'Ese código no es de ingreso al gym.' : 'Pon el QR del socio frente a la cámara.'} />}
   </section>;
 }
 
@@ -115,11 +115,11 @@ export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string
       setEntered(true);
     });
   }}>
-    {entered ? <p className="notice rx-entered" role="status">{name} can go in.</p> : <>
+    {entered ? <p className="notice rx-entered" role="status">{name} puede entrar.</p> : <>
       <label className="rx-check"><input type="checkbox" required checked={compared} onChange={e => setCompared(e.target.checked)} />
-        I compared the original DNI with the person.</label>
+        Comparé el DNI original con la persona.</label>
       {error && <p className="alert" role="alert">{error}</p>}
-      <button disabled={busy}>Let in with DNI</button>
+      <button disabled={busy}>Registrar ingreso con DNI</button>
     </>}
   </form>;
 }

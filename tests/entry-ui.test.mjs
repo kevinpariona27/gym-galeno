@@ -29,21 +29,21 @@ test('only gym entry codes are sent to the server', () => {
 test('a refused entry tells reception what to do next', () => {
   const refused = explain('enter', { status: 409, code: 'rejected' });
   assert.match(refused, /plan/i);
-  assert.match(refused, /already entered today/i);
-  assert.match(explain('enter', { status: 409, code: 'use_original_dni' }), /original DNI/);
-  assert.match(explain('enter', { status: 404, code: 'use_original_dni' }), /original DNI/);
-  assert.match(explain('scan', { status: 409, code: 'rejected' }), /new QR/i);
-  assert.match(explain('scan', { status: 503, code: 'qr_unavailable' }), /original DNI/);
-  assert.match(explain('enter', null), /may have been recorded/i);
+  assert.match(refused, /ya entró hoy/i);
+  assert.match(explain('enter', { status: 409, code: 'use_original_dni' }), /DNI original/);
+  assert.match(explain('enter', { status: 404, code: 'use_original_dni' }), /DNI original/);
+  assert.match(explain('scan', { status: 409, code: 'rejected' }), /QR nuevo/i);
+  assert.match(explain('scan', { status: 503, code: 'qr_unavailable' }), /DNI original/);
+  assert.match(explain('enter', null), /pudo quedar registrado/i);
 });
 
 test('a member can recover from a refused access code', () => {
-  assert.match(explain('useCode', { status: 401, code: 'invalid_activation' }), /code/i);
-  assert.match(explain('useCode', { status: 429, code: 'locked' }), /new code/i);
+  assert.match(explain('useCode', { status: 401, code: 'invalid_activation' }), /código/i);
+  assert.match(explain('useCode', { status: 429, code: 'locked' }), /código nuevo/i);
   assert.match(explain('entryQr', { status: 503, code: 'qr_unavailable' }), /DNI/);
 });
 
 test('photo problems are explained', () => {
-  assert.match(explain('photo', { status: 503, code: 'photo_storage_unavailable' }), /not available/i);
-  assert.match(explain('photo', { status: 409, code: 'conflict' }), /changed/i);
+  assert.match(explain('photo', { status: 503, code: 'photo_storage_unavailable' }), /no está disponible/i);
+  assert.match(explain('photo', { status: 409, code: 'conflict' }), /cambiaron/i);
 });

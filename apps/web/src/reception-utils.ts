@@ -30,38 +30,38 @@ const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', ye
 export const limaDate = (now = Date.now()) => calendar.format(now);
 
 const conflicts: Partial<Record<Task, string>> = {
-  register: 'This DNI is already registered. Find the member instead.',
-  activate: 'No code was issued. The member may already have a password.',
-  sell: 'Not sold. The price or the member\'s periods changed. Find the member again.',
-  charge: 'Not recorded. Check that today\'s cash is open and not yet counted, the amount is within the balance, and the operation number is new.',
-  openCash: 'Cash was not opened. Today\'s cash already exists, or an earlier day still needs closing.',
-  closeCash: 'Cash was not closed. That day is already closed, or its count is waiting for a justification.',
-  scan: 'This QR was not accepted. It may be used or expired: ask for a new QR. If it fails again, find the member by DNI to check their plan and balance.',
-  enter: 'Not allowed in. The member has no current plan, has overdue debt, already entered today or used their 3 Traveler days this week.',
-  photo: 'Photo not saved. The member\'s data changed. Find the member again.'
+  register: 'Este DNI ya está registrado. Busca al socio.',
+  activate: 'No se creó el código. Es posible que el socio ya tenga contraseña.',
+  sell: 'No se vendió. El precio o los planes del socio cambiaron. Busca al socio otra vez.',
+  charge: 'No se registró el cobro. Revisa que la caja de hoy esté abierta y sin contar, que el monto no supere la deuda y que el número de operación no se haya usado.',
+  openCash: 'No se abrió la caja. La de hoy ya existe, o falta cerrar la de un día anterior.',
+  closeCash: 'No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.',
+  scan: 'No se aceptó este QR. Puede estar usado o vencido: pide un QR nuevo. Si vuelve a fallar, busca al socio por DNI y revisa su plan y su deuda.',
+  enter: 'No puede entrar. No tiene un plan vigente, tiene deuda vencida, ya entró hoy o ya usó sus 3 días del plan Viajero esta semana.',
+  photo: 'No se guardó la foto porque los datos del socio cambiaron. Busca al socio otra vez.'
 };
 /** Null failure means the server never answered. */
 export function explain(task: Task, failure: Failure | null): string {
   if (!failure) {
-    if (task === 'charge') return 'No answer from the server. The payment may have been recorded: check the balance before charging again.';
+    if (task === 'charge') return 'El servidor no respondió. El cobro pudo quedar registrado: revisa el saldo antes de cobrar otra vez.';
     return task === 'enter'
-      ? 'No answer from the server. The entry may have been recorded. Trying again is safe: only one entry a day counts.'
-      : 'No answer from the server. Check the connection and the current data before trying again.';
+      ? 'El servidor no respondió. El ingreso pudo quedar registrado. Puedes intentarlo otra vez: solo cuenta un ingreso por día.'
+      : 'El servidor no respondió. Revisa la conexión y los datos antes de intentarlo otra vez.';
   }
   const { status, code } = failure;
-  if (code === 'use_original_dni') return 'There is no photo to compare. Find the member by DNI and check the original DNI.';
-  if (code === 'qr_unavailable') return task === 'entryQr' ? 'QR entry is not available. Show your original DNI at reception.' : 'QR entry is not available. Find the member by DNI and check the original DNI.';
-  if (code === 'photo_storage_unavailable') return 'Saving photos is not available. The member can enter with the original DNI.';
-  if (task === 'useCode' && status === 401) return 'DNI or code not accepted. Check capital letters, or ask reception for a new code.';
-  if (task === 'useCode' && status === 429) return 'Too many failed attempts. Ask reception for a new code.';
-  if (status === 401 && task === 'signIn') return 'Email or password not accepted.';
-  if (status === 401 && code === 'invalid_credentials') return 'The current password is not correct.';
-  if (status === 401) return 'Your session ended. Sign in again.';
-  if (status === 429) return 'Too many failed attempts. Try again in 15 minutes.';
-  if (status === 403) return 'Your account is not allowed to do this.';
-  if (status === 404 && (task === 'scan' || task === 'enter')) return 'This entry check ended. Start it again.';
-  if (status === 404) return task === 'closeCash' ? 'No cash was opened on that date.' : 'Not found. Find the member again.';
-  if (status === 409) return conflicts[task] ?? 'The data changed. Load it again.';
-  if (status === 400) return 'Some details are not valid. Review them and try again.';
-  return `The server could not complete this (error ${status}).`;
+  if (code === 'use_original_dni') return 'No hay foto para comparar. Busca al socio por DNI y pide su DNI original.';
+  if (code === 'qr_unavailable') return task === 'entryQr' ? 'El ingreso con QR no está disponible. Muestra tu DNI original en recepción.' : 'El ingreso con QR no está disponible. Busca al socio por DNI y pide su DNI original.';
+  if (code === 'photo_storage_unavailable') return 'Guardar fotos no está disponible. El socio puede entrar con su DNI original.';
+  if (task === 'useCode' && status === 401) return 'DNI o código incorrecto. Revisa las mayúsculas o pide un código nuevo en recepción.';
+  if (task === 'useCode' && status === 429) return 'Demasiados intentos fallidos. Pide un código nuevo en recepción.';
+  if (status === 401 && task === 'signIn') return 'Correo o contraseña incorrectos.';
+  if (status === 401 && code === 'invalid_credentials') return 'La contraseña temporal no es correcta.';
+  if (status === 401) return 'Tu sesión terminó. Inicia sesión otra vez.';
+  if (status === 429) return 'Demasiados intentos fallidos. Espera 15 minutos.';
+  if (status === 403) return 'Tu cuenta no tiene permiso para hacer esto.';
+  if (status === 404 && (task === 'scan' || task === 'enter')) return 'Esta revisión de ingreso terminó. Empieza otra vez.';
+  if (status === 404) return task === 'closeCash' ? 'No se abrió caja en esa fecha.' : 'No se encontró. Busca al socio otra vez.';
+  if (status === 409) return conflicts[task] ?? 'Los datos cambiaron. Cárgalos otra vez.';
+  if (status === 400) return 'Algunos datos no son válidos. Revísalos e inténtalo otra vez.';
+  return `El servidor no pudo completar la acción (error ${status}).`;
 }

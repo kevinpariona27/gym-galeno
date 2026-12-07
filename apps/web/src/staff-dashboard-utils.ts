@@ -8,11 +8,11 @@ export function money(centimos: number): string {
   return `${centimos < 0 ? '-' : ''}S/ ${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, '0')}`;
 }
 export function errorMessage(status: number, code: string): string {
-  if (status === 403 && code === 'password_change_required') return 'Password change required. Change your password through the approved staff process before accessing this dashboard.';
-  if (status === 403) return 'Access denied for the selected dashboard. The server determines your role.';
-  if (status === 401) return 'Authentication required or credentials not accepted. Sign in again.';
-  if (status === 400) return 'Invalid request or date range. Choose an ordered range of up to 31 days, not in the future.';
-  if (status === 429) return 'Too many attempts. Try again later.';
-  if (status === 503) return 'A consistent snapshot is unavailable. No figures are shown; try again later.';
-  return `Request failed (${status}). No figures are shown.`;
+  if (status === 403 && code === 'password_change_required') return 'Antes de ver los paneles, cambia tu contraseña en Recepción.';
+  if (status === 403) return 'Tu cuenta no tiene acceso a este panel. Elige el de tu cargo.';
+  if (status === 401) return 'Correo o contraseña incorrectos, o tu sesión terminó. Inicia sesión otra vez.';
+  if (status === 400) return 'Fechas no válidas. Elige hasta 31 días seguidos, sin fechas futuras.';
+  if (status === 429) return 'Demasiados intentos. Espera unos minutos.';
+  if (status === 503) return 'Las cifras no están disponibles en este momento. Inténtalo más tarde.';
+  return `No se pudieron cargar las cifras (error ${status}).`;
 }

@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.16 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.17 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -102,9 +102,12 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B92 | Confirmed | Attribute payment reversals to their reversal date | "En la fecha de la reversión (recomendado)" |
 | B93 | Confirmed | The training dashboard metric counts completed workouts | "Entrenamientos completados (recomendado)" |
 | B94 | Confirmed scope; roles derived from existing rules | The API supports the staff screens with exact-DNI member lookup, staff and trainer lists, one membership's payments, sign-out and member photo upload. Access follows existing duties: Admin and Reception look up members and set photos (B46, B53, B79) and list trainers (B68); only Admin lists staff (B26, B30) and a membership's payments (B12); every account signs out its own session | "Sí, seguí" (answer to "¿Sigo con las operaciones que le faltan a recepción en la API?") |
+| B95 | Confirmed | Every screen for members and staff is in Spanish. Code, specs, API messages and commits stay in English | "Sí, a español" (answer to "¿Paso los textos de las pantallas a español o los dejo en inglés?") |
+| B96 | Confirmed | The pilot gym is Gym Galeno, in Ayacucho; screens show that name. Its logo and contact details are used only once the user supplies or approves them | "esta es la pagina del gym" (with https://www.facebook.com/gimnasio.galeno) |
 
 ## Revision history
 
+- v0.17 adds B95–B96/A78–A79: screens in Spanish, under the name Gym Galeno.
 - v0.16 adds B94/A73–A77: member lookup, staff and trainer lists, membership payments, sign-out and photo upload for staff screens. Roles follow existing rules.
 
 - v0.15 adds B89–B93/A68–A72: role-scoped metrics, today/ranges, separate cancelled sales, reversal-date attribution and completed training counts. Technical query bounds and blind-close safeguards are specified in the dashboard contract.
@@ -251,6 +254,8 @@ All amounts below are illustrative, not configured plan prices.
 | A75 | B23, B26, B94 | Signing out ends the presented staff or member session and clears its cookie; that session no longer works, other sessions continue, repetition is harmless and a cross-origin request changes nothing. |
 | A76 | B12, B60, B94 | Only Admin lists the payments of one membership, including reference, recorder and any reversal; the identifier can be used to reverse it, and no drawer or period total is returned. |
 | A77 | B35, B46, B53, B94 | Admin or Reception uploads a JPEG or PNG of at most 2 MiB (technical limit) and the next QR check shows it. Mismatched content, oversize files, unknown members and other roles store nothing; replacement removes the member's previous object and each change is attributed. |
+| A78 | B95 | Member, reception and dashboard screens show Spanish labels, messages, plan names, statuses and dates, and declare Spanish as the page language; API codes are never shown as text. |
+| A79 | B96 | Every screen, page title and the installed app show the name Gym Galeno. |
 
 ## Verification contract
 

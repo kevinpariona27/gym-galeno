@@ -30,12 +30,12 @@ function SignIn({ notice, onDone }: { notice: string; onDone: () => Promise<void
     });
   };
   return <form className="rx-panel rx-narrow" onSubmit={submit}>
-    <h1>Sign in to reception</h1>
+    <h1>Inicia sesión en Recepción</h1>
     {notice && <p className="notice" role="status">{notice}</p>}
-    <label>Email<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-    <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
+    <label>Correo<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>
+    <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
     {error && <p className="alert" role="alert">{error}</p>}
-    <button disabled={busy}>Sign in</button>
+    <button disabled={busy}>Iniciar sesión</button>
   </form>;
 }
 
@@ -48,12 +48,12 @@ function ChangePassword({ onDone, onSignedOut }: { onDone: () => void; onSignedO
     void run(async () => { await api('PATCH', '/me/password', { currentPassword: current, newPassword: next }); onDone(); });
   };
   return <form className="rx-panel rx-narrow" onSubmit={submit}>
-    <h1>Choose your own password</h1>
-    <p>Replace the temporary password before you start. Use at least 15 characters; a short phrase is easy to remember.</p>
-    <label>Temporary password<input type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /></label>
-    <label>New password<input type="password" autoComplete="new-password" required minLength={15} maxLength={128} value={next} onChange={e => setNext(e.target.value)} /></label>
+    <h1>Elige tu contraseña</h1>
+    <p>Cambia la contraseña temporal antes de empezar. Usa 15 caracteres como mínimo; una frase corta es fácil de recordar.</p>
+    <label>Contraseña temporal<input type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /></label>
+    <label>Contraseña nueva<input type="password" autoComplete="new-password" required minLength={15} maxLength={128} value={next} onChange={e => setNext(e.target.value)} /></label>
     {error && <p className="alert" role="alert">{error}</p>}
-    <button disabled={busy}>Change password</button>
+    <button disabled={busy}>Cambiar contraseña</button>
   </form>;
 }
 
@@ -80,13 +80,13 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
   };
   return <>
     <form className="rx-find" onSubmit={find}>
-      <label htmlFor="rx-dni">Member DNI</label>
+      <label htmlFor="rx-dni">DNI del socio</label>
       <div>
         <input id="rx-dni" ref={input} inputMode="numeric" autoComplete="off" required pattern="[0-9]{8}" maxLength={8}
-          title="8 digits" placeholder="8 digits" readOnly={busy} value={dni}
+          title="8 dígitos" placeholder="8 dígitos" readOnly={busy} value={dni}
           onChange={e => { setDni(e.target.value.replace(/\D/g, '')); clear(); }} />
-        <button disabled={busy}>Find member</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => { clear(); setDni(''); setScanning(true); }}>Scan QR</button>
+        <button disabled={busy}>Buscar socio</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => { clear(); setDni(''); setScanning(true); }}>Escanear QR</button>
       </div>
     </form>
     {error && <p className="alert" role="alert">{error}</p>}
@@ -106,41 +106,41 @@ export default function Reception() {
   const check = async () => setAccess(await readAccess());
   const signedOut = (message: string) => { setNotice(message); setAccess('signedOut'); };
   useEffect(() => {
-    document.title = 'Gym | Reception';
+    document.title = 'Recepción | Gym Galeno';
     void check();
     const update = () => setOffline(!navigator.onLine);
     window.addEventListener('offline', update);
     window.addEventListener('online', update);
     return () => { window.removeEventListener('offline', update); window.removeEventListener('online', update); };
   }, []);
-  const expired = () => signedOut('Your session ended. Sign in again.');
+  const expired = () => signedOut('Tu sesión terminó. Inicia sesión otra vez.');
   const inside = access === 'ready' || access === 'mustChange' || access === 'denied';
   return <>
     <header>
       <div className="header-inner rx-header">
-        <strong>Gym reception</strong>
+        <strong>Gym Galeno</strong>
         {inside && <nav>
-          <a href="/staff">Dashboards</a>
+          <a href="/staff">Paneles</a>
           <button type="button" disabled={leave.busy} onClick={() => void leave.run(async () => {
             await api('DELETE', '/sessions/current');
-            signedOut('Signed out.');
-          })}>Sign out</button>
+            signedOut('Cerraste sesión.');
+          })}>Cerrar sesión</button>
         </nav>}
       </div>
     </header>
     <main className="rx-main">
-      {offline && <p className="banner" role="status"><strong>You are offline.</strong> Nothing can be registered, sold or charged until the connection returns.</p>}
-      {leave.error && <p className="alert" role="alert">Sign-out was not confirmed. {leave.error}</p>}
+      {offline && <p className="banner" role="status"><strong>Sin conexión.</strong> No se puede registrar, vender, cobrar ni dejar entrar hasta que vuelva.</p>}
+      {leave.error && <p className="alert" role="alert">No se confirmó el cierre de sesión. {leave.error}</p>}
       {/* Disabling the whole desk keeps typed details in place while offline. */}
       <fieldset className="rx-desk" disabled={offline}>
-        {access === 'checking' && <p role="status">Loading reception…</p>}
-        {access === 'unreachable' && <div className="rx-panel rx-narrow"><h1>Reception is not available</h1>
-          <p>The server did not answer. Check the connection.</p><button type="button" onClick={() => void check()}>Try again</button></div>}
+        {access === 'checking' && <p role="status">Cargando Recepción…</p>}
+        {access === 'unreachable' && <div className="rx-panel rx-narrow"><h1>Recepción no está disponible</h1>
+          <p>El servidor no respondió. Revisa la conexión.</p><button type="button" onClick={() => void check()}>Intentar otra vez</button></div>}
         {access === 'signedOut' && <SignIn notice={notice} onDone={async () => { setNotice(''); await check(); }} />}
         {access === 'mustChange' && <ChangePassword onSignedOut={expired}
-          onDone={() => signedOut('Password changed. Sign in with the new one.')} />}
-        {access === 'denied' && <div className="rx-panel rx-narrow"><h1>This page is for reception</h1>
-          <p>Your account does not work at the front desk. Sign out to use another account.</p></div>}
+          onDone={() => signedOut('Contraseña cambiada. Inicia sesión con la nueva.')} />}
+        {access === 'denied' && <div className="rx-panel rx-narrow"><h1>Esta página es de Recepción</h1>
+          <p>Tu cuenta no atiende en recepción. Cierra sesión para usar otra.</p></div>}
         {access === 'ready' && <Desk onSignedOut={expired} />}
       </fieldset>
     </main>

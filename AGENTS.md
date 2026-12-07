@@ -16,7 +16,7 @@ This repository is a spec-driven development (SDD) baseline for a single-locatio
 - **Quote evidence verbatim.** Every new or revised `Bxx` row cites the user's exact words in the evidence column, in the user's language.
 - **Unresolved permissions are denials.** `?` and `P` cells are not implementation authority.
 - **OpenAPI before behavior (B38).** No endpoint is implemented before its contract, permission cell and acceptance links exist.
-- **Artifacts in English.** Specs, code, comments, commit messages and UI copy default to English; user quotes stay verbatim.
+- **Artifacts in English.** Specs, code, comments and commit messages default to English; user quotes stay verbatim. UI copy is in neutral Spanish for Peru (B95), addressing people as "tú".
 - **No deploys, pushes, PRs, paid resources or production data changes** without explicit user authorization for that action.
 
 ## How to change the specs

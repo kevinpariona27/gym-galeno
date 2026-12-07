@@ -1,6 +1,7 @@
 {
-  "name": "Gym Training",
-  "short_name": "Training",
+  "name": "Gym Galeno",
+  "lang": "es-PE",
+  "short_name": "Gym Galeno",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f5ef",

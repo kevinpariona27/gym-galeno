@@ -10,7 +10,7 @@ test('explicit roles choose only their own dashboard and reception never sends a
 test('money preserves signed centimos and errors distinguish access and password gate', () => {
   assert.equal(money(-3000), '-S/ 30.00');
   assert.equal(money(5), 'S/ 0.05');
-  assert.match(errorMessage(403, 'forbidden'), /access/i);
-  assert.match(errorMessage(403, 'password_change_required'), /password change/i);
-  assert.match(errorMessage(401, ''), /sign in/i);
+  assert.match(errorMessage(403, 'forbidden'), /acceso/i);
+  assert.match(errorMessage(403, 'password_change_required'), /cambia tu contraseña/i);
+  assert.match(errorMessage(401, ''), /inicia sesión/i);
 });

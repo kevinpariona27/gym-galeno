@@ -3,6 +3,7 @@ import { api, failureOf, uncertain, useTask } from './api.js';
 import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, solesInput, type Period, type Task } from './reception-utils.js';
 import { EntryPhoto } from './entry-photo.js';
 import { DniEntry } from './entry-scan.js';
+import { day, moment } from './dates.js';
 import { money } from './staff-dashboard-utils.js';
 
 type Contact = { name: string; phone: string; relationship?: string };
@@ -20,11 +21,10 @@ type Payment = { periodId: string; amountCentimos: number; balanceBefore: number
 type Attempt = (task: Task, action: () => Promise<string>, payment?: Payment) => Promise<void>;
 
 const planNames: Record<PlanCode, string> = {
-  daily: 'Daily', traveler: 'Traveler (3 days a week)', monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual'
+  daily: 'Diario', traveler: 'Viajero (3 días por semana)', monthly: 'Mensual', quarterly: 'Trimestral', annual: 'Anual'
 };
-const methodNames: Record<Method, string> = { cash: 'Cash', yape: 'Yape', plin: 'Plin' };
-const day = (date: string) => new Date(`${date}T12:00:00Z`)
-  .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const methodNames: Record<Method, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' };
+const statusNames: Record<Period['status'], string> = { active: 'Vigente', scheduled: 'Programado', expired: 'Vencido', cancelled: 'Cancelado' };
 
 export function RegisterMember({ dni, onRegistered, onSignedOut }: {
   dni: string; onRegistered: (member: Member) => void; onSignedOut: () => void;
@@ -47,19 +47,19 @@ export function RegisterMember({ dni, onRegistered, onSignedOut }: {
     });
   };
   return <form className="rx-panel" onSubmit={submit}>
-    <h2>Register DNI {dni}</h2>
-    <p>No member has this DNI. Check the number, then fill in their details.</p>
+    <h2>Registrar DNI {dni}</h2>
+    <p>Ningún socio tiene este DNI. Revisa el número y completa sus datos.</p>
     <div className="rx-fields">
-      <label>Full name<input required pattern=".*\S.*" autoComplete="off" {...field('name')} /></label>
-      <label>Phone<input required pattern=".*\S.*" type="tel" autoComplete="off" {...field('phone')} /></label>
-      <label>Emergency contact name<input required pattern=".*\S.*" autoComplete="off" {...field('contactName')} /></label>
-      <label>Emergency contact phone<input required pattern=".*\S.*" type="tel" autoComplete="off" {...field('contactPhone')} /></label>
-      <label>Email (optional)<input type="email" autoComplete="off" {...field('email')} /></label>
+      <label>Nombre completo<input required pattern=".*\S.*" autoComplete="off" {...field('name')} /></label>
+      <label>Teléfono<input required pattern=".*\S.*" type="tel" autoComplete="off" {...field('phone')} /></label>
+      <label>Contacto de emergencia<input required pattern=".*\S.*" autoComplete="off" {...field('contactName')} /></label>
+      <label>Teléfono de emergencia<input required pattern=".*\S.*" type="tel" autoComplete="off" {...field('contactPhone')} /></label>
+      <label>Correo (opcional)<input type="email" autoComplete="off" {...field('email')} /></label>
     </div>
     <label className="rx-check"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
-      The member agrees to the gym keeping these details.</label>
+      El socio acepta que el gym guarde estos datos.</label>
     {error && <p className="alert" role="alert">{error}</p>}
-    <button disabled={busy}>Register member</button>
+    <button disabled={busy}>Registrar socio</button>
   </form>;
 }
 
@@ -75,14 +75,14 @@ function Activation({ member, onSignedOut }: { member: Member; onSignedOut: () =
     });
   };
   return <form className="rx-panel rx-activation" onSubmit={submit}>
-    <h2>App access</h2>
-    {issued ? <p role="status">Give this code to {member.name}: <strong className="rx-code">{issued.code}</strong>
-      It works once, until {new Date(issued.expiresAt).toLocaleString('en-GB', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'short' })}.</p>
-      : <p>This member has no password yet. Give them a code to create one.</p>}
+    <h2>Acceso a la app</h2>
+    {issued ? <p role="status">Dale este código a {member.name}: <strong className="rx-code">{issued.code}</strong>
+      Sirve una sola vez, hasta el {moment(issued.expiresAt)}.</p>
+      : <p>Este socio todavía no tiene contraseña. Dale un código para que la cree.</p>}
     <label className="rx-check"><input type="checkbox" required checked={checked} onChange={e => setChecked(e.target.checked)} />
-      I compared the original DNI with the person and these details.</label>
+      Comparé el DNI original con la persona y estos datos.</label>
     {error && <p className="alert" role="alert">{error}</p>}
-    <button className="secondary" disabled={busy}>{issued ? 'Replace code' : 'Create access code'}</button>
+    <button className="secondary" disabled={busy}>{issued ? 'Cambiar código' : 'Crear código de acceso'}</button>
   </form>;
 }
 
@@ -99,11 +99,11 @@ function Sell({ plans, periods, busy, memberId, attempt }: {
     void attempt('sell', async () => {
       const sold = await api<Membership>('POST', `/members/${encodeURIComponent(memberId)}/memberships${continues ? '/renewals' : ''}`,
         { plan, paymentDeadline: deadline, ...(continues ? {} : { startDate: start }) });
-      return `${planNames[sold.plan]} sold for ${money(sold.totalCentimos)}, from ${day(sold.startDate)}.`;
+      return `Plan vendido: ${planNames[sold.plan]}, ${money(sold.totalCentimos)}, desde el ${day(sold.startDate)}.`;
     });
   };
   return <form onSubmit={submit}>
-    <h3>{continues ? 'Renew' : 'Sell a plan'}</h3>
+    <h3>{continues ? 'Renovar' : 'Vender un plan'}</h3>
     <fieldset className="rx-plans">
       <legend>Plan</legend>
       {plans.map(item => <label key={item.code}>
@@ -111,12 +111,12 @@ function Sell({ plans, periods, busy, memberId, attempt }: {
         <span>{planNames[item.code]}</span><strong>{money(item.priceCentimos)}</strong>
       </label>)}
     </fieldset>
-    {continues && <p>Starts on {day(continues)}, when the current period ends.</p>}
+    {continues && <p>Empieza el {day(continues)}, cuando termina el plan anterior.</p>}
     <div className="rx-fields">
-      {!continues && <label>Starts on<input type="date" required min={today} value={start} onChange={e => setStart(e.target.value)} /></label>}
-      <label>Pay in full by<input type="date" required min={today} value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
+      {!continues && <label>Empieza el<input type="date" required min={today} value={start} onChange={e => setStart(e.target.value)} /></label>}
+      <label>Fecha límite de pago<input type="date" required min={today} value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
     </div>
-    <button disabled={busy}>{continues ? 'Renew plan' : 'Sell plan'}</button>
+    <button disabled={busy}>{continues ? 'Renovar plan' : 'Vender plan'}</button>
   </form>;
 }
 
@@ -131,8 +131,8 @@ function Charge({ periods, busy, paymentId, attempt }: {
   const [seen, setSeen] = useState(false);
   const centimos = parseSoles(amount) ?? 0;
   const remaining = target.balanceCentimos - centimos;
-  const problem = centimos === 0 ? 'Enter an amount in soles, such as 70 or 35.50.'
-    : remaining < 0 ? `The most you can charge is ${money(target.balanceCentimos)}.` : '';
+  const problem = centimos === 0 ? 'Escribe un monto en soles, como 70 o 35.50.'
+    : remaining < 0 ? `Lo máximo que puedes cobrar es ${money(target.balanceCentimos)}.` : '';
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (problem) return;
@@ -141,41 +141,41 @@ function Charge({ periods, busy, paymentId, attempt }: {
         paymentId: paymentId.current, amountCentimos: centimos, method,
         ...(method === 'cash' ? {} : { reference: reference.trim(), fundsVerified: true })
       });
-      return `${money(centimos)} charged with ${methodNames[method]}.`;
+      return `Cobraste ${money(centimos)}. Medio de pago: ${methodNames[method]}.`;
     }, { periodId: target.id, amountCentimos: centimos, balanceBefore: target.balanceCentimos });
   };
   return <form className="rx-charge" onSubmit={submit}>
-    <h2>Charge</h2>
-    {unpaid.length > 1 && <label>For<select value={target.id} onChange={e => {
+    <h2>Cobrar</h2>
+    {unpaid.length > 1 && <label>Plan por cobrar<select value={target.id} onChange={e => {
       const next = unpaid.find(period => period.id === e.target.value)!;
       setTarget(next);
       setAmount(solesInput(next.balanceCentimos));
     }}>{unpaid.map(period => <option key={period.id} value={period.id}>
-      {planNames[period.plan]} from {day(period.startDate)}, owes {money(period.balanceCentimos)}</option>)}</select></label>}
-    <label className="rx-amount">Amount in soles<input inputMode="decimal" autoComplete="off" required value={amount}
+      {planNames[period.plan]} desde el {day(period.startDate)}, debe {money(period.balanceCentimos)}</option>)}</select></label>}
+    <label className="rx-amount">Monto en soles<input inputMode="decimal" autoComplete="off" required value={amount}
       aria-invalid={problem !== ''} aria-describedby="rx-amount-help" onChange={e => setAmount(e.target.value)} /></label>
     <p id="rx-amount-help" className={problem ? 'rx-problem' : undefined}>{problem || (remaining > 0
-      ? `${money(remaining)} will still be owed, due ${day(target.paymentDeadline)}.` : 'Pays this plan in full.')}</p>
+      ? `Quedará debiendo ${money(remaining)}, con plazo hasta el ${day(target.paymentDeadline)}.` : 'Paga todo el plan.')}</p>
     <fieldset className="rx-methods">
-      <legend>Paid with</legend>
+      <legend>Medio de pago</legend>
       {(Object.keys(methodNames) as Method[]).map(item => <label key={item}>
         <input type="radio" name="method" checked={method === item} onChange={() => { setMethod(item); setSeen(false); setReference(''); }} />
         <span>{methodNames[item]}</span></label>)}
     </fieldset>
     {method !== 'cash' && <>
-      <label>Operation number<input required pattern=".*\S.*" maxLength={100} autoComplete="off" value={reference} onChange={e => setReference(e.target.value)} /></label>
+      <label>Número de operación<input required pattern=".*\S.*" maxLength={100} autoComplete="off" value={reference} onChange={e => setReference(e.target.value)} /></label>
       <label className="rx-check"><input type="checkbox" required checked={seen} onChange={e => setSeen(e.target.checked)} />
-        I saw this money in the gym's {methodNames[method]} account.</label>
+        Vi este dinero en la cuenta {methodNames[method]} del gym.</label>
     </>}
-    <button disabled={busy || problem !== ''}>{problem ? 'Charge' : `Charge ${money(centimos)}`}</button>
+    <button disabled={busy || problem !== ''}>{problem ? 'Cobrar' : `Cobrar ${money(centimos)}`}</button>
   </form>;
 }
 
 function periodDebt(period: Membership) {
   if (period.balanceCentimos > 0) {
-    return `Owes ${money(period.balanceCentimos)}, ${period.overdue ? 'overdue since' : 'due'} ${day(period.paymentDeadline)}`;
+    return `Debe ${money(period.balanceCentimos)}, ${period.overdue ? 'venció el' : 'hasta el'} ${day(period.paymentDeadline)}`;
   }
-  return period.status === 'cancelled' ? 'Nothing owed' : 'Paid';
+  return period.status === 'cancelled' ? 'Sin deuda' : 'Pagado';
 }
 
 export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedOut: () => void }) {
@@ -200,7 +200,7 @@ export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedO
     if (payment && period?.balanceCentimos === payment.balanceBefore - payment.amountCentimos) {
       // It did arrive. The next charge is a new payment, even for the same amount.
       settlePayment();
-      setResult({ kind: 'done', text: `The connection failed, but ${money(payment.amountCentimos)} was recorded. Do not charge it again.` });
+      setResult({ kind: 'done', text: `Falló la conexión, pero el cobro de ${money(payment.amountCentimos)} quedó registrado. No lo cobres otra vez.` });
     }
   });
   useEffect(() => { void load(); }, []);
@@ -232,22 +232,22 @@ export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedO
   return <section aria-labelledby="rx-member-name">
     <div className="rx-person"><div>
       <h1 id="rx-member-name">{member.name}</h1>
-      <p>DNI {member.dni}, phone {member.phone}</p>
-      <p>Emergency: {member.emergencyContact.name}, {member.emergencyContact.phone}</p>
+      <p>DNI {member.dni}, teléfono {member.phone}</p>
+      <p>Emergencia: {member.emergencyContact.name}, {member.emergencyContact.phone}</p>
       <EntryPhoto memberId={member.id} initial={member.hasPhoto} onSignedOut={onSignedOut} />
     </div>
       <DniEntry dni={member.dni} name={member.name} onSignedOut={onSignedOut} />
     </div>
     {result && <p className={result.kind === 'done' ? 'notice' : 'alert'} role={result.kind === 'done' ? 'status' : 'alert'}>{result.text}</p>}
-    {loading.error && <p className="alert" role="alert">{loading.error} <button type="button" className="secondary" onClick={() => void load()}>Load again</button></p>}
+    {loading.error && <p className="alert" role="alert">{loading.error} <button type="button" className="secondary" onClick={() => void load()}>Cargar otra vez</button></p>}
     <div className="rx-columns">
       <div className="rx-panel">
-        <h2>Plans</h2>
-        {!balance ? loading.busy && <p role="status">Loading plans and balance…</p> : <>
-          {balance.memberships.length === 0 ? <p>No plans yet. Sell the first one here.</p>
+        <h2>Planes</h2>
+        {!balance ? loading.busy && <p role="status">Cargando planes y saldo…</p> : <>
+          {balance.memberships.length === 0 ? <p>Todavía no tiene planes. Véndele el primero aquí.</p>
             : <ul className="rx-periods">{[...balance.memberships].reverse().map(period => <li key={period.id} data-status={period.status}>
-              <div><strong>{planNames[period.plan]}</strong><p>{day(period.startDate)} to {day(period.endDateExclusive)}</p></div>
-              <div><span>{period.status[0].toUpperCase() + period.status.slice(1)}</span>
+              <div><strong>{planNames[period.plan]}</strong><p>Del {day(period.startDate)} al {day(period.endDateExclusive)}</p></div>
+              <div><span>{statusNames[period.status]}</span>
                 <p className={period.overdue ? 'rx-problem' : undefined}>{periodDebt(period)}</p></div>
             </li>)}</ul>}
           <Sell plans={plans} periods={balance.memberships} busy={busy} memberId={member.id} attempt={attempt} />
@@ -255,10 +255,10 @@ export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedO
       </div>
       <div className="rx-till" data-owes={(balance?.outstandingCentimos ?? 0) > 0}>
         {balance && <div className="rx-panel">
-          {balance.overdueCentimos > 0 && <p className="alert">Entry is blocked until {money(balance.overdueCentimos)} overdue is paid.</p>}
+          {balance.overdueCentimos > 0 && <p className="alert">No puede entrar hasta pagar {money(balance.overdueCentimos)} de deuda vencida.</p>}
           {balance.outstandingCentimos > 0
             ? <Charge periods={balance.memberships} busy={busy} paymentId={paymentId} attempt={attempt} />
-            : <><h2>Charge</h2><p>This member owes nothing.</p></>}
+            : <><h2>Cobrar</h2><p>Este socio no debe nada.</p></>}
         </div>}
         {/* Outside the balance, so an issued code stays visible while selling or charging. */}
         {!member.activated && <Activation member={member} onSignedOut={onSignedOut} />}
