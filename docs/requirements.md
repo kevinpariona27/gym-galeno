@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.22 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.23 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -110,9 +110,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B100 | Confirmed revision | Every screen follows one [style guide](style-guide.md), close to the minimalism of bioritmo.com.pe without copying its brand, text or images. It covers the public page, Reception, the member app and the dashboards | "Quiero una página que visualmente se parezca al minimalismo que tiene https://www.bioritmo.com.pe/" […] "una guia de estilos que despues va a ser usada para crear todos los componentes atomicos"; "Sí, todas"; "q7 que sea el c"; "si" (confirming the full summary); "Sí, aplicalo" (answer to "¿Paso este estilo a recepción, la app y los paneles?") |
 | B101 | Confirmed | Basic interface components are built with shadcn | "para los componentes atomicos quiero que usemos shadcn para la implementacion de ellos" |
 | B102 | Confirmed | Free stock photos may be used while the page is under review; the gym's own photos replace them before publishing | "Sí, todas" and "si" (accepting provisional Pexels or Unsplash photos, replaced with real ones before publishing) |
+| B103 | Confirmed | Members see and type training weights in kilos | "Sí, a kilos" (answer to "¿Cambio el peso de gramos a kilos en la app del socio?") |
 
 ## Revision history
 
+- v0.23 adds B103/A89: training weights in kilos instead of grams.
 - v0.22 revises B100 and adds A88: the user approved the style for Reception, the member app and the dashboards, which until now waited for that review.
 - v0.21 adds B100–B102/A86–A87: the agreed visual style, shadcn components and provisional photos. A85 no longer expects empty photo frames.
 - v0.20 adds B99/A85: first version of the public page.
@@ -277,6 +279,7 @@ All amounts below are illustrative, not configured plan prices.
 | A86 | B100, B101 | Text, notice and border colors in the theme reach WCAG AA contrast on the backgrounds they are used on. In development, `/estilos` shows every color, type size and basic component with the values in use; the production build does not include it |
 | A87 | B102, B99 | Where the public page presents photos as the gym, it says they are samples. Each provisional photo has its source recorded |
 | A88 | B100, B101 | Reception, the member app and the dashboards follow the style guide on phone and desktop without sideways page scrolling, and every action they had still works. The installed member app keeps its fonts without a connection |
+| A89 | B103, B19 | A member types 2.5 kg and sees 2.5 kg after saving and loading again, with no rounding. The API keeps whole grams, so earlier records show the same weight in kilos. An empty weight or one with more than three decimals cannot be saved |
 
 ## Verification contract
 

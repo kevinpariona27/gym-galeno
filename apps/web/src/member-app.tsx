@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { day, moment } from './dates.js';
+import { gramsFromKilos, kilosFromGrams } from './weight.js';
 import { EntryQr, UseAccessCode } from './member-entry.js';
 import './theme.css';
 
@@ -120,7 +121,7 @@ export default function MemberApp() {
   }
   async function openWorkout(id: string) { await run(async () => { selectWorkout(await request<Workout>(`/workouts/${encodeURIComponent(id)}`)); }); }
   function addSet(ex: Exercise) { setSets(prev => [...prev, ex.measurementType === 'weight_repetitions' ? { exerciseId: ex.exerciseId, type: ex.measurementType, weightGrams: 0, repetitions: 1 } : ex.measurementType === 'repetitions' ? { exerciseId: ex.exerciseId, type: ex.measurementType, repetitions: 1 } : { exerciseId: ex.exerciseId, type: ex.measurementType, durationSeconds: 1 }]); }
-  function updateSet(index: number, field: 'weightGrams' | 'repetitions' | 'durationSeconds', value: string) { setSets(prev => prev.map((s, i) => i === index ? { ...s, [field]: value === '' ? NaN : Number(value) } : s)); }
+  function updateSet(index: number, field: 'weightGrams' | 'repetitions' | 'durationSeconds', value: string) { setSets(prev => prev.map((s, i) => i === index ? { ...s, [field]: field === 'weightGrams' ? gramsFromKilos(value) : value === '' ? NaN : Number(value) } : s)); }
   const validSets = sets.length <= 1000 && sets.every(s => (s.type !== 'weight_repetitions' || Number.isInteger(s.weightGrams) && s.weightGrams! >= 0 && s.weightGrams! <= 10000000) && (s.type === 'duration' ? Number.isInteger(s.durationSeconds) && s.durationSeconds! >= 1 && s.durationSeconds! <= 86400 : Number.isInteger(s.repetitions) && s.repetitions! >= 1 && s.repetitions! <= 100000));
   const disabled = busy || offline;
   return <>
@@ -189,14 +190,14 @@ export default function MemberApp() {
                 <Button variant="link" className="px-0 underline" aria-label={`Quitar serie ${index + 1} de ${ex.name}`} disabled={disabled || conflict} onClick={() => setSets(prev => prev.filter((_, i) => i !== index))}>Quitar</Button>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                {s.type === 'weight_repetitions' && <Field label="Peso (gramos)"><Input type="number" min="0" max="10000000" step="1" disabled={busy || conflict} value={Number.isNaN(s.weightGrams) ? '' : s.weightGrams} onChange={e => updateSet(index, 'weightGrams', e.target.value)} /></Field>}
+                {s.type === 'weight_repetitions' && <Field label="Peso (kg)"><Input type="number" min="0" max="10000" step="any" inputMode="decimal" disabled={busy || conflict} value={Number.isNaN(s.weightGrams) ? '' : kilosFromGrams(s.weightGrams!)} onChange={e => updateSet(index, 'weightGrams', e.target.value)} /></Field>}
                 {s.type !== 'duration' ? <Field label="Repeticiones"><Input type="number" min="1" max="100000" step="1" disabled={busy || conflict} value={Number.isNaN(s.repetitions) ? '' : s.repetitions} onChange={e => updateSet(index, 'repetitions', e.target.value)} /></Field>
                   : <Field label="Segundos"><Input type="number" min="1" max="86400" step="1" disabled={busy || conflict} value={Number.isNaN(s.durationSeconds) ? '' : s.durationSeconds} onChange={e => updateSet(index, 'durationSeconds', e.target.value)} /></Field>}
               </div>
             </div>)}
           </div>)}
           {workout.status !== 'running' && <Field label="Notas"><Textarea maxLength={2000} disabled={busy || conflict} value={notes} onChange={e => setNotes(e.target.value)} /></Field>}
-          {!validSets && <Notice kind="destructive">Escribe números enteros válidos en todas las series.</Notice>}
+          {!validSets && <Notice kind="destructive">Revisa las series: el peso va en kilos, como 2.5, con hasta 3 decimales. Las repeticiones y los segundos son números enteros desde 1.</Notice>}
           <div className="flex flex-wrap gap-3">
             <Button disabled={disabled || conflict || !validSets} onClick={save}>{workout.status === 'running' ? 'Guardar series' : 'Guardar corrección'}</Button>
             {workout.status === 'running' && <Button variant="outline" disabled={disabled || conflict} onClick={finish}>Terminar entrenamiento</Button>}
