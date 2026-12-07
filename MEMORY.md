@@ -51,6 +51,8 @@ U8 local readiness is partial: the synthetic restore drill, role dashboards and 
 
 ## Session log
 
+- 2026-12-07: Root README rewritten in neutral Spanish for the professor. Its install, migrate, bootstrap, start and first sign-in steps were followed in a clean clone with Git Bash on Windows; PowerShell, macOS and Linux were not tried.
+
 - 2026-12-05: U2 contract unit: v0.7 adds B76/A57 (member-own/admin medical writes, separate consent/audit). OpenAPI3.1 has18operations; Redocly2.87 pinned;14tests/API/docs76B/8P/57A/typecheck/build passed, with clean npm-ci proof. Independent B1–B3 lifecycle blockers fixed once and focused-rechecked; native review-0c73c71bbacc6228 approved/acknowledged. Contract commit c040d90; no runtime behavior. R3-001 staff-DNI source remains non-blocking follow-up. Verifier scratch at C:/Users/kevin/AppData/Local/Temp/gpIhwipm/gaHrJjGJ/tmp.fQGyUCG5tR was not removed after a safety denial; do not bypass. Parent clean-install scratch was removed.
 
 - 2026-12-05: U1 completed on `feature/local-foundation`: `a57fe63` specification baseline and `01f5a67` local tooling. Four tests/docs/typecheck/build/Wrangler passed; clean npm ci reproduced in deleted OS-temp scratch. Independent S1–S3 verification passed without blockers; native review approved/acknowledged. npm audit reported 0 vulnerabilities; esbuild/workerd install-script allowlist warnings remain visible, no blanket approval. Local synthetic PBKDF2 probe accepted 100000/100001/600000 iterations, not a maximum or production security verdict. No remote, cloud provision or deployment.

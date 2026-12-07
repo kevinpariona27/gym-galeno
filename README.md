@@ -1,62 +1,152 @@
-# Gym platform — specification baseline
+# Gym Galeno
 
-Specifications and local software for a single-location gym in Peru, combining a pilot and an academic project. Local backend and member PWA evidence is tracked in [MEMORY.md](MEMORY.md); production delivery remains pending.
+Sistema web para administrar un gimnasio de un solo local en Ayacucho, Perú. Reúne membresías, pagos, caja, control de ingreso y rutinas de entrenamiento. Es un proyecto integrador académico y, a la vez, el piloto para un gimnasio real.
 
-## Review path
+**Estado:** funciona en una computadora, con datos de prueba. Todavía no está publicado en internet ni usa datos reales. Más abajo está [lo que falta](#qué-falta).
 
-0. Agents: read [AGENTS.md](AGENTS.md) (working rules) and [MEMORY.md](MEMORY.md) (current state).
-1. Read [requirements](docs/requirements.md): confirmed business rules and acceptance scenarios.
-2. Read [architecture](docs/architecture.md): proposed implementation, not an approved deployment.
-3. Read [style guide](docs/style-guide.md) before changing a screen.
-4. Read [permission matrix](docs/permissions.md): confirmed, proposed and unresolved action-by-role policies.
-5. Read [delivery plan](docs/delivery-plan.md): implementation order, checks and unresolved decisions.
-6. Read the [U2 identity contract guide](docs/api/README.md) and OpenAPI before identity behavior.
+## Qué hace
 
-## Historical baseline: first staff slice
+| Quién | Qué puede hacer | Pantalla |
+| --- | --- | --- |
+| Socio | Mostrar su QR de ingreso, seguir su rutina, anotar series y pesos, y ver su historial | `/` |
+| Recepción | Registrar socios, vender y renovar planes, cobrar (efectivo, Yape o Plin), abrir y cerrar caja, y controlar el ingreso | `/reception` |
+| Entrenador | Manejar ejercicios y plantillas, asignar rutinas y revisar los entrenamientos de sus socios | `/trainer` |
+| Administrador | Crear cuentas del personal, darles acceso, desactivarlas y reactivarlas | `/admin` |
+| Personal | Ver el panel de resumen que corresponde a su rol | `/staff` |
 
-For current state and verification, see [MEMORY.md](MEMORY.md). This table records the initial implementation checkpoint.
+También hay una primera versión de la página pública en `/inicio`.
 
-| Area | Status |
+## Tecnología
+
+| Parte | Herramientas |
 | --- | --- |
-| Business scope | Initial baseline captured; open questions are explicit |
-| Architecture | Proposed |
-| Application and infrastructure | Five local staff operations and loopback server implemented; independent/native review passed, committed as `1cd9be3`; no full application or cloud delivery |
-| Tests | 35 current tests plus build/typecheck/OpenAPI/docs passed; clean install passed the 34-test pre-encoding-fix baseline; independent/native verification passed |
-| Dependencies | Exact versions and lockfile; clean `npm ci` reproduced with 0 reported vulnerabilities; runtime reviewed for local use; install-script warnings remain unapproved |
-| Git | Local branch `feature/staff-identity-local`, based on contract closure `a57d526`; reviewed runtime commit `1cd9be3`, with passive closure documented separately; no remote configured |
-| Cloudflare account access | Saved session and read-only account query verified; provisioning/deployment not tested |
+| Web | React, Vite y Tailwind; la app del socio está preparada como PWA |
+| API | Cloudflare Workers con Hono y TypeScript |
+| Datos | Cloudflare D1 (base de datos) y R2 (fotos privadas) |
+| Contratos y pruebas | OpenAPI y el ejecutor de pruebas de Node.js |
 
-## Local tooling evidence
+En desarrollo, Miniflare simula D1 y R2 en tu computadora. No necesitas una cuenta de Cloudflare.
 
-Current U1 checks use Node.js v24.21.0 and npm 11.19.0 with project-local Wrangler 4.171.0. Earlier inspection found Cloudflare `cf` v0.15.0; no Cloudflare MCP tools are accessible in the agent session. Installed tools do not establish authentication or account permissions.
+## Cómo probarlo
 
-No installation is necessary to read these Markdown specifications. Application setup and Cloudflare access checks belong to the implementation preparation phase.
+Necesitas Git, Node.js 24.21.0 y npm 11.19.0. Los comandos son para Git Bash, que viene con Git para Windows. Usa solo datos inventados.
 
-## Local workspace checks
-
-Use Node.js 24.21.0 (the version in `.node-version`) and npm 11.19.0, observed locally. The manifests declare compatible minimum engines. Initial setup uses `npm install`; after a lockfile is generated and committed, reproduce dependencies with `npm ci`.
+### 1. Instala y compila
 
 ```sh
-npm test
-npm run check:docs
-npm run check:api
-npm run typecheck
+git clone https://github.com/kevinpariona27/gym-galeno.git
+cd gym-galeno
+npm ci
 npm run build
-npm run wrangler:version
 ```
 
-`build` compiles the TypeScript project references, with DB declarations prepared before the API, then bundles the local Worker into `apps/api/dist/worker.mjs`. `npm test` now builds first, and `typecheck` prepares the DB declarations it consumes. Derived outputs stay under ignored `dist` paths; these commands do not apply database migrations or deploy. The local API and member PWA can be exercised with synthetic data. No Cloudflare login is needed for these local tooling checks.
+### 2. Prepara la base de datos local
 
-See the [local staff identity guide](docs/api/staff-local.md) for the operator workflow and the [member PWA guide](docs/api/README.md#run-the-local-web-app) for browser setup. For local evidence, use the [synthetic D1/R2 restore drill](docs/synthetic-restore-drill.md) or the [bounded check-in benchmark](docs/synthetic-checkin-benchmark.md). Neither command accepts existing state or a remote target. The [privacy readiness inventory](docs/privacy-readiness.md) records implemented local controls and open production gates.
+```sh
+mkdir -p .gym-local/identity
+node scripts/identity-operator.mjs migrate --state-dir .gym-local/identity
+```
 
-Direct tool versions are pinned: TypeScript 7.0.2, Wrangler 4.171.0, Workers types 5.20261203.1 and Redocly CLI 2.87.0 for OpenAPI validation. Initial install, four tooling tests, documentation checks, typecheck, scaffold build and local Wrangler version all passed on Node 24.21.0/npm 11.19.0. npm lists pending install-script allowlist entries for esbuild/workerd; no blanket script approval was applied. Independent U1 verification and an isolated real `npm ci` reproduction passed. A synthetic local workerd probe also passed. Native review was approved and acknowledged for the U1 tooling candidate, committed as `01f5a67`.
+Debe responder `{"migrated":true}`.
 
-`.atl`, dependency/build outputs, `.env*` (except `.env.example`) and `.dev.vars*` are ignored. Never add credentials or production data to tracked files.
+### 3. Crea el primer administrador
 
-## Source and precedence
+Guarda este contenido en `.gym-local/admin.json`, en UTF-8. Git ignora esa carpeta. Cambia la clave por una temporal de 15 a 128 caracteres.
 
-The user-provided gym project document is the initial source. Subsequent explicit user decisions override it, particularly the exclusion of membership freezing. Requirements distinguish confirmed decisions, source-document scope and proposals. Open decisions must not silently become implementation requirements.
+```json
+{
+  "name": "Admin de Prueba",
+  "dni": "00000001",
+  "email": "admin@example.test",
+  "password": "CAMBIA-ESTA-CLAVE"
+}
+```
 
-## Next step
+Luego crea la cuenta y borra el archivo:
 
-U1 local foundation is complete: see [task tracking](odd/tasks/local-foundation.md). Tooling tests, documentation checks, typecheck, scaffold build, Wrangler version, clean installation and independent verification passed; native review was approved and acknowledged. The [U2 identity OpenAPI contract](docs/api/README.md) was reviewed in `c040d90`. Requirements v0.8 resolve staff DNI provenance (B77); the extension and [first local staff runtime](odd/tasks/staff-identity-local.md) passed independent/native review and 35 current tests, committed as `1cd9be3`. Clean installation passed 34 tests before the final CLI-only UTF-8 correction. Other U2/member/medical behavior remains future work; no full runtime completion is claimed. Installation permission alone is not permission to deploy, publish, create paid resources or modify production data.
+```sh
+node scripts/identity-operator.mjs bootstrap --state-dir .gym-local/identity < .gym-local/admin.json
+rm .gym-local/admin.json
+```
+
+Debe responder con `"created":true`.
+
+### 4. Inicia la API
+
+La primera línea genera una clave local para firmar los QR de ingreso.
+
+```sh
+export QR_SIGNING_KEY_HEX=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+npm run dev:api -- --state-dir .gym-local/identity --port 8787
+```
+
+Deja esta terminal abierta.
+
+### 5. Inicia la web
+
+En otra terminal, dentro de `gym-galeno`:
+
+```sh
+npm run dev --workspace @gym/web
+```
+
+Abre la dirección que aparece en la terminal y agrega `/admin`. Ingresa con el correo y la clave temporal; el sistema te pedirá cambiarla y volver a ingresar.
+
+### 6. Recorre el sistema
+
+1. En `/admin`, crea una cuenta de recepción y otra de entrenador. Al darles acceso, elige **Crearla en este equipo**: el QR local no abre en un celular.
+2. En `/reception`, registra un socio, véndele un plan, abre la caja y cobra.
+3. Entrega al socio su código de acceso para que cree su clave en `/`.
+4. En `/trainer`, asígnale una rutina. Recepción o administración debe asignarle antes ese entrenador.
+
+Para detener la API o la web, presiona `Ctrl+C` en su terminal. Detén la API antes de volver a usar `identity-operator.mjs`, porque ambos usan la misma base de datos. Más detalles en la [guía de identidad local](docs/api/staff-local.md).
+
+## Cómo verificarlo
+
+| Comando | Qué revisa |
+| --- | --- |
+| `npm test` | Compila y ejecuta todas las pruebas |
+| `npm run typecheck` | Tipos de TypeScript |
+| `npm run check:api` | Contratos OpenAPI |
+| `npm run check:docs` | Enlaces y trazabilidad de los requisitos |
+
+Si alguna prueba se queda sin tiempo, ejecútalas de una en una después de compilar: `node --test --test-concurrency=1 tests/*.test.mjs`.
+
+## Qué falta
+
+- **Publicación:** desplegar en Cloudflare y medir allí el rendimiento.
+- **Datos personales:** validación legal según la Ley 29733, registro de la versión de la política aceptada y aplicación de los plazos de conservación.
+- **Pruebas en celulares reales:** cámara, lectura de QR y teclado.
+- **Pantallas de administración:** precios, plazos de deuda, corrección del DNI de socios y datos médicos, entre otras.
+- **Servicios externos:** envío de correos y copias de seguridad fuera de Cloudflare.
+- **Contenido del gimnasio:** logo, fotos con permiso, dirección, WhatsApp y horario confirmado.
+
+## Documentación
+
+El proyecto se desarrolla a partir de especificaciones: primero se escriben las reglas y los contratos, después el código. Estos documentos están en inglés, salvo las citas del cliente.
+
+| Para conocer | Lee |
+| --- | --- |
+| Reglas del negocio y casos de aceptación | [Requisitos](docs/requirements.md) |
+| Qué puede hacer cada rol | [Permisos](docs/permissions.md) |
+| Diseño técnico | [Arquitectura](docs/architecture.md) |
+| Orden de trabajo y pendientes | [Plan de entrega](docs/delivery-plan.md) |
+| Contratos de la API | [Guía de la API](docs/api/README.md) |
+| Diseño de las pantallas | [Guía de estilo](docs/style-guide.md) |
+| Protección de datos | [Estado de privacidad](docs/privacy-readiness.md) |
+| Evidencia técnica | [Restauración de datos](docs/synthetic-restore-drill.md) y [medición de ingresos](docs/synthetic-checkin-benchmark.md) |
+| Informe académico | [Borrador del proyecto integrador](docs/integrative-project-draft.md) |
+| Estado detallado y reglas de trabajo | [MEMORY.md](MEMORY.md) y [AGENTS.md](AGENTS.md) |
+
+## Organización del código
+
+```text
+apps/web      Pantallas
+apps/api      API
+packages/db   Base de datos y migraciones
+docs          Especificaciones y contratos
+scripts       Herramientas locales
+tests         Pruebas automáticas
+```
+
+Nunca subas claves, archivos `.env` ni datos de personas reales a este repositorio.

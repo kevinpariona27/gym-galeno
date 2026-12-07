@@ -1,6 +1,6 @@
 # AGENTS.md — working rules for AI agents
 
-This repository is a spec-driven development (SDD) baseline for a single-location gym in Peru (real pilot + academic project). No application code exists yet. Read [MEMORY.md](MEMORY.md) first for current state, then the docs in the order listed in [README.md](README.md).
+This repository is a spec-driven development (SDD) baseline for a single-location gym in Peru (real pilot + academic project). The application runs locally with synthetic data; nothing is deployed. Read [MEMORY.md](MEMORY.md) first for current state, then the docs in the order listed in [README.md](README.md).
 
 ## Source of truth and precedence
 
@@ -16,7 +16,7 @@ This repository is a spec-driven development (SDD) baseline for a single-locatio
 - **Quote evidence verbatim.** Every new or revised `Bxx` row cites the user's exact words in the evidence column, in the user's language.
 - **Unresolved permissions are denials.** `?` and `P` cells are not implementation authority.
 - **OpenAPI before behavior (B38).** No endpoint is implemented before its contract, permission cell and acceptance links exist.
-- **Artifacts in English.** Specs, code, comments and commit messages default to English; user quotes stay verbatim. UI copy is in neutral Spanish for Peru (B95), addressing people as "tú".
+- **Artifacts in English.** Specs, code, comments and commit messages default to English; user quotes stay verbatim. The root `README.md` is in neutral Spanish because the professor reads it. UI copy is in neutral Spanish for Peru (B95), addressing people as "tú".
 - **No deploys, pushes, PRs, paid resources or production data changes** without explicit user authorization for that action.
 
 ## How to change the specs
@@ -40,6 +40,6 @@ Passive prose has no RED/GREEN. Run structural checks instead:
 - Relative Markdown links resolve.
 - No open decision is stated as confirmed in another document.
 
-## Implementation phase (not started)
+## Implementation
 
-Proposed stack: Cloudflare Pages (React/Vite/Tailwind) + Workers (Hono/TypeScript) + D1/Drizzle + R2. Work in vertical slices U1–U8 from the delivery plan. Test-first through the public interface; denials assert unchanged data. Money in integer céntimos; local dates in `America/Lima`.
+U1–U7 run locally and U8 is partial; see MEMORY.md. Target stack: Cloudflare Pages (React/Vite/Tailwind) + Workers (Hono/TypeScript) + D1/Drizzle + R2. Work in vertical slices U1–U8 from the delivery plan. Test-first through the public interface; denials assert unchanged data. Money in integer céntimos; local dates in `America/Lima`.
