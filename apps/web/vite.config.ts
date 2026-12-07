@@ -21,7 +21,7 @@ function staticWorker(): Plugin {
       const template = await readFile(resolve(root, 'public/sw.js'), 'utf8');
       const assets: [string, string | Uint8Array][] = [];
       for (const file of Object.values(bundle)) {
-        if (file.fileName === 'index.html' || /^assets\/[^/]+\.(js|css)$/.test(file.fileName)) {
+        if (file.fileName === 'index.html' || /^assets\/[^/]+(\.(js|css)|-latin-(?!ext-)[^/]+\.woff2)$/.test(file.fileName)) {
           assets.push(['/' + file.fileName, file.type === 'chunk' ? file.code : file.source]);
         }
       }

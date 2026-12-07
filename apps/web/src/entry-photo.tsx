@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { cn } from 'cn';
+import { Notice } from '@/components/app';
+import { buttonVariants } from '@/components/ui/button';
 import { api, useTask } from './api.js';
 
 const longestSide = 800;
@@ -31,15 +34,16 @@ export function EntryPhoto({ memberId, initial, onSignedOut }: { memberId: strin
       setMessage('Foto guardada.');
     });
   };
-  return <div className="rx-photo">
-    <label>{saved ? 'Cambiar foto' : 'Agregar foto (necesaria para entrar con QR)'}
-      <input type="file" accept="image/*" disabled={busy} onChange={event => {
+  return <div className="mt-4 grid justify-items-start gap-3">
+    {/* The label is the button; the browser's own file control stays focusable inside it. */}
+    <label className={cn(buttonVariants({ variant: 'outline' }), 'relative h-auto min-h-(--control) py-2 whitespace-normal has-focus-visible:outline-2 has-focus-visible:outline-offset-2')}>{saved ? 'Cambiar foto' : 'Agregar foto (necesaria para entrar con QR)'}
+      <input type="file" className="absolute inset-0 size-full cursor-pointer opacity-0" accept="image/*" disabled={busy} onChange={event => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (file) choose(file);
       }} /></label>
     {busy && <p role="status">Guardando foto…</p>}
-    {message && <p className="notice" role="status">{message}</p>}
-    {(error || unreadable) && <p className="alert" role="alert">{error || 'Este navegador no puede abrir ese archivo. Elige una foto JPEG o PNG.'}</p>}
+    {message && <Notice kind="success">{message}</Notice>}
+    {(error || unreadable) && <Notice kind="destructive">{error || 'Este navegador no puede abrir ese archivo. Elige una foto JPEG o PNG.'}</Notice>}
   </div>;
 }

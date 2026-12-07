@@ -79,7 +79,7 @@ export default function StyleGuide() {
       </div>
     </Part>
 
-    <Part name="Botones" note="Uno negro por pantalla, para la acción principal. El resto lleva borde.">
+    <Part name="Botones" note="Uno negro por formulario o panel, para la acción principal. El resto lleva borde.">
       <div className="flex flex-wrap items-center gap-3">
         <Button>Registrar entrada</Button><Button variant="outline">Ver planes</Button><Button variant="ghost">Cancelar</Button>
         <Button variant="destructive">Anular pago</Button><Button disabled>Guardando…</Button>

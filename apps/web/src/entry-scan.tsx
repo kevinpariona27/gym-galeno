@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CheckField, Notice, Panel } from '@/components/app';
+import { Button } from '@/components/ui/button';
 import { api, request, uncertain, useTask } from './api.js';
 import { entryToken } from './entry-code.js';
 
@@ -49,8 +51,8 @@ function Camera({ hint, onText }: { hint: string; onText: (text: string) => void
     })();
     return stop;
   }, []);
-  return problem ? <p className="alert" role="alert">{problem}</p>
-    : <><p role="status">{hint}</p><video ref={video} className="rx-camera" muted playsInline aria-label="Vista de la cámara" /></>;
+  return problem ? <Notice kind="destructive">{problem}</Notice>
+    : <><p role="status">{hint}</p><video ref={video} className="aspect-4/3 w-full max-w-xl rounded-xl bg-foreground object-cover" muted playsInline aria-label="Vista de la cámara" /></>;
 }
 
 export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSignedOut: () => void }) {
@@ -83,31 +85,31 @@ export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSig
     setCheck(null);
   });
   const error = scan.error || enter.error;
-  return <section className="rx-panel rx-scan" aria-labelledby="rx-scan-title">
-    <div className="section-heading">
-      <h1 id="rx-scan-title">Escanear QR de ingreso</h1>
-      <button type="button" className="secondary" onClick={onClose}>Cerrar lector</button>
+  return <Panel role="region" aria-labelledby="rx-scan-title">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <h1 id="rx-scan-title" className="text-4xl">Escanear QR de ingreso</h1>
+      <Button type="button" variant="outline" onClick={onClose}>Cerrar lector</Button>
     </div>
-    {entered && <p className="notice rx-entered" role="status">{entered} puede entrar.</p>}
-    {error && <p className="alert" role="alert">{error}</p>}
-    {check ? <div className="rx-identity">
-      <img src={check.photo} alt={`Foto de ${check.name}`} />
-      <div>
-        <h2>{check.name}</h2>
+    {entered && <Notice kind="success"><strong className="text-xl">{entered} puede entrar.</strong></Notice>}
+    {error && <Notice kind="destructive">{error}</Notice>}
+    {check ? <div className="flex flex-wrap gap-6">
+      <img className="aspect-square w-full max-w-80 rounded-xl border bg-sand object-contain" src={check.photo} alt={`Foto de ${check.name}`} />
+      <div className="grid flex-[1_1_16rem] content-start gap-4">
+        <h2 className="text-4xl">{check.name}</h2>
         <p>Compara la foto con la persona que tienes delante.</p>
-        <button type="button" disabled={enter.busy} onClick={() => void letIn(check)}>Es la misma persona, puede entrar</button>
-        <button type="button" className="secondary" disabled={enter.busy} onClick={() => setCheck(null)}>No es la misma persona</button>
+        <Button type="button" className="h-auto min-h-14 py-2 text-lg whitespace-normal" disabled={enter.busy} onClick={() => void letIn(check)}>Es la misma persona, puede entrar</Button>
+        <Button type="button" variant="outline" className="h-14 text-lg" disabled={enter.busy} onClick={() => setCheck(null)}>No es la misma persona</Button>
       </div>
     </div> : <Camera onText={read}
       hint={scan.busy ? 'Revisando…' : strange ? 'Ese código no es de ingreso al gym.' : 'Pon el QR del socio frente a la cámara.'} />}
-  </section>;
+  </Panel>;
 }
 
 export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string; onSignedOut: () => void }) {
   const [compared, setCompared] = useState(false);
   const [entered, setEntered] = useState(false);
   const { busy, error, run } = useTask('enter', onSignedOut);
-  return <form className="rx-entry" onSubmit={event => {
+  return <form className="grid flex-[0_1_25rem] content-start gap-4" onSubmit={event => {
     event.preventDefault();
     void run(async () => {
       const { checkId } = await api<Check>('POST', '/entry/dni-lookups', { dni });
@@ -115,11 +117,11 @@ export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string
       setEntered(true);
     });
   }}>
-    {entered ? <p className="notice rx-entered" role="status">{name} puede entrar.</p> : <>
-      <label className="rx-check"><input type="checkbox" required checked={compared} onChange={e => setCompared(e.target.checked)} />
-        Comparé el DNI original con la persona.</label>
-      {error && <p className="alert" role="alert">{error}</p>}
-      <button disabled={busy}>Registrar ingreso con DNI</button>
+    {entered ? <Notice kind="success"><strong className="text-xl">{name} puede entrar.</strong></Notice> : <>
+      <CheckField checked={compared} onChange={setCompared}>
+        Comparé el DNI original con la persona.</CheckField>
+      {error && <Notice kind="destructive">{error}</Notice>}
+      <Button className="h-14 text-lg" disabled={busy}>Registrar ingreso con DNI</Button>
     </>}
   </form>;
 }

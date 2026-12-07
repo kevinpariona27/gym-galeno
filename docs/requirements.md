@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.21 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.22 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -107,12 +107,13 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B97 | Confirmed | The administrator creates promotions with their own price and dates; Reception only picks one when selling | "Sí, agregalas" (answer to "¿El sistema tiene que manejar promociones por fechas […]? […] el administrador crearía la promo con su precio y sus fechas, y recepción solo la elegiría al vender") |
 | B98 | Confirmed | Promotions are for new sales only, never for renewals | "No, solo ventas nuevas" (answer to "¿La promoción puede usarse también para renovar, o solo para ventas nuevas?") |
 | B99 | Confirmed | The gym gets a public page. This is a first version for the user to review; its final design, address and content are still open | "si" (answer to "¿Armo una primera versión para que la veas, con este estilo adaptado a Galeno?") |
-| B100 | Confirmed | Every screen follows one [style guide](style-guide.md), close to the minimalism of bioritmo.com.pe without copying its brand, text or images. The public page is built first; Reception, the member app and the dashboards change only after the user reviews it | "Quiero una página que visualmente se parezca al minimalismo que tiene https://www.bioritmo.com.pe/" […] "una guia de estilos que despues va a ser usada para crear todos los componentes atomicos"; "Sí, todas"; "q7 que sea el c"; "si" (confirming the full summary) |
+| B100 | Confirmed revision | Every screen follows one [style guide](style-guide.md), close to the minimalism of bioritmo.com.pe without copying its brand, text or images. It covers the public page, Reception, the member app and the dashboards | "Quiero una página que visualmente se parezca al minimalismo que tiene https://www.bioritmo.com.pe/" […] "una guia de estilos que despues va a ser usada para crear todos los componentes atomicos"; "Sí, todas"; "q7 que sea el c"; "si" (confirming the full summary); "Sí, aplicalo" (answer to "¿Paso este estilo a recepción, la app y los paneles?") |
 | B101 | Confirmed | Basic interface components are built with shadcn | "para los componentes atomicos quiero que usemos shadcn para la implementacion de ellos" |
 | B102 | Confirmed | Free stock photos may be used while the page is under review; the gym's own photos replace them before publishing | "Sí, todas" and "si" (accepting provisional Pexels or Unsplash photos, replaced with real ones before publishing) |
 
 ## Revision history
 
+- v0.22 revises B100 and adds A88: the user approved the style for Reception, the member app and the dashboards, which until now waited for that review.
 - v0.21 adds B100–B102/A86–A87: the agreed visual style, shadcn components and provisional photos. A85 no longer expects empty photo frames.
 - v0.20 adds B99/A85: first version of the public page.
 - v0.19 adds B98/A84: promotions no longer apply to renewals, which P09 had proposed.
@@ -275,6 +276,7 @@ All amounts below are illustrative, not configured plan prices.
 | A85 | B99, B81, B95, B96 | Without signing in, `/inicio` shows the five plans with their current catalog prices and real savings, and links to the member app. If prices do not load, it says so and offers a retry. Address, opening hours and phone appear as missing until the gym supplies or approves them |
 | A86 | B100, B101 | Text, notice and border colors in the theme reach WCAG AA contrast on the backgrounds they are used on. In development, `/estilos` shows every color, type size and basic component with the values in use; the production build does not include it |
 | A87 | B102, B99 | Where the public page presents photos as the gym, it says they are samples. Each provisional photo has its source recorded |
+| A88 | B100, B101 | Reception, the member app and the dashboards follow the style guide on phone and desktop without sideways page scrolling, and every action they had still works. The installed member app keeps its fonts without a connection |
 
 ## Verification contract
 

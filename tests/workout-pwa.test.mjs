@@ -21,7 +21,9 @@ async function builtWorker(bundle) {
 const bundle = (js = 'console.log(1)', html = '<script src="/assets/app-a.js"></script>') => ({
   'index.html': { type: 'asset', fileName: 'index.html', source: html },
   'assets/app-a.js': { type: 'chunk', fileName: 'assets/app-a.js', code: js },
-  'assets/app-a.css': { type: 'asset', fileName: 'assets/app-a.css', source: 'body{}' }
+  'assets/app-a.css': { type: 'asset', fileName: 'assets/app-a.css', source: 'body{}' },
+  ...Object.fromEntries(['work-sans-latin-a.woff2', 'work-sans-latin-ext-a.woff2', 'squat-a.webp'].map(name =>
+    ['assets/' + name, { type: 'asset', fileName: 'assets/' + name, source: new Uint8Array([1]) }]))
 });
 function worker(source) {
   const handlers = {}, stores = new Map(), requests = [], deleted = [];
@@ -60,7 +62,7 @@ test('build generates content-versioned allowlist for concrete built assets', as
   const w = worker(first);
   await w.lifecycle('install');
   const paths = w.requests.map(r => new URL(r.url).pathname).sort();
-  assert.deepEqual(paths, ['/', '/assets/app-a.css', '/assets/app-a.js', '/icon.svg', '/index.html', '/manifest.webmanifest'].sort());
+  assert.deepEqual(paths, ['/', '/assets/app-a.css', '/assets/app-a.js', '/assets/work-sans-latin-a.woff2', '/icon.svg', '/index.html', '/manifest.webmanifest'].sort());
   for (const request of w.requests) {
     assert.equal(request.cache, 'reload');
     assert.equal(request.credentials, 'omit');

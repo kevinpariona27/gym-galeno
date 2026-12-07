@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import './style.css';
+import { AppBar, Field, Notice, Panel } from '@/components/app';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { day, moment } from './dates.js';
 import { EntryQr, UseAccessCode } from './member-entry.js';
+import './theme.css';
 
 type Measurement = 'weight_repetitions' | 'repetitions' | 'duration';
 type Exercise = { exerciseId: string; name: string; measurementType: Measurement };
@@ -119,19 +124,115 @@ export default function MemberApp() {
   const validSets = sets.length <= 1000 && sets.every(s => (s.type !== 'weight_repetitions' || Number.isInteger(s.weightGrams) && s.weightGrams! >= 0 && s.weightGrams! <= 10000000) && (s.type === 'duration' ? Number.isInteger(s.durationSeconds) && s.durationSeconds! >= 1 && s.durationSeconds! <= 86400 : Number.isInteger(s.repetitions) && s.repetitions! >= 1 && s.repetitions! <= 100000));
   const disabled = busy || offline;
   return <>
-    <header><div className="header-inner"><span className="brand-mark" aria-hidden="true">✳</span><div><strong>Gym Galeno</strong></div></div></header>
-    <main>
-      <div className="intro"><p className="eyebrow">TUS ENTRENAMIENTOS</p><h1>Aprovecha tu día</h1><p>Tu ingreso, tu rutina y tu progreso en un solo lugar.</p></div>
-      {offline && <div className="banner" role="status"><strong>Sin conexión.</strong> No puedes guardar. Lo que escribas se pierde si cierras esta página. <button type="button" onClick={checkConnection} disabled={busy}>Comprobar conexión</button></div>}
-      {error && <div className="alert" role="alert">{error}</div>}{notice && <div className="notice" role="status">{notice}</div>}{busy && <p role="status">Cargando…</p>}
-      {!member ? <section className="card login"><p className="eyebrow">HOLA</p><h2>{firstTime ? 'Crea tu contraseña' : 'Inicia sesión'}</h2>{firstTime ? <UseAccessCode offline={offline} onDone={activated => { setDni(activated); setFirstTime(false); setError(''); setNotice('Contraseña creada. Ya puedes iniciar sesión.'); }} /> : <><p>Usa tu DNI y tu contraseña.</p><form onSubmit={login}><label>DNI<input autoComplete="username" inputMode="numeric" pattern="[0-9]{8}" required value={dni} onChange={e => setDni(e.target.value)} /></label><label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label><button disabled={disabled}>Iniciar sesión</button></form></>}<button type="button" className="text-button" onClick={() => { setFirstTime(!firstTime); setError(''); setNotice(''); }}>{firstTime ? 'Ya tengo contraseña' : '¿Primera vez? Usa tu código de acceso'}</button></section> : <>
+    <AppBar className="max-w-3xl" />
+    <main className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-5 px-5 py-8 md:px-8 md:py-12">
+      <div className="mb-3">
+        <h1 className="text-5xl md:text-6xl">Aprovecha tu día</h1>
+        <p className="mt-3 text-lg text-muted-foreground">Tu ingreso, tu rutina y tu progreso en un solo lugar.</p>
+      </div>
+      {offline && <Notice kind="warning" action={<Button type="button" variant="outline" onClick={checkConnection} disabled={busy}>Comprobar conexión</Button>}>
+        <strong>Sin conexión.</strong> No puedes guardar. Lo que escribas se pierde si cierras esta página.</Notice>}
+      {error && <Notice kind="destructive">{error}</Notice>}
+      {notice && <Notice kind="success">{notice}</Notice>}
+      {busy && <p role="status">Cargando…</p>}
+      {!member ? <Panel className="max-w-lg">
+        <h2 className="text-3xl">{firstTime ? 'Crea tu contraseña' : 'Inicia sesión'}</h2>
+        {firstTime ? <UseAccessCode offline={offline} onDone={activated => { setDni(activated); setFirstTime(false); setError(''); setNotice('Contraseña creada. Ya puedes iniciar sesión.'); }} />
+          : <form onSubmit={login} className="grid gap-5">
+            <p>Usa tu DNI y tu contraseña.</p>
+            <Field label="DNI"><Input autoComplete="username" inputMode="numeric" pattern="[0-9]{8}" required value={dni} onChange={e => setDni(e.target.value)} /></Field>
+            <Field label="Contraseña"><Input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></Field>
+            <Button size="lg" disabled={disabled}>Iniciar sesión</Button>
+          </form>}
+        <Button type="button" variant="link" className="h-auto justify-self-start px-0 py-2 text-left whitespace-normal underline" onClick={() => { setFirstTime(!firstTime); setError(''); setNotice(''); }}>
+          {firstTime ? 'Ya tengo contraseña' : '¿Primera vez? Usa tu código de acceso'}</Button>
+      </Panel> : <>
         <EntryQr offline={offline} onSignedOut={() => { setMember(''); setError('Tu sesión terminó. Inicia sesión otra vez.'); }} />
-        <section className="card"><div className="section-heading"><div><p className="eyebrow">TU PLAN</p><h2>Rutina actual</h2></div><button className="secondary" disabled={disabled} onClick={() => void run(() => loadRoutine(member))}>Actualizar</button></div>{routineState && <p role="status">{routineState}</p>}{routine && <><h3>{routine.name}</h3><div className="days">{routine.days.map(item => <div className="day" key={item.day}><strong>Día {item.day}</strong>{item.exercises.length ? <ul>{item.exercises.map(ex => <li key={ex.exerciseId}>{ex.name} <span>({measurementNames[ex.measurementType]})</span></li>)}</ul> : <p>Sin ejercicios.</p>}</div>)}</div></>}<button disabled={disabled} onClick={start}>Empezar o continuar entrenamiento</button><p className="hint">Para empezar necesitas haber registrado hoy tu ingreso y tener tu plan al día.</p></section>
-        {workout && <section className="card" aria-labelledby="workout-title"><div className="section-heading"><div><p className="eyebrow">{day(workout.localDate)}, {statusNames[workout.status]}</p><h2 id="workout-title" ref={workoutHeading} tabIndex={-1}>Entrenamiento del día {workout.day}</h2><p className="hint">Empezó el {moment(workout.startedAt)}</p></div><button className="secondary" disabled={disabled} onClick={reload}>Volver a cargar</button></div><p className="hint">Volver a cargar borra lo que no hayas guardado.</p>{!workout.exercises.length && <p>Este entrenamiento no tiene ejercicios.</p>}{workout.exercises.map(ex => <div className="exercise" key={ex.exerciseId}><div className="section-heading"><h3>{ex.name}</h3><button className="secondary" disabled={disabled || conflict} onClick={() => addSet(ex)}>Agregar serie</button></div>{sets.map((s, index) => s.exerciseId !== ex.exerciseId ? null : <div className="set-row" key={index}><strong>Serie {sets.slice(0, index + 1).filter(item => item.exerciseId === ex.exerciseId).length}</strong>{s.type === 'weight_repetitions' && <label>Peso (gramos)<input type="number" min="0" max="10000000" step="1" disabled={busy || conflict} value={Number.isNaN(s.weightGrams) ? '' : s.weightGrams} onChange={e => updateSet(index, 'weightGrams', e.target.value)} /></label>}{s.type !== 'duration' ? <label>Repeticiones<input type="number" min="1" max="100000" step="1" disabled={busy || conflict} value={Number.isNaN(s.repetitions) ? '' : s.repetitions} onChange={e => updateSet(index, 'repetitions', e.target.value)} /></label> : <label>Segundos<input type="number" min="1" max="86400" step="1" disabled={busy || conflict} value={Number.isNaN(s.durationSeconds) ? '' : s.durationSeconds} onChange={e => updateSet(index, 'durationSeconds', e.target.value)} /></label>}<button className="text-button" aria-label={`Quitar serie ${index + 1} de ${ex.name}`} disabled={disabled || conflict} onClick={() => setSets(prev => prev.filter((_, i) => i !== index))}>Quitar</button></div>)}</div>)}{workout.status !== 'running' && <label>Notas<textarea maxLength={2000} disabled={busy || conflict} value={notes} onChange={e => setNotes(e.target.value)} /></label>}{!validSets && <p className="alert">Escribe números enteros válidos en todas las series.</p>}<div className="actions"><button disabled={disabled || conflict || !validSets} onClick={save}>{workout.status === 'running' ? 'Guardar series' : 'Guardar corrección'}</button>{workout.status === 'running' && <button className="secondary" disabled={disabled || conflict} onClick={finish}>Terminar entrenamiento</button>}</div>{workout.status === 'running' && <p className="hint">Guarda las series antes de terminar. Lo que no guardes se pierde.</p>}</section>}
-        <section className="card"><p className="eyebrow">TOMA AIRE</p><h2>Descanso entre series</h2><p>No alarga el tiempo límite del entrenamiento.</p><div className="timer"><label>Segundos<input type="number" min="1" max="3600" value={seconds} onChange={e => setSeconds(Number(e.target.value))} /></label><output aria-live="polite">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output><button className="secondary" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => setTimerEnd(Date.now() + seconds * 1000)}>Empezar descanso</button><button className="text-button" onClick={() => { setTimerEnd(null); setRemaining(0); }}>Reiniciar</button></div></section>
-        <section className="card"><p className="eyebrow">TU PROGRESO</p><h2>Historial</h2><p>Elige hasta 31 días.</p><form className="date-form" onSubmit={e => { e.preventDefault(); void loadHistory(); }}><label>Desde<input type="date" required value={from} onChange={e => { setFrom(e.target.value); setHistory(null); }} /></label><label>Hasta<input type="date" required value={to} onChange={e => { setTo(e.target.value); setHistory(null); }} /></label><button disabled={disabled}>Buscar</button></form>{historyState && <p role="status">{historyState}</p>}{history && <>{history.workouts.length === 0 ? <p>No hay entrenamientos en esas fechas.</p> : <ul className="history">{history.workouts.map(w => <li key={w.id}><div><strong>Día {w.day}</strong><p>{day(w.localDate)}, {statusNames[w.status]}</p></div><button className="secondary" disabled={disabled} onClick={() => openWorkout(w.id)}>Ver detalle</button></li>)}</ul>}{history.nextCursor && <button className="secondary" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</button>}</>}</section>
+
+        <Panel>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-3xl">Rutina actual</h2>
+            <Button variant="outline" disabled={disabled} onClick={() => void run(() => loadRoutine(member))}>Actualizar</Button>
+          </div>
+          {routineState && <p role="status">{routineState}</p>}
+          {routine && <>
+            <h3 className="text-2xl">{routine.name}</h3>
+            <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">{routine.days.map(item => <div key={item.day} className="border-t border-divider pt-3">
+              <strong>Día {item.day}</strong>
+              {item.exercises.length ? <ul className="mt-1 grid gap-1">{item.exercises.map(ex =>
+                <li key={ex.exerciseId}>{ex.name} <span className="text-sm text-muted-foreground">({measurementNames[ex.measurementType]})</span></li>)}</ul> : <p>Sin ejercicios.</p>}
+            </div>)}</div>
+          </>}
+          <Button size="lg" className="h-auto min-h-12 py-2 whitespace-normal" disabled={disabled} onClick={start}>Empezar o continuar entrenamiento</Button>
+          <p className="text-sm text-muted-foreground">Para empezar necesitas haber registrado hoy tu ingreso y tener tu plan al día.</p>
+        </Panel>
+
+        {workout && <Panel aria-labelledby="workout-title" role="region">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="workout-title" ref={workoutHeading} tabIndex={-1} className="text-3xl">Entrenamiento del día {workout.day}</h2>
+              <p className="mt-2 flex flex-wrap items-center gap-2"><Badge variant={workout.status === 'completed' ? 'success' : 'outline'}>{statusNames[workout.status]}</Badge>{day(workout.localDate)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Empezó el {moment(workout.startedAt)}</p>
+            </div>
+            <Button variant="outline" disabled={disabled} onClick={reload}>Volver a cargar</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">Volver a cargar borra lo que no hayas guardado.</p>
+          {!workout.exercises.length && <p>Este entrenamiento no tiene ejercicios.</p>}
+          {workout.exercises.map(ex => <div key={ex.exerciseId} className="grid gap-4 border-t pt-5">
+            <div className="flex items-center justify-between gap-4">
+              <h3 className="text-2xl">{ex.name}</h3>
+              <Button variant="outline" disabled={disabled || conflict} onClick={() => addSet(ex)}>Agregar serie</Button>
+            </div>
+            {sets.map((s, index) => s.exerciseId !== ex.exerciseId ? null : <div key={index} className="border-t border-divider pt-3">
+              <div className="flex items-center justify-between">
+                <strong>Serie {sets.slice(0, index + 1).filter(item => item.exerciseId === ex.exerciseId).length}</strong>
+                <Button variant="link" className="px-0 underline" aria-label={`Quitar serie ${index + 1} de ${ex.name}`} disabled={disabled || conflict} onClick={() => setSets(prev => prev.filter((_, i) => i !== index))}>Quitar</Button>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                {s.type === 'weight_repetitions' && <Field label="Peso (gramos)"><Input type="number" min="0" max="10000000" step="1" disabled={busy || conflict} value={Number.isNaN(s.weightGrams) ? '' : s.weightGrams} onChange={e => updateSet(index, 'weightGrams', e.target.value)} /></Field>}
+                {s.type !== 'duration' ? <Field label="Repeticiones"><Input type="number" min="1" max="100000" step="1" disabled={busy || conflict} value={Number.isNaN(s.repetitions) ? '' : s.repetitions} onChange={e => updateSet(index, 'repetitions', e.target.value)} /></Field>
+                  : <Field label="Segundos"><Input type="number" min="1" max="86400" step="1" disabled={busy || conflict} value={Number.isNaN(s.durationSeconds) ? '' : s.durationSeconds} onChange={e => updateSet(index, 'durationSeconds', e.target.value)} /></Field>}
+              </div>
+            </div>)}
+          </div>)}
+          {workout.status !== 'running' && <Field label="Notas"><Textarea maxLength={2000} disabled={busy || conflict} value={notes} onChange={e => setNotes(e.target.value)} /></Field>}
+          {!validSets && <Notice kind="destructive">Escribe números enteros válidos en todas las series.</Notice>}
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={disabled || conflict || !validSets} onClick={save}>{workout.status === 'running' ? 'Guardar series' : 'Guardar corrección'}</Button>
+            {workout.status === 'running' && <Button variant="outline" disabled={disabled || conflict} onClick={finish}>Terminar entrenamiento</Button>}
+          </div>
+          {workout.status === 'running' && <p className="text-sm text-muted-foreground">Guarda las series antes de terminar. Lo que no guardes se pierde.</p>}
+        </Panel>}
+
+        <Panel>
+          <h2 className="text-3xl">Descanso entre series</h2>
+          <output aria-live="polite" className="font-display text-7xl leading-none font-semibold tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Segundos" className="w-full sm:w-28"><Input type="number" min="1" max="3600" value={seconds} onChange={e => setSeconds(Number(e.target.value))} /></Field>
+            <Button variant="outline" className="max-sm:flex-1 max-sm:px-4" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => setTimerEnd(Date.now() + seconds * 1000)}>Empezar descanso</Button>
+            <Button variant="ghost" className="max-sm:px-4" onClick={() => { setTimerEnd(null); setRemaining(0); }}>Reiniciar</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">No alarga el tiempo límite del entrenamiento.</p>
+        </Panel>
+
+        <Panel>
+          <h2 className="text-3xl">Historial</h2>
+          <form className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={e => { e.preventDefault(); void loadHistory(); }}>
+            <Field label="Desde"><Input type="date" required value={from} onChange={e => { setFrom(e.target.value); setHistory(null); }} /></Field>
+            <Field label="Hasta"><Input type="date" required value={to} onChange={e => { setTo(e.target.value); setHistory(null); }} /></Field>
+            <Button variant="outline" disabled={disabled}>Buscar</Button>
+          </form>
+          <p className="text-sm text-muted-foreground">Elige hasta 31 días.</p>
+          {historyState && <p role="status">{historyState}</p>}
+          {history && <>
+            {history.workouts.length === 0 ? <p>No hay entrenamientos en esas fechas.</p> : <ul>{history.workouts.map(w => <li key={w.id} className="flex items-center justify-between gap-4 border-t border-divider py-3">
+              <div><strong>Día {w.day}</strong><p className="text-muted-foreground">{day(w.localDate)}, {statusNames[w.status]}</p></div>
+              <Button variant="outline" disabled={disabled} onClick={() => openWorkout(w.id)}>Ver detalle</Button></li>)}</ul>}
+            {history.nextCursor && <Button variant="outline" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</Button>}
+          </>}
+        </Panel>
       </>}
-      <footer>Tus entrenamientos son privados. Lo que no guardes se pierde al cerrar esta página.</footer>
+      <p className="text-sm text-muted-foreground">Tus entrenamientos son privados. Lo que no guardes se pierde al cerrar esta página.</p>
     </main>
   </>;
 }
