@@ -11,14 +11,15 @@ Start the loopback Worker and built Vite preview as below. Open `/staff` on the 
 
 Results are snapshots. Refresh the dashboard for current data. While any cash session is open, Admin receives no finance values (sales or collections), including while a retained count awaits justification. The page clears figures on role or range changes, failed requests and offline transitions. No dashboard data is stored in browser storage.
 
-### Run the local member PWA
+### Run the local web app
 
 1. With synthetic data, build the Worker (`npm run build`), migrate the existing local state directory and start `npm run dev:api -- --state-dir <existing-local-directory> --port 8787`.
 2. Build the PWA with `npm run build --workspace @gym/web` and serve it with `npm run preview --workspace @gym/web`. Open the loopback URL Vite prints. The dev/preview API proxy defaults to port 8787 (`GYM_API_PORT` overrides the port, never the host).
-3. Sign in as a synthetic member with an active routine and an authorized U5 entry for today in Lima. Choose **Start or resume workout**, save sets, then finish. The member can read protected history and correct eligible records.
-4. To check offline behavior, load the built PWA once online. Disconnect: the app shell can load, but writes stay disabled and no private responses are cached. Use **Check connection** after reconnecting; no pending write is replayed.
+3. For QR entry, set `QR_SIGNING_KEY_HEX` to at least 32 random bytes in hexadecimal before starting the API. Open `/reception` as Admin or Reception to register, sell, charge and check in members. A new member creates a password with the access code from reception, then chooses **Show entry QR**. Browsers allow the camera only on HTTPS or on this computer's loopback address.
+4. Sign in as a synthetic member with an active routine and an authorized U5 entry for today in Lima. Choose **Start or resume workout**, save sets, then finish. The member can read protected history and correct eligible records.
+5. To check offline behavior, load the built PWA once online. Disconnect: the app shell can load, but writes stay disabled and no private responses are cached. Use **Check connection** after reconnecting; no pending write is replayed.
 
-The browser preview does not provision a Cloudflare project or supply a staff scanner, administration screens or real member data.
+The browser preview does not provision a Cloudflare project or supply administration screens or real member data.
 
 - [U6 training routines OpenAPI](training-routines.openapi.yaml) documents the local catalog, templates, trainer assignment and active member routine API; verify with `npm run check:api -- docs/api/training-routines.openapi.yaml`. Admin and Trainers manage catalog entries; Trainers read all templates but edit only their own. Admin/Reception manage Trainer-role assignment; only Admin and currently assigned Trainers manage member routines. Members read only their own active routine even while blocked. Replacement archives a stable independent snapshot. No media provisioning, upload, remote URL handling or destructive deletion is defined. U7 owns workouts, actual sets, history, timers, in-progress UI and expiry; The workout, actual-set and history portions of A15/A32/A53 remain U7 work. Revisions and atomic conflict handling are technical contract choices, not new business policy.
 - [U2 identity OpenAPI](identity.openapi.json) covers the local identity operations.

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, failureOf, uncertain, useTask } from './staff-api.js';
+import { api, failureOf, uncertain, useTask } from './api.js';
 import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, solesInput, type Period, type Task } from './reception-utils.js';
+import { EntryPhoto } from './entry-photo.js';
+import { DniEntry } from './entry-scan.js';
 import { money } from './staff-dashboard-utils.js';
 
 type Contact = { name: string; phone: string; relationship?: string };
@@ -228,10 +230,13 @@ export function MemberPanel({ member, onSignedOut }: { member: Member; onSignedO
   };
 
   return <section aria-labelledby="rx-member-name">
-    <div className="rx-person">
+    <div className="rx-person"><div>
       <h1 id="rx-member-name">{member.name}</h1>
       <p>DNI {member.dni}, phone {member.phone}</p>
       <p>Emergency: {member.emergencyContact.name}, {member.emergencyContact.phone}</p>
+      <EntryPhoto memberId={member.id} initial={member.hasPhoto} onSignedOut={onSignedOut} />
+    </div>
+      <DniEntry dni={member.dni} name={member.name} onSignedOut={onSignedOut} />
     </div>
     {result && <p className={result.kind === 'done' ? 'notice' : 'alert'} role={result.kind === 'done' ? 'status' : 'alert'}>{result.text}</p>}
     {loading.error && <p className="alert" role="alert">{loading.error} <button type="button" className="secondary" onClick={() => void load()}>Load again</button></p>}

@@ -23,8 +23,22 @@
 .rx-find button { flex: 0 1 auto; padding-inline: 28px; }
 .rx-find input:focus-visible { outline-color: #172b29; }
 
-.rx-person { margin: 26px 2px 18px; }
+.rx-person { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 18px 40px; margin: 26px 2px 18px; }
+.rx-person > div { flex: 1 1 320px; }
 .rx-person p { margin: 0; color: #42554c; overflow-wrap: anywhere; }
+.rx-photo { margin-top: 12px; }
+/* The label is the button; the browser's own file control stays focusable inside it. */
+.rx-photo label { position: relative; width: fit-content; padding: 10px 16px; background: #fff; border: 1px solid #aabbb0; border-radius: 9px; font-size: 1rem; cursor: pointer; }
+.rx-photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rx-photo label:has(:focus-visible) { outline: 3px solid #429669; outline-offset: 3px; }
+.rx-entry { flex: 0 1 400px; }
+.rx-entry > button { width: 100%; min-height: 54px; font-size: 1.1rem; }
+.rx-main .rx-entered { font-size: 1.3rem; font-weight: 700; }
+.rx-camera { display: block; width: 100%; max-width: 560px; aspect-ratio: 4 / 3; object-fit: cover; background: #172b29; border-radius: 9px; }
+.rx-identity { display: flex; flex-wrap: wrap; gap: 24px; }
+.rx-identity img { width: min(100%, 320px); aspect-ratio: 1; object-fit: contain; background: #f4f5ef; border-radius: 9px; }
+.rx-identity > div { flex: 1 1 260px; }
+.rx-identity button { width: 100%; min-height: 54px; margin-bottom: 10px; }
 .rx-columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .rx-till { display: grid; gap: 20px; }
 .rx-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; margin-top: 14px; }

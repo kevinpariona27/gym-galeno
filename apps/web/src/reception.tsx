@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, failureOf, useTask } from './staff-api.js';
+import { api, failureOf, useTask } from './api.js';
+import { ScanEntry } from './entry-scan.js';
 import ReceptionCash from './reception-cash.js';
 import { MemberPanel, RegisterMember, type Member } from './reception-member.js';
 import './reception.css';
@@ -60,11 +61,12 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
   const [dni, setDni] = useState('');
   const [member, setMember] = useState<Member | null>(null);
   const [unknownDni, setUnknownDni] = useState('');
+  const [scanning, setScanning] = useState(false);
   const { busy, error, run } = useTask('find', onSignedOut);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
-  const clear = () => { setMember(null); setUnknownDni(''); };
+  const clear = () => { setMember(null); setUnknownDni(''); setScanning(false); };
   const find = (event: FormEvent) => {
     event.preventDefault();
     clear();
@@ -84,9 +86,11 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
           title="8 digits" placeholder="8 digits" readOnly={busy} value={dni}
           onChange={e => { setDni(e.target.value.replace(/\D/g, '')); clear(); }} />
         <button disabled={busy}>Find member</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => { clear(); setDni(''); setScanning(true); }}>Scan QR</button>
       </div>
     </form>
     {error && <p className="alert" role="alert">{error}</p>}
+    {scanning && <ScanEntry onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}
     {member && <MemberPanel key={member.id} member={member} onSignedOut={onSignedOut} />}
