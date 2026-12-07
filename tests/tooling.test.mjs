@@ -87,12 +87,12 @@ test('documentation checker rejects missing links, undefined IDs and missing cov
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(new URL(`../${file}`, import.meta.url), dest);
   }
-  writeFileSync(join(scratch, 'README.md'), '[missing](absent.md)\nB99\n');
+  writeFileSync(join(scratch, 'README.md'), '[missing](absent.md)\nB999\n');
   writeFileSync(join(scratch, 'docs/delivery-plan.md'), '| U1 | tooling | none | none |\n');
   const result = spawnSync(process.execPath, [join(scratch, 'scripts/check-docs.mjs')], { encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /missing link absent\.md/);
-  assert.match(result.stderr, /undefined B99/);
+  assert.match(result.stderr, /undefined B999/);
   assert.match(result.stderr, /Missing delivery coverage: A01/);
 });

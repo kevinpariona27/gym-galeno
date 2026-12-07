@@ -8,14 +8,14 @@ const documents = new Map(files.map(file => [file, readFileSync(resolve(root, fi
 const requirements = documents.get('docs/requirements.md');
 const defined = new Set();
 const errors = [];
-for (const match of requirements.matchAll(/^\|\s*([BPA]\d{2})\s*\|/gm)) {
+for (const match of requirements.matchAll(/^\|\s*([BPA]\d{2,3})\s*\|/gm)) {
   if (defined.has(match[1])) errors.push(`Duplicate definition: ${match[1]}`);
   defined.add(match[1]);
 }
 
 function references(text) {
   const result = new Set();
-  for (const match of text.matchAll(/\b([BPA])(\d{2})(?:\s*[–-]\s*\1(\d{2}))?\b/g)) {
+  for (const match of text.matchAll(/\b([BPA])(\d{2,3})(?:\s*[–-]\s*\1(\d{2,3}))?\b/g)) {
     const start = Number(match[2]);
     const end = match[3] ? Number(match[3]) : start;
     if (end < start) { errors.push(`Invalid range: ${match[0]}`); continue; }

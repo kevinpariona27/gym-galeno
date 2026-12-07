@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import { day, moment } from './dates.js';
@@ -139,6 +139,7 @@ function App() {
   </>;
 }
 
-const pages: Partial<Record<string, ComponentType>> = { '/staff': StaffDashboard, '/reception': Reception };
+const pages: Partial<Record<string, ComponentType>> = { '/staff': StaffDashboard, '/reception': Reception,
+  '/inicio': lazy(() => import('./home.js')) };
 const Page = pages[window.location.pathname] ?? App;
-createRoot(document.getElementById('root')!).render(<Page />);
+createRoot(document.getElementById('root')!).render(<Suspense><Page /></Suspense>);

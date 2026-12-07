@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.19 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.20 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -106,9 +106,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B96 | Confirmed | The pilot gym is Gym Galeno, in Ayacucho; screens show that name. Its logo and contact details are used only once the user supplies or approves them | "esta es la pagina del gym" (with https://www.facebook.com/gimnasio.galeno) |
 | B97 | Confirmed | The administrator creates promotions with their own price and dates; Reception only picks one when selling | "Sí, agregalas" (answer to "¿El sistema tiene que manejar promociones por fechas […]? […] el administrador crearía la promo con su precio y sus fechas, y recepción solo la elegiría al vender") |
 | B98 | Confirmed | Promotions are for new sales only, never for renewals | "No, solo ventas nuevas" (answer to "¿La promoción puede usarse también para renovar, o solo para ventas nuevas?") |
+| B99 | Confirmed | The gym gets a public page. This is a first version for the user to review; its final design, address and content are still open | "si" (answer to "¿Armo una primera versión para que la veas, con este estilo adaptado a Galeno?") |
 
 ## Revision history
 
+- v0.20 adds B99/A85: first version of the public page.
 - v0.19 adds B98/A84: promotions no longer apply to renewals, which P09 had proposed.
 - v0.18 adds B97/P09/A80–A83: promotions by date. P09 holds the details the user has not decided.
 - v0.17 adds B95–B96/A78–A79: screens in Spanish, under the name Gym Galeno.
@@ -266,6 +268,7 @@ All amounts below are illustrative, not configured plan prices.
 | A82 | B97, P09, B32 | A promotion that has not started, has passed, was ended, belongs to another plan, is unknown or is no longer cheaper than the plan is refused; so is combining one with a manual discount. No membership is created |
 | A83 | B97, P09, P01 | Ending a promotion stops new sales at once and leaves the price and promotion name of sold memberships unchanged; ending it twice conflicts |
 | A84 | B98, P09 | A renewal with a promotion is rejected, and so is a sale with one to a member who has a current or scheduled membership, even when the new period would start later. No membership is created. A member whose memberships are all expired or cancelled can buy with a promotion |
+| A85 | B99, B81, B95, B96 | Without signing in, `/inicio` shows the five plans with their current catalog prices and real savings, and links to the member app. If prices do not load, it says so and offers a retry. Photos, address, opening hours and phone appear as missing until the gym supplies or approves them |
 
 ## Verification contract
 
