@@ -24,7 +24,7 @@ test('B77 requires staff DNI at creation and first-admin bootstrap', () => {
 test('technical password policy is specified separately from existing credential input', () => {
   const api = contract();
   const policy = api['x-identity-policy'].password;
-  assert.deepEqual(policy, { classification: 'technical choice, not business policy', minLength: 15, maxLength: 128, algorithm: 'PBKDF2-SHA256', iterations: 600000, randomSalt: true });
+  assert.deepEqual(policy, { classification: 'technical choice, not business policy', minLength: 15, maxLength: 128, algorithm: 'PBKDF2-SHA256', iterations: 100000, randomSalt: true });
   for (const name of ['PasswordChange', 'RecoveryCompletion']) {
     const password = api.components.schemas[name].properties.newPassword;
     assert.equal(password.minLength, 15);

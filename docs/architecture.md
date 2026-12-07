@@ -73,7 +73,7 @@ Proposed relationships: a member has memberships; payments identify the membersh
 ## Technical defaults (accepted with B48–B75)
 
 - QR tokens: HMAC-SHA256 with a server secret, payload = member ID + expiry + random token ID; consumed token IDs are stored until expiry. Rotate the secret every 90 days.
-- Passwords: PBKDF2-SHA256 through Web Crypto (Workers-native), unique salt per account. A U1 synthetic probe in local workerd accepted 100000, 100001 and 600000 iterations. This establishes compatibility at those values, not a maximum, production latency or a validated password policy. Benchmark and review the chosen parameters before U2 authentication; do not infer them from a supposed runtime maximum.
+- Passwords: PBKDF2-SHA256 through Web Crypto (Workers-native), unique salt per account. The count is 100,000 iterations, the most that deployed Workers accept ([workerd issue 1346](https://github.com/cloudflare/workerd/issues/1346)); local workerd has no such cap, so local success at higher counts proves nothing about deployment. This is below the commonly recommended 600,000; the 15-character minimum and the login lockout (B49) reduce the risk but do not remove it. Stored hashes carry no iteration count, so changing it invalidates existing credentials. Login CPU time on a deployed Worker is not yet measured; the Free plan allows 10 ms per request.
 - Backups: scheduled Worker (cron) exports D1 and copies R2 daily to an encrypted bucket plus an external S3-compatible provider, 30-day lifecycle (B74).
 - Sessions: HTTP-only, secure, same-site cookies; recovery invalidates all sessions (P08).
 

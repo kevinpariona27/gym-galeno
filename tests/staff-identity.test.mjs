@@ -51,6 +51,40 @@ test('real workerd issues a staff session and applies uniform login lockout', as
   }
 });
 
+// Local workerd has no PBKDF2 iteration cap, but deployed Workers reject more than 100,000.
+test('staff login works under the deployed PBKDF2 cap and never reports a runtime failure as bad credentials', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gym-pbkdf2-test-'));
+  let worker;
+  t.after(async () => { if (worker) await worker.dispose(); rmSync(dir, { recursive: true, force: true }); });
+  assert.equal(cli(dir, 'migrate').status, 0);
+  bootstrapAdmin(dir);
+  const start = async cap => {
+    const bundled = await build({ entryPoints: ['apps/api/src/index.ts'], bundle: true, format: 'esm', platform: 'browser', write: false, banner: { js: `
+      const nativeDeriveBits = SubtleCrypto.prototype.deriveBits;
+      SubtleCrypto.prototype.deriveBits = function (algorithm, ...rest) {
+        if (algorithm.iterations > ${cap}) throw new DOMException('Pbkdf2 failed: iteration count not supported', 'NotSupportedError');
+        return nativeDeriveBits.call(this, algorithm, ...rest);
+      };` } });
+    return new Miniflare(convertV4MiniflareOptions({ name: 'local-identity', modules: true, script: bundled.outputFiles[0].text, compatibilityDate: '2026-12-04', host: '127.0.0.1', port: 0, d1Databases: { DB: 'synthetic-local-identity' }, resourcePersistencePath: dir }));
+  };
+  const login = async () => {
+    const response = await worker.dispatchFetch('http://127.0.0.1/api/v1/sessions/staff', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: admin.email, password: admin.password }) });
+    return { status: response.status, cookie: response.headers.get('set-cookie'), body: await response.text() };
+  };
+  worker = await start(0);
+  for (let i = 0; i < 6; i++) {
+    const failed = await login();
+    assert.equal(failed.status, 500);
+    assert.equal(failed.cookie, null);
+    assert.deepEqual(JSON.parse(failed.body), { code: 'internal_error', message: 'Request failed.' });
+  }
+  await worker.dispose();
+  worker = await start(100000);
+  const granted = await login();
+  assert.equal(granted.status, 204, 'runtime failures must not count toward lockout');
+  assert.match(granted.cookie ?? '', /^session=[0-9a-f]{64};/);
+});
+
 test('authenticated password change enforces gate, CSRF and atomic session revocation', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'gym-password-test-'));
   let worker;

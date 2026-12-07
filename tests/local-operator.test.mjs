@@ -42,6 +42,7 @@ test('public password primitives use distinct salts, verify credentials and pres
   assert.equal(await verifyPassword(password, first.salt, first.hash), true);
   assert.equal(await verifyPassword(password.trim(), first.salt, first.hash), false);
   assert.equal(await verifyPassword(password, first.salt, 'bad'), false);
+  assert.equal(await verifyPassword(password, 'bad', first.hash), false);
   assert.equal(validNewPassword('x'.repeat(14)), false);
   assert.equal(validNewPassword('x'.repeat(15)), true);
   assert.equal(validNewPassword('x'.repeat(128)), true);

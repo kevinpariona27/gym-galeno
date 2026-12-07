@@ -17,7 +17,9 @@ export const identityMigrations = sqliteTable('identity_migrations', {
   version: integer('version').primaryKey(), appliedAt: integer('applied_at').notNull()
 });
 
-export const PASSWORD_ITERATIONS = 600000;
+// Deployed Workers reject PBKDF2 above 100,000 iterations; local workerd does not.
+// Stored hashes carry no iteration count, so changing this invalidates existing credentials.
+export const PASSWORD_ITERATIONS = 100000;
 export function validNewPassword(value: unknown): value is string {
   return typeof value === 'string' && Array.from(value).length >= 15 && Array.from(value).length <= 128;
 }
@@ -36,14 +38,17 @@ export async function hashPassword(password: string): Promise<{ salt: string; ha
   return { salt: hex(salt), hash: hex(await derive(password, salt)) };
 }
 export async function verifyPassword(password: string, salt: string, hash: string): Promise<boolean> {
+  let expected: Uint8Array, saltBytes: Uint8Array<ArrayBuffer>;
   try {
-    const expected = unhex(hash);
-    if (expected.length !== 32) return false;
-    const actual = await derive(password, unhex(salt));
-    let difference = 0;
-    for (let i = 0; i < actual.length; i++) difference |= actual[i] ^ expected[i];
-    return difference === 0;
+    expected = unhex(hash);
+    saltBytes = unhex(salt);
   } catch { return false; }
+  if (expected.length !== 32) return false;
+  // A derivation failure is a runtime fault, not a wrong password: let it propagate.
+  const actual = await derive(password, saltBytes);
+  let difference = 0;
+  for (let i = 0; i < actual.length; i++) difference |= actual[i] ^ expected[i];
+  return difference === 0;
 }
 export interface BootstrapInput { name: string; dni: string; email: string; password: string }
 export function validateBootstrap(value: unknown): BootstrapInput | null {
