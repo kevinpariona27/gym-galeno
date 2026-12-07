@@ -106,10 +106,11 @@ paths:
         periods. Record no payment. Apply the greater of fixed and authorized manual discounts, never both,
         and round half-up to integer centimos. A manual discount requires Admin and a reason.
         With promotionId, the total is the promotion price and no percentage applies. It cannot be combined with
-        a manual discount (400). A promotion that cannot be used today for this plan responds 409 promotion_unavailable.
+        a manual discount (400). A promotion that cannot be used today for this plan responds 409 promotion_unavailable. A member with a current
+        or scheduled membership responds 409 promotion_new_sales_only.
       security: [{ sessionCookie: [] }]
       x-authorization: { roles: [Admin, Reception], scope: 'member sale and initial deadline; manual discount Admin only' }
-      x-traceability: { rules: [B02, B03, B04, B05, B07, B08, B31, B32, B45, B56, B79, B97, P09], acceptance: [A01, A02, A04, A05, A27, A28, A41, A42, A43, A49, A60, A81, A82] }
+      x-traceability: { rules: [B02, B03, B04, B05, B07, B08, B31, B32, B45, B56, B79, B97, B98, P09], acceptance: [A01, A02, A04, A05, A27, A28, A41, A42, A43, A49, A60, A81, A82, A84] }
       requestBody: { $ref: '#/components/requestBodies/Sale' }
       responses:
         '201': { $ref: '#/components/responses/MembershipCreated' }
@@ -124,13 +125,13 @@ paths:
     post:
       operationId: renewMembership
       description: >-
-        Apply sale pricing, promotion and initial-deadline rules without recording a payment. Append to the exclusive
+        Apply catalog or manual-discount pricing, never a promotion, and initial-deadline rules without recording a payment. Append to the exclusive
         end of the latest non-cancelled unexpired period, including a scheduled period, preserving remaining days.
         If none remains, use the agreed start date or Lima today. Reject any supplied past start date. Count months from the new start.
       security: [{ sessionCookie: [] }]
       x-authorization: { roles: [Admin, Reception], scope: 'member renewal and initial deadline; manual discount Admin only' }
-      x-traceability: { rules: [B04, B05, B06, B08, B32, B56, B57, B79, B97, P09], acceptance: [A03, A04, A28, A49, A50, A60, A81, A82] }
-      requestBody: { $ref: '#/components/requestBodies/Sale' }
+      x-traceability: { rules: [B04, B05, B06, B08, B32, B56, B57, B79, B98], acceptance: [A03, A04, A28, A49, A50, A60, A84] }
+      requestBody: { $ref: '#/components/requestBodies/Renewal' }
       responses:
         '201': { $ref: '#/components/responses/MembershipCreated' }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -218,6 +219,10 @@ components:
       required: true
       content:
         application/json: { schema: { $ref: '#/components/schemas/MembershipSale' } }
+    Renewal:
+      required: true
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/MembershipRenewal' } }
   responses:
     Catalog:
       description: Current public catalog.
@@ -337,6 +342,15 @@ components:
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
         promotionId: { type: string, minLength: 1 }
       not: { required: [manualDiscount, promotionId] }
+    MembershipRenewal:
+      type: object
+      additionalProperties: false
+      required: [plan, paymentDeadline]
+      properties:
+        plan: { $ref: '#/components/schemas/PlanCode' }
+        startDate: { type: string, format: date }
+        paymentDeadline: { type: string, format: date }
+        manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
     Membership:
       type: object
       additionalProperties: false

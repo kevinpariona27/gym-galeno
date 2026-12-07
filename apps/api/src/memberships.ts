@@ -24,6 +24,7 @@ export const forbidden = { code: 'forbidden', message: 'Membership operation den
 export const notFound = { code: 'not_found', message: 'Membership target not found.' };
 export const conflict = { code: 'conflict', message: 'Membership state changed or periods overlap.' };
 const promotionUnavailable = { code: 'promotion_unavailable', message: 'Promotion cannot be used for this sale.' };
+const newSalesOnly = { code: 'promotion_new_sales_only', message: 'Promotions are for members without a current or scheduled membership.' };
 export const planCode = z.enum(['daily', 'traveler', 'monthly', 'quarterly', 'annual']);
 const sale = z.strictObject({
   plan: planCode,
@@ -36,6 +37,8 @@ export const limaCalendar = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
 });
 const lastEnd = `SELECT max(end_date_exclusive) FROM memberships
+  WHERE member_id = ? AND cancelled_at IS NULL AND end_date_exclusive > ?`;
+const unfinished = `SELECT 1 FROM memberships
   WHERE member_id = ? AND cancelled_at IS NULL AND end_date_exclusive > ?`;
 const salesGuard = `
   SELECT 1 FROM staff_sessions AS session JOIN staff AS issuer ON issuer.id = session.staff_id
@@ -174,6 +177,7 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
     const parsed = sale.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(invalid, 400);
     const input = parsed.data;
+    if (renewal && input.promotionId !== undefined) return c.json(invalid, 400);
     if (input.manualDiscount && actor.role !== 'Admin') return c.json(forbidden, 403);
     const duration = durations.find(plan => plan.code === input.plan)!;
     const db = c.env.DB;
@@ -207,14 +211,14 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
             AND start_date < ? AND end_date_exclusive > ?
         ) AND COALESCE((
           SELECT sum(total_centimos - paid_centimos - voided_centimos) FROM memberships WHERE member_id = ?
-        ), 0) <= ?${usable ? ` AND EXISTS (${usablePromotion})` : ''}
+        ), 0) <= ?${usable ? ` AND EXISTS (${usablePromotion}) AND NOT EXISTS (${unfinished})` : ''}
       RETURNING *`).bind(
         id, memberId, input.plan, start, end, input.paymentDeadline,
         plan.listPriceCentimos, duration.fixed, applied, price, input.manualDiscount?.percent ?? null,
         input.manualDiscount?.reason ?? null, actor.id, now, memberId,
         actor.sessionHash, actor.id, now, actor.password_hash, input.manualDiscount ? 1 : 0,
         plan.base, plan.basePrice, renewal ? 1 : 0, memberId, today, latest,
-        memberId, end, start, memberId, Number.MAX_SAFE_INTEGER - price, ...(usable ?? [])
+        memberId, end, start, memberId, Number.MAX_SAFE_INTEGER - price, ...(usable ? [...usable, memberId, today] : [])
       );
     const [sold] = await db.batch<MembershipRow>([insert, ...(usable ? [db.prepare(`
       INSERT INTO membership_promotions (membership_id, promotion_id) SELECT ?, ? WHERE changes() = 1`)
@@ -224,6 +228,7 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
       input.manualDiscount ? 1 : 0).first()) return c.json(forbidden, 403);
     if (!await db.prepare('SELECT 1 FROM members WHERE id = ?').bind(memberId).first()) return c.json(notFound, 404);
     if (usable && !await db.prepare(usablePromotion).bind(...usable).first()) return c.json(promotionUnavailable, 409);
+    if (usable && await db.prepare(unfinished).bind(memberId, today).first()) return c.json(newSalesOnly, 409);
     return c.json(conflict, 409);
   };
   app.post('/api/v1/members/:memberId/memberships', authenticate, sell(false));

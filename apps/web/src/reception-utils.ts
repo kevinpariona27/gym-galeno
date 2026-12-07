@@ -60,6 +60,7 @@ export function explain(task: Task, failure: Failure | null): string {
   }
   const { status, code } = failure;
   if (code === 'promotion_unavailable') return 'No se vendió. Esta promoción ya no se puede usar hoy. Busca al socio otra vez y elige otro precio.';
+  if (code === 'promotion_new_sales_only') return 'No se vendió. Las promociones son solo para ventas nuevas y este socio ya tiene un plan. Busca al socio otra vez.';
   if (code === 'promotion_not_cheaper') return 'El precio de la promoción debe ser menor que el precio actual del plan.';
   if (code === 'use_original_dni') return 'No hay foto para comparar. Busca al socio por DNI y pide su DNI original.';
   if (code === 'qr_unavailable') return task === 'entryQr' ? 'El ingreso con QR no está disponible. Muestra tu DNI original en recepción.' : 'El ingreso con QR no está disponible. Busca al socio por DNI y pide su DNI original.';

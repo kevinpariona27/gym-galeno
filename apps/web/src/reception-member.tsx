@@ -83,11 +83,12 @@ function Activation({ member, onSignedOut }: { member: Member; onSignedOut: () =
   </form>;
 }
 
-function Sell({ plans, promotions, periods, busy, memberId, attempt }: {
+function Sell({ plans, promotions: current, periods, busy, memberId, attempt }: {
   plans: Plan[]; promotions: Promotion[]; periods: Membership[]; busy: boolean; memberId: string; attempt: Attempt;
 }) {
   const today = limaDate();
   const continues = currentPeriodEnd(periods);
+  const promotions = continues ? [] : current;
   // A plan code or a promotion id. If a chosen promotion ends, nothing stays selected, so it never sells at another price.
   const [choice, setChoice] = useState<string>('monthly');
   const promotion = promotions.find(item => item.id === choice);
@@ -116,6 +117,7 @@ function Sell({ plans, promotions, periods, busy, memberId, attempt }: {
           {item.condition && <small>Requisito: {item.condition}</small>}</span><strong>{money(item.priceCentimos)}</strong>
       </label>)}
     </fieldset>
+    {continues && current.length > 0 && <p>Las promociones son solo para ventas nuevas.</p>}
     {continues && <p>Empieza el {day(continues)}, cuando termina el plan anterior.</p>}
     <div className="rx-fields">
       {!continues && <label>Empieza el<input type="date" required min={today} value={start} onChange={e => setStart(e.target.value)} /></label>}
