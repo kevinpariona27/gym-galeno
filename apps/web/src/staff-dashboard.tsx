@@ -85,6 +85,7 @@ export default function StaffDashboard() {
     <AppBar className="max-w-5xl"><nav className="flex gap-5">
       <a href="/reception" className="py-2 underline-offset-8 hover:underline">Recepción</a>
       <a href="/trainer" className="py-2 underline-offset-8 hover:underline">Entrenamiento</a>
+      {admin && <a href="/admin" className="py-2 underline-offset-8 hover:underline">Administración</a>}
     </nav></AppBar>
     <main className="mx-auto grid w-full grid-cols-1 max-w-5xl gap-5 px-5 py-8 md:px-8 md:py-12">
       <div className="mb-3">

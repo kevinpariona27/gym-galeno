@@ -6,6 +6,8 @@ const pages: Partial<Record<string, ComponentType>> = {
   '/staff': lazy(() => import('./staff-dashboard.js')),
   '/reception': lazy(() => import('./reception.js')),
   '/trainer': lazy(() => import('./trainer.js')),
+  '/admin': lazy(() => import('./admin.js')),
+  '/clave': lazy(() => import('./staff-access.js')),
   '/inicio': lazy(() => import('./home.js')),
   ...(import.meta.env.DEV ? { '/estilos': lazy(() => import('./style-guide.js')) } : {})
 };

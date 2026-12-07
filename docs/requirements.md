@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.24 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.25 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -112,9 +112,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B102 | Confirmed | Free stock photos may be used while the page is under review; the gym's own photos replace them before publishing | "Sí, todas" and "si" (accepting provisional Pexels or Unsplash photos, replaced with real ones before publishing) |
 | B103 | Confirmed | Members see and type training weights in kilos | "Sí, a kilos" (answer to "¿Cambio el peso de gramos a kilos en la app del socio?") |
 | B104 | Confirmed scope; access derived from existing rules | Trainers get a screen to see their assigned members, set routines, review and correct workouts, and manage exercises and templates (B15, B36, B66, B67, B83). It needs a list of the trainer's own assigned members with identifier, name and active routine name only. Reception gets the control to choose a member's trainer (B68) | "Sí, entrenador" (answer to "¿Empiezo con las pantallas del entrenador?") |
+| B105 | Confirmed scope; access derived from existing rules | The administrator gets screens for staff accounts (B26, B30, B51, B77), manual discounts (B32, B56), membership cancellation (B33, B58) and reversal of erroneous payments (B12, B61). No permission changes | "Sí, administración" (answer to "¿Seguimos con las pantallas de administración?") |
 
 ## Revision history
 
+- v0.25 adds B105/P10/A92–A93: administrator screens for staff accounts, manual discounts, cancellations and payment reversals, and the page where staff create their password. No existing access changes.
 - v0.24 adds B104/A90–A91: trainer screens, the list of assigned members and the trainer choice at Reception. No existing access changes.
 - v0.23 adds B103/A89: training weights in kilos instead of grams.
 - v0.22 revises B100 and adds A88: the user approved the style for Reception, the member app and the dashboards, which until now waited for that review.
@@ -186,6 +188,7 @@ The source's freezing feature is superseded by B14. Its sub-100 ms, sub-second a
 | P07 | Use expiring, single-use activation/recovery credentials; never expose existing passwords |
 | P08 | Invalidate previous sessions after credential recovery |
 | P09 | Promotion defaults for B97: one plan per promotion; inclusive Lima first and last dates, judged on the day of the sale; fixed price above zero and below the plan's current price; optional condition that staff check by eye, because products are not sold here; a sale is new when the member has no current or scheduled membership, so former members qualify (B98); never combined with fixed or manual discounts; not edited, only ended early by the administrator; sold memberships keep their price. The 15% manual cap (B32) does not apply to promotions |
+| P10 | Staff access key as a QR code or link to `/clave`, with the single-use key in the URL fragment so browsers do not send it to the server; the page removes it from the address bar. It is shown only after the in-person DNI check (B51) and is never sent by the system |
 
 ## Acceptance scenarios
 
@@ -284,6 +287,8 @@ All amounts below are illustrative, not configured plan prices.
 | A89 | B103, B19 | A member types 2.5 kg and sees 2.5 kg after saving and loading again, with no rounding. The API keeps whole grams, so earlier records show the same weight in kilos. An empty weight or one with more than three decimals cannot be saved |
 | A90 | B15, B68, B104 | A trainer lists only members assigned to them now, ordered by name, with identifier, name and active routine name or none. Reassigning a member moves them between lists at once. No DNI, phone, balance or medical data appears. Admin, Reception, members, the public and staff who must change their password are denied |
 | A91 | B36, B67, B68, B82, B83, B86, B104 | Reception or Admin chooses or clears a member's trainer from the member's page. The trainer then creates an exercise and a template, gives that member a routine from the template or from scratch, reorders its exercises, and sees and corrects the member's workouts. Other trainers' templates can be used but not edited. Before replacing a routine, the screen says that the old one is archived and the member starts again at Day 1 |
+| A92 | B26, B30, B51, B77, B105, P10 | The administrator creates an account with name, DNI, email and role, sees who has no password yet, and after typing the DNI read from the original document gets a QR code. With it the person chooses their own password and signs in; the same code does not work again. A repeated email, a DNI that does not match, the only active administrator and a used or expired code are refused with an explanation. Other roles cannot open the screen |
+| A93 | B12, B14, B32, B33, B56, B58, B61, B105 | From a member's page the administrator sells with a manual discount and sees the resulting price before selling; cancels a plan with a reason, after reading that its debt is voided and nothing is refunded, and is told when another plan stays scheduled; and lists a plan's payments and reverses one with a reason. After a conflict or a lost answer the plans are loaded again. Reception sees none of these controls |
 
 ## Verification contract
 

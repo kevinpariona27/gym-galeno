@@ -3,11 +3,10 @@ import { Field, Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, useTask } from './api.js';
-import { qrModules } from './entry-code.js';
+import { QrCode } from './qr-code.js';
 
 /** Codes last 60 seconds. Counting from arrival keeps a wrong device clock harmless. */
 const renewAfter = 50_000;
-const quiet = 4;
 
 export function EntryQr({ offline, onSignedOut }: { offline: boolean; onSignedOut: () => void }) {
   const [token, setToken] = useState('');
@@ -22,15 +21,10 @@ export function EntryQr({ offline, onSignedOut }: { offline: boolean; onSignedOu
     const timer = window.setTimeout(() => { if (document.hidden || offline) setToken(''); else void renew(); }, renewAfter);
     return () => window.clearTimeout(timer);
   }, [token, offline]);
-  const modules = token ? qrModules(token) : [];
-  const side = modules.length + quiet * 2;
   return <Panel role="region" aria-labelledby="entry-title">
     <h2 id="entry-title" className="text-3xl">Entra al gym</h2>
     {token ? <>
-      <svg viewBox={`0 0 ${side} ${side}`} role="img" aria-label="Código QR de ingreso" className="w-full max-w-85 rounded-lg border" shapeRendering="crispEdges">
-        <rect width={side} height={side} fill="#fff" />
-        <path d={modules.flatMap((row, y) => row.map((dark, x) => dark ? `M${x + quiet} ${y + quiet}h1v1h-1z` : '')).join('')} fill="#000" />
-      </svg>
+      <QrCode text={token} label="Código QR de ingreso" />
       <p>Muéstralo en recepción. Sirve una sola vez y se renueva solo.</p>
       <Button type="button" variant="outline" onClick={() => setToken('')}>Ocultar QR</Button>
     </> : <>

@@ -52,11 +52,12 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
     {scanning && <ScanEntry onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}
-    {member && <MemberPanel key={member.id} member={member}
+    {member && <MemberPanel key={member.id} member={member} admin={offers.canManage}
       promotions={offers.promotions.filter(item => item.status === 'active')} onSignedOut={onSignedOut} />}
     <div className="mt-6 border-b">
       <ReceptionCash onSignedOut={onSignedOut} />
       {offers.canManage && <ReceptionPromotions promotions={offers.promotions} onChanged={loadOffers} onSignedOut={onSignedOut} />}
+      {offers.canManage && <a href="/admin" className="block border-t py-5 font-display text-2xl leading-none font-semibold underline-offset-8 hover:underline">Cuentas del personal</a>}
     </div>
   </>;
 }

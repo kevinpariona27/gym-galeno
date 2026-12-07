@@ -5,7 +5,17 @@ export type Period = {
 export type Failure = { status: number; code: string };
 export type Task = 'signIn' | 'changePassword' | 'find' | 'register' | 'activate' | 'load' | 'sell' | 'charge' | 'openCash' | 'closeCash'
   | 'createPromotion' | 'endPromotion' | 'scan' | 'enter' | 'photo' | 'entryQr' | 'useCode'
+  | 'createStaff' | 'staffAccess' | 'newPassword' | 'cancelPlan' | 'reversePayment'
   | 'assignTrainer' | 'saveExercise' | 'saveTemplate' | 'loadTraining' | 'saveRoutine' | 'saveWorkout';
+
+export type Method = 'cash' | 'yape' | 'plin';
+export const methodNames: Record<Method, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' };
+export type PaymentTry = { periodId: string; amountCentimos: number; paidBefore: number };
+/** Whether a payment without a clear answer was recorded. The debt cannot tell: cancelling a plan also clears it. */
+export const paymentArrived = (payment: PaymentTry, periods: { id: string; paidCentimos: number }[]) =>
+  periods.some(period => period.id === payment.periodId && period.paidCentimos === payment.paidBefore + payment.amountCentimos);
+/** Runs one change on a member's plans and then shows its outcome. */
+export type Attempt = (task: Task, action: () => Promise<string>, payment?: PaymentTry) => Promise<void>;
 
 export type PlanCode = 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual';
 export const planNames: Record<PlanCode, string> = {
@@ -27,6 +37,18 @@ export function solesInput(centimos: number): string {
   return `${Math.floor(centimos / 100)}.${String(centimos % 100).padStart(2, '0')}`;
 }
 
+/** A manual discount: a whole percentage from 1 to 15. */
+export function parsePercent(text: string): number | null {
+  const percent = /^\s*\d{1,2}\s*$/.test(text) ? Number(text) : 0;
+  return percent >= 1 && percent <= 15 ? percent : null;
+}
+/** Same rule as the server: the larger discount applies, never both, and half a céntimo rounds up. */
+export const salePrice = (plan: { listPriceCentimos: number; fixedDiscountPercent: number }, percent: number) =>
+  Math.floor((plan.listPriceCentimos * (100 - Math.max(plan.fixedDiscountPercent, percent)) + 50) / 100);
+
+/** The staff access key in a link's fragment. */
+export const accessToken = (hash: string) => /^#([0-9a-f]{32}\.[0-9a-f]{64})$/.exec(hash)?.[1] ?? null;
+
 export function oldestUnpaid<T extends Period>(periods: T[]): T | undefined {
   return periods.filter(period => period.balanceCentimos > 0).sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
 }
@@ -45,6 +67,10 @@ const conflicts: Partial<Record<Task, string>> = {
   sell: 'No se vendió. El precio o los planes del socio cambiaron. Busca al socio otra vez.',
   endPromotion: 'Esta promoción ya había terminado.',
   charge: 'No se registró el cobro. Revisa que la caja de hoy esté abierta y sin contar, que el monto no supere la deuda y que el número de operación no se haya usado.',
+  cancelPlan: 'No se canceló. Este plan ya estaba cancelado.',
+  reversePayment: 'No se anuló. El cobro ya estaba anulado, o la caja de ese día está contada y falta cerrarla.',
+  createStaff: 'No se creó la cuenta porque tu sesión cambió. Inicia sesión otra vez.',
+  staffAccess: 'No se creó el QR porque la cuenta o tu sesión cambió. Recarga la página.',
   openCash: 'No se abrió la caja. La de hoy ya existe, o falta cerrar la de un día anterior.',
   closeCash: 'No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.',
   scan: 'No se aceptó este QR. Puede estar usado o vencido: pide un QR nuevo. Si vuelve a fallar, busca al socio por DNI y revisa su plan y su deuda.',
@@ -61,6 +87,8 @@ const training: Task[] = ['loadTraining', 'saveRoutine', 'saveWorkout'];
 export function explain(task: Task, failure: Failure | null): string {
   if (!failure) {
     if (task === 'charge') return 'El servidor no respondió. El cobro pudo quedar registrado: revisa el saldo antes de cobrar otra vez.';
+    if (task === 'cancelPlan') return 'El servidor no respondió. El plan pudo quedar cancelado: revisa su estado antes de intentarlo otra vez.';
+    if (task === 'reversePayment') return 'El servidor no respondió. El cobro pudo quedar anulado: revisa los cobros del plan antes de intentarlo otra vez.';
     return task === 'enter'
       ? 'El servidor no respondió. El ingreso pudo quedar registrado. Puedes intentarlo otra vez: solo cuenta un ingreso por día.'
       : 'El servidor no respondió. Revisa la conexión y los datos antes de intentarlo otra vez.';
@@ -69,6 +97,10 @@ export function explain(task: Task, failure: Failure | null): string {
   if (code === 'promotion_unavailable') return 'No se vendió. Esta promoción ya no se puede usar hoy. Busca al socio otra vez y elige otro precio.';
   if (code === 'promotion_new_sales_only') return 'No se vendió. Las promociones son solo para ventas nuevas y este socio ya tiene un plan. Busca al socio otra vez.';
   if (code === 'promotion_not_cheaper') return 'El precio de la promoción debe ser menor que el precio actual del plan.';
+  if (code === 'duplicate_email') return 'Ya hay una cuenta con este correo.';
+  if (code === 'identity_mismatch') return 'El DNI no coincide con el de esta cuenta. Revisa el número y que sea la persona correcta.';
+  if (code === 'operator_required') return 'Es la única cuenta de administración con contraseña. Solo puede recuperarla quien opera el sistema.';
+  if (code === 'invalid_recovery') return 'Este enlace ya se usó o venció. Pide otro a administración.';
   if (code === 'use_original_dni') return 'No hay foto para comparar. Busca al socio por DNI y pide su DNI original.';
   if (code === 'qr_unavailable') return task === 'entryQr' ? 'El ingreso con QR no está disponible. Muestra tu DNI original en recepción.' : 'El ingreso con QR no está disponible. Busca al socio por DNI y pide su DNI original.';
   if (code === 'photo_storage_unavailable') return 'Guardar fotos no está disponible. El socio puede entrar con su DNI original.';
@@ -84,6 +116,7 @@ export function explain(task: Task, failure: Failure | null): string {
   if (status === 404 && (task === 'saveExercise' || task === 'saveTemplate' || training.includes(task))) return 'No se encontró. Recarga la página e inténtalo otra vez.';
   if (status === 404) return task === 'closeCash' ? 'No se abrió caja en esa fecha.' : 'No se encontró. Busca al socio otra vez.';
   if (status === 409) return conflicts[task] ?? 'Los datos cambiaron. Cárgalos otra vez.';
+  if (status === 400 && task === 'newPassword') return 'La contraseña debe tener entre 15 y 128 caracteres.';
   if (status === 400) return 'Algunos datos no son válidos. Revísalos e inténtalo otra vez.';
   return `El servidor no pudo completar la acción (error ${status}).`;
 }

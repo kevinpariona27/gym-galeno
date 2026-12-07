@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { api, failureOf, uncertain, useTask } from './api.js';
-import { currentPeriodEnd, explain, limaDate, oldestUnpaid, parseSoles, planNames, solesInput,
-  type Period, type PlanCode, type Promotion, type Task } from './reception-utils.js';
+import { currentPeriodEnd, explain, limaDate, methodNames, oldestUnpaid, parsePercent, parseSoles, paymentArrived, planNames, salePrice, solesInput,
+  type Attempt, type Method, type PaymentTry, type Period, type PlanCode, type Promotion } from './reception-utils.js';
 import { EntryPhoto } from './entry-photo.js';
 import { DniEntry } from './entry-scan.js';
+import { PlanAdmin } from './reception-admin.js';
 import { MemberTrainer } from './reception-trainer.js';
 import { day, moment } from './dates.js';
 import { money } from './staff-dashboard-utils.js';
@@ -19,15 +20,11 @@ export type Member = {
   id: string; dni: string; name: string; phone: string; email: string | null;
   emergencyContact: Contact; activated: boolean; hasPhoto: boolean;
 };
-type Plan = { code: PlanCode; priceCentimos: number };
-type Membership = Period & { plan: PlanCode; promotionName?: string; totalCentimos: number; paymentDeadline: string; overdue: boolean };
+type Plan = { code: PlanCode; priceCentimos: number; listPriceCentimos: number; fixedDiscountPercent: number };
+type Membership = Period & { plan: PlanCode; promotionName?: string; totalCentimos: number; paidCentimos: number; paymentDeadline: string; overdue: boolean };
 type Balance = { outstandingCentimos: number; overdueCentimos: number; memberships: Membership[] };
-type Method = 'cash' | 'yape' | 'plin';
 type Result = { kind: 'done' | 'failed'; text: string };
-type Payment = { periodId: string; amountCentimos: number; balanceBefore: number };
-type Attempt = (task: Task, action: () => Promise<string>, payment?: Payment) => Promise<void>;
 
-const methodNames: Record<Method, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' };
 const statusNames: Record<Period['status'], string> = { active: 'Vigente', scheduled: 'Programado', expired: 'Vencido', cancelled: 'Cancelado' };
 const statusLooks = { active: 'success', scheduled: 'outline', expired: 'secondary', cancelled: 'secondary' } as const;
 const fields = 'grid gap-5 sm:grid-cols-2';
@@ -83,7 +80,7 @@ function Activation({ member, onSignedOut }: { member: Member; onSignedOut: () =
   return <form onSubmit={submit}><Panel>
     <h2 className="text-3xl">Acceso a la app</h2>
     {issued ? <p role="status">Dale este código a {member.name}: <strong className="my-3 block w-fit rounded-md border bg-sand px-4 py-1.5 font-mono text-3xl tracking-widest">{issued.code}</strong>
-      Sirve una sola vez, hasta el {moment(issued.expiresAt)}.</p>
+      Hasta el {moment(issued.expiresAt)} sirve una sola vez.</p>
       : <p>Este socio todavía no tiene contraseña. Dale un código para que la cree.</p>}
     <CheckField checked={checked} onChange={setChecked}>
       Comparé el DNI original con la persona y estos datos.</CheckField>
@@ -99,8 +96,8 @@ function Choice({ value, price, children }: { value: string; price: number; chil
     <strong className="ml-auto whitespace-nowrap tabular-nums">{money(price)}</strong></label>;
 }
 
-function Sell({ plans, promotions: current, periods, busy, memberId, attempt }: {
-  plans: Plan[]; promotions: Promotion[]; periods: Membership[]; busy: boolean; memberId: string; attempt: Attempt;
+function Sell({ admin, plans, promotions: current, periods, busy, memberId, attempt }: {
+  admin: boolean; plans: Plan[]; promotions: Promotion[]; periods: Membership[]; busy: boolean; memberId: string; attempt: Attempt;
 }) {
   const today = limaDate();
   const continues = currentPeriodEnd(periods);
@@ -110,11 +107,25 @@ function Sell({ plans, promotions: current, periods, busy, memberId, attempt }: 
   const promotion = promotions.find(item => item.id === choice);
   const [start, setStart] = useState(today);
   const [deadline, setDeadline] = useState(today);
+  const [discount, setDiscount] = useState('');
+  const [reason, setReason] = useState('');
+  // Never with a promotion: then no plan is chosen here and the discount is neither shown nor sent.
+  const plan = admin ? plans.find(item => item.code === choice) : undefined;
+  const percent = parsePercent(discount);
+  const invalidDiscount = plan !== undefined && discount.trim() !== '' && percent === null;
+  // A discount that would not change the price is not worth recording.
+  const smallDiscount = plan !== undefined && percent !== null && percent <= plan.fixedDiscountPercent;
+  const manual = plan && percent !== null && !smallDiscount ? { percent, price: salePrice(plan, percent) } : null;
+  const discountHelp = invalidDiscount ? 'Escribe un número entero de 1 a 15.'
+    : smallDiscount ? `Este plan ya tiene ${plan.fixedDiscountPercent} % de descuento y no se suman. ${plan.fixedDiscountPercent < 15 ? 'Escribe uno mayor o borra este' : 'Borra este número'}.`
+      : manual ? `Se venderá a ${money(manual.price)}.` : 'Opcional, de 1 a 15.';
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (invalidDiscount || smallDiscount) return;
     void attempt('sell', async () => {
       const sold = await api<Membership>('POST', `/members/${encodeURIComponent(memberId)}/memberships${continues ? '/renewals' : ''}`,
-        { ...(promotion ? { plan: promotion.plan, promotionId: promotion.id } : { plan: choice }), paymentDeadline: deadline, ...(continues ? {} : { startDate: start }) });
+        { ...(promotion ? { plan: promotion.plan, promotionId: promotion.id } : { plan: choice }), ...(manual ? { manualDiscount: { percent: manual.percent, reason: reason.trim() } } : {}),
+          paymentDeadline: deadline, ...(continues ? {} : { startDate: start }) });
       return `Plan vendido: ${planNames[sold.plan]}${sold.promotionName ? `, promoción ${sold.promotionName}` : ''}, ${money(sold.totalCentimos)}, desde el ${day(sold.startDate)}.`;
     });
   };
@@ -136,7 +147,15 @@ function Sell({ plans, promotions: current, periods, busy, memberId, attempt }: 
       {!continues && <Field label="Empieza el"><Input type="date" required min={today} value={start} onChange={e => setStart(e.target.value)} /></Field>}
       <Field label="Fecha límite de pago"><Input type="date" required min={today} value={deadline} onChange={e => setDeadline(e.target.value)} /></Field>
     </div>
-    <Button size="lg" variant={continues ? 'outline' : 'default'} className="sm:justify-self-start" disabled={busy}>{continues ? 'Renovar plan' : 'Vender plan'}</Button>
+    {plan && <div className={fields}>
+      <div className="grid content-start gap-2">
+        <Field label="Descuento manual (%)"><Input inputMode="numeric" autoComplete="off" value={discount} aria-invalid={invalidDiscount || smallDiscount}
+          aria-describedby="rx-discount-help" onChange={e => setDiscount(e.target.value)} /></Field>
+        <p id="rx-discount-help" className={invalidDiscount || smallDiscount ? 'text-destructive' : 'text-muted-foreground'}>{discountHelp}</p>
+      </div>
+      {manual && <Field label="Motivo del descuento"><Input required pattern=".*\S.*" maxLength={500} autoComplete="off" value={reason} onChange={e => setReason(e.target.value)} /></Field>}
+    </div>}
+    <Button size="lg" variant={continues ? 'outline' : 'default'} className="sm:justify-self-start" disabled={busy || invalidDiscount || smallDiscount}>{continues ? 'Renovar plan' : 'Vender plan'}</Button>
   </form>;
 }
 
@@ -162,7 +181,7 @@ function Charge({ periods, busy, paymentId, attempt }: {
         ...(method === 'cash' ? {} : { reference: reference.trim(), fundsVerified: true })
       });
       return `Cobraste ${money(centimos)}. Medio de pago: ${methodNames[method]}.`;
-    }, { periodId: target.id, amountCentimos: centimos, balanceBefore: target.balanceCentimos });
+    }, { periodId: target.id, amountCentimos: centimos, paidBefore: target.paidCentimos });
   };
   return <form onSubmit={submit} className="grid gap-5">
     <h2 className="text-3xl">Cobrar</h2>
@@ -202,7 +221,7 @@ function periodDebt(period: Membership) {
   return period.status === 'cancelled' ? 'Sin deuda' : 'Pagado';
 }
 
-export function MemberPanel({ member, promotions, onSignedOut }: { member: Member; promotions: Promotion[]; onSignedOut: () => void }) {
+export function MemberPanel({ member, admin, promotions, onSignedOut }: { member: Member; admin: boolean; promotions: Promotion[]; onSignedOut: () => void }) {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -210,7 +229,7 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
   const loading = useTask('load', onSignedOut);
   // Kept until the outcome is known, so a retry can never record the same payment twice.
   const paymentId = useRef<string>(crypto.randomUUID());
-  const unconfirmed = useRef<Payment | null>(null);
+  const unconfirmed = useRef<PaymentTry | null>(null);
   const settlePayment = () => { paymentId.current = crypto.randomUUID(); unconfirmed.current = null; };
 
   const load = () => loading.run(async () => {
@@ -220,8 +239,7 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
     setBalance(nextBalance);
     setPlans(catalog.plans);
     const payment = unconfirmed.current;
-    const period = payment && nextBalance.memberships.find(item => item.id === payment.periodId);
-    if (payment && period?.balanceCentimos === payment.balanceBefore - payment.amountCentimos) {
+    if (payment && paymentArrived(payment, nextBalance.memberships)) {
       // It did arrive. The next charge is a new payment, even for the same amount.
       settlePayment();
       setResult({ kind: 'done', text: `Falló la conexión, pero el cobro de ${money(payment.amountCentimos)} quedó registrado. No lo cobres otra vez.` });
@@ -236,6 +254,7 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
     const retrying = payment !== undefined && unconfirmed.current !== null;
     let answered = true;
     let applied = false;
+    let stale = false;
     try {
       const text = await action();
       applied = true;
@@ -244,12 +263,13 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
       const failure = failureOf(error);
       if (failure?.status === 401) { onSignedOut(); return; }
       answered = !uncertain(error);
+      stale = failure?.status === 409 && (task === 'cancelPlan' || task === 'reversePayment');
       setResult({ kind: 'failed', text: explain(task, answered ? failure : null) });
     } finally { setBusy(false); }
     if (payment && !answered) unconfirmed.current ??= payment;
     if (payment && applied) settlePayment();
     // A clear refusal keeps the form as typed. Otherwise the balance on screen may be old: never leave it there.
-    if (applied || !answered || retrying) { setBalance(null); await load(); }
+    if (applied || !answered || retrying || stale) { setBalance(null); await load(); }
     if (payment && answered && !applied) settlePayment();
   };
 
@@ -269,12 +289,13 @@ export function MemberPanel({ member, promotions, onSignedOut }: { member: Membe
         <h2 className="text-3xl">Planes</h2>
         {!balance ? loading.busy && <p role="status">Cargando planes y saldo…</p> : <>
           {balance.memberships.length === 0 ? <p>Todavía no tiene planes. Véndele el primero aquí.</p>
-            : <ul>{[...balance.memberships].reverse().map(period => <li key={period.id} className="flex justify-between gap-4 border-t border-divider py-3 last:border-b">
+            : <ul>{[...balance.memberships].reverse().map(period => <li key={period.id} className="border-t border-divider py-3 last:border-b"><div className="flex justify-between gap-4">
               <div><strong>{planNames[period.plan]}</strong>{period.promotionName && <p>Promoción: {period.promotionName}</p>}<p>Del {day(period.startDate)} al {day(period.endDateExclusive)}</p></div>
               <div className="grid content-start justify-items-end gap-1 text-right"><Badge variant={statusLooks[period.status]}>{statusNames[period.status]}</Badge>
-                <p className={period.overdue ? 'font-medium text-destructive' : undefined}>{periodDebt(period)}</p></div>
+                <p className={period.overdue ? 'font-medium text-destructive' : undefined}>{periodDebt(period)}</p></div></div>
+              {admin && <PlanAdmin period={period} busy={busy} attempt={attempt} onSignedOut={onSignedOut} />}
             </li>)}</ul>}
-          <Sell plans={plans} promotions={promotions} periods={balance.memberships} busy={busy} memberId={member.id} attempt={attempt} />
+          <Sell admin={admin} plans={plans} promotions={promotions} periods={balance.memberships} busy={busy} memberId={member.id} attempt={attempt} />
         </>}
       </Panel>
       {/* On a phone, money owed comes before the long plan list. */}
