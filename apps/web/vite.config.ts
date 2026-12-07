@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const rawPort = process.env.GYM_API_PORT ?? '8787';
@@ -40,7 +41,8 @@ function staticWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [staticWorker()],
+  plugins: [tailwindcss(), staticWorker()],
+  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   server: { host: '127.0.0.1', proxy },
   preview: { host: '127.0.0.1', proxy }
 });

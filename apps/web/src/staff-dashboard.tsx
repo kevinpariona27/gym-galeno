@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { dashboardPath, errorMessage, money, type Role } from './staff-dashboard-utils.js';
 import { day } from './dates.js';
+import './style.css';
 import './staff-dashboard.css';
 
 const roleNames: Record<Role, string> = { admin: 'Administración', reception: 'Recepción', trainer: 'Entrenador' };

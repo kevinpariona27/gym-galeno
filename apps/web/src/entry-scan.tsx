@@ -19,7 +19,7 @@ function Camera({ hint, onText }: { hint: string; onText: (text: string) => void
     const stop = () => { stopped = true; window.clearTimeout(timer); stream?.getTracks().forEach(track => track.stop()); };
     void (async () => {
       try {
-        const [{ default: { default: jsQR } }, opened] = await Promise.all([
+        const [{ default: jsQR }, opened] = await Promise.all([
           import('jsqr'), navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(found => stream = found)
         ]);
         if (stopped) { stop(); return; }

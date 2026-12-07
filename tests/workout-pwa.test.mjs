@@ -93,6 +93,6 @@ test('activation deletes only superseded gym static caches', async () => {
 });
 
 test('service worker registration is production-only', async () => {
-  const main = await readFile(new URL('../apps/web/src/main.tsx', import.meta.url), 'utf8');
-  assert.match(main, /import\.meta\.env\.PROD\s*&&\s*'serviceWorker' in navigator/);
+  const app = await readFile(new URL('../apps/web/src/member-app.tsx', import.meta.url), 'utf8');
+  assert.match(app, /import\.meta\.env\.PROD\s*&&\s*'serviceWorker' in navigator/);
 });

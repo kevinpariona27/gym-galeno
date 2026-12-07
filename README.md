@@ -7,9 +7,10 @@ Specifications and local software for a single-location gym in Peru, combining a
 0. Agents: read [AGENTS.md](AGENTS.md) (working rules) and [MEMORY.md](MEMORY.md) (current state).
 1. Read [requirements](docs/requirements.md): confirmed business rules and acceptance scenarios.
 2. Read [architecture](docs/architecture.md): proposed implementation, not an approved deployment.
-3. Read [permission matrix](docs/permissions.md): confirmed, proposed and unresolved action-by-role policies.
-4. Read [delivery plan](docs/delivery-plan.md): implementation order, checks and unresolved decisions.
-5. Read the [U2 identity contract guide](docs/api/README.md) and OpenAPI before identity behavior.
+3. Read [style guide](docs/style-guide.md) before changing a screen.
+4. Read [permission matrix](docs/permissions.md): confirmed, proposed and unresolved action-by-role policies.
+5. Read [delivery plan](docs/delivery-plan.md): implementation order, checks and unresolved decisions.
+6. Read the [U2 identity contract guide](docs/api/README.md) and OpenAPI before identity behavior.
 
 ## Historical baseline: first staff slice
 

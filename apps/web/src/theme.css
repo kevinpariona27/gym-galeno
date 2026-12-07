@@ -1,0 +1,85 @@
+/* Gym Galeno theme. The rules behind these values are in docs/style-guide.md. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource-variable/work-sans/wght.css";
+
+/* Without this, `dark:` classes would follow the phone's setting. There is no dark mode yet: adding one means a `.dark` block. */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+
+  --background: #fffbf5;
+  --sand: #f0e5d5;
+  --foreground: #202324;
+  --muted-foreground: #5e5e5e;
+  --divider: #ddd3c4;
+  --hover: #f7efe3;
+
+  --brand: #a3213b;
+  --success: #1f6f3f;
+  --success-soft: #e3f0e2;
+  --warning: #7a4b00;
+  --warning-soft: #fbe7b8;
+  --destructive: #cf2118;
+  --destructive-soft: #fde6e1;
+
+  /* Height of buttons and fields. Put data-density="compact" on <html> for screens used all day. */
+  --control: 2.75rem;
+}
+
+[data-density="compact"] { --control: 2.5rem; }
+
+@theme inline {
+  --font-sans: "Work Sans Variable", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --color-background: var(--background);
+  --color-sand: var(--sand);
+  --color-foreground: var(--foreground);
+  --color-divider: var(--divider);
+  --color-brand: var(--brand);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+
+  /* Names that shadcn components expect. */
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--foreground);
+  --color-primary-foreground: var(--background);
+  --color-secondary: var(--sand);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--foreground);
+  --color-input: var(--foreground);
+  --color-ring: var(--foreground);
+}
+
+@layer base {
+  * { border-color: var(--foreground); }
+  html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.55; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.02; text-wrap: balance; }
+  button:not(:disabled), label[for], select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+}

@@ -16,7 +16,7 @@ D1 / Drizzle                  R2 private files
 
 | Component | Responsibility |
 | --- | --- |
-| Web | Role-oriented UI; no authoritative access or financial decisions in the browser |
+| Web | Role-oriented UI, with shadcn components and Tailwind under the [style guide](style-guide.md) (B100, B101); no authoritative access or financial decisions in the browser |
 | API | Authentication, authorization, business validation, transactional operations and auditing |
 | D1 | Relational records and integrity constraints |
 | R2 | Profile photos, references and other approved files; private objects accessed through authorization |

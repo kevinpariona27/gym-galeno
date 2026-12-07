@@ -5,6 +5,7 @@ import ReceptionCash from './reception-cash.js';
 import { MemberPanel, RegisterMember, type Member } from './reception-member.js';
 import ReceptionPromotions from './reception-promotions.js';
 import type { Promotion } from './reception-utils.js';
+import './style.css';
 import './reception.css';
 
 type Access = 'checking' | 'unreachable' | 'signedOut' | 'mustChange' | 'denied' | 'ready';
