@@ -1,0 +1,215 @@
+openapi: 3.1.0
+info:
+  title: Gym front-desk support API
+  version: 0.1.0
+  description: Local contract for the lookups, sign-out and photo upload that staff screens need. Responses are never cached. No medical data, credentials or cash totals are returned.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /members/lookups:
+    post:
+      operationId: lookupMember
+      summary: Find one member by exact DNI
+      description: A read sent as POST so the DNI never appears in a URL. There is no listing or partial search. A match is not an identity check and authorizes no entry.
+      x-authorization: { roles: [Admin, Reception], scope: 'One member by exact DNI' }
+      x-traceability: { rules: [B22, B53, B79, B94], acceptance: [A73] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [dni]
+              properties:
+                dni: { type: string, pattern: '^[0-9]{8}$' }
+      responses:
+        '200':
+          description: The matching member.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberSummary' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /members/{memberId}/photo:
+    parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    put:
+      operationId: replaceMemberPhoto
+      summary: Set or replace the private entry photo
+      description: >-
+        Send the raw JPEG or PNG bytes, at most 2 MiB (a technical limit). The content must match its declared type.
+        The server chooses the private object reference and records the actor. Replacement removes the previous object
+        when it belongs to this member. This does not expose a way to view the photo outside an entry check.
+      x-authorization: { roles: [Admin, Reception], scope: 'Member entry photo; never a document copy' }
+      x-traceability: { rules: [B35, B46, B53, B94], acceptance: [A77] }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+          image/png: { schema: { type: string, contentMediaType: image/png } }
+      responses:
+        '204': { description: Photo stored and linked to the member. }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: The photo or staff authorization changed meanwhile; the stored photo is unchanged by this request. }
+        '413': { description: Larger than 2 MiB; nothing stored. }
+        '503': { description: Photo storage is not configured; nothing stored. }
+  /staff:
+    get:
+      operationId: listStaff
+      summary: List staff accounts
+      x-authorization: { roles: [Admin], scope: 'All staff; no DNI or credentials' }
+      x-traceability: { rules: [B26, B30, B94], acceptance: [A74] }
+      responses:
+        '200':
+          description: Staff ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [staff]
+                properties:
+                  staff:
+                    type: array
+                    items: { $ref: '#/components/schemas/StaffSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /trainers:
+    get:
+      operationId: listTrainers
+      summary: List trainers for member assignment
+      x-authorization: { roles: [Admin, Reception], scope: 'Trainer identifier and name only' }
+      x-traceability: { rules: [B68, B94], acceptance: [A74] }
+      responses:
+        '200':
+          description: Trainers ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [trainers]
+                properties:
+                  trainers:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sessions/current:
+    delete:
+      operationId: signOut
+      summary: End the presented session
+      description: Revokes only the presented staff or member session and clears the cookie. Other sessions of the account remain. Repeating it, or calling it without a live session, has the same result.
+      security:
+        - sessionCookie: []
+        - {}
+      x-authorization: { roles: [Admin, Reception, Trainer, Member], scope: 'Own presented session, including before a required password change' }
+      x-traceability: { rules: [B23, B26, B94], acceptance: [A75] }
+      responses:
+        '204': { description: Session ended and cookie cleared. }
+        '403': { description: Cross-origin request denied; session unchanged. }
+  /memberships/{membershipId}/payments:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    get:
+      operationId: listMembershipPayments
+      summary: List one membership's payments, to identify an erroneous one
+      description: Individual payments of one membership, with any reversal. No drawer, method or period totals.
+      x-authorization: { roles: [Admin], scope: 'One membership; supports reversal' }
+      x-traceability: { rules: [B12, B60, B94], acceptance: [A76] }
+      responses:
+        '200':
+          description: Payments, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [payments]
+                properties:
+                  payments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Payment' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: session }
+  responses:
+    Invalid: { description: Invalid request; nothing changed. }
+    Unauthenticated: { description: No active staff session. }
+    Forbidden: { description: 'Role, origin or password-change gate denies the operation; nothing changed.' }
+    NotFound: { description: Target not found. }
+  schemas:
+    MemberSummary:
+      type: object
+      additionalProperties: false
+      required: [id, dni, name, phone, email, emergencyContact, activated, hasPhoto]
+      properties:
+        id: { type: string }
+        dni: { type: string, pattern: '^[0-9]{8}$' }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: [string, 'null'] }
+        emergencyContact:
+          type: object
+          additionalProperties: false
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { type: string }
+            relationship: { type: string }
+        activated: { type: boolean, description: The member has set a password. }
+        hasPhoto: { type: boolean, description: A photo reference is recorded; the entry check verifies the object. }
+    StaffSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, activated]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { enum: [Admin, Reception, Trainer] }
+        activated: { type: boolean, description: The account has a password. }
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [id, method, amountCentimos, reference, recordedBy, recordedAt, reversal]
+      properties:
+        id: { type: string }
+        method: { enum: [cash, yape, plin] }
+        amountCentimos: { type: integer, minimum: 1 }
+        reference: { type: [string, 'null'] }
+        recordedBy: { type: string, description: Staff identifier. }
+        recordedAt: { type: string, format: date-time }
+        reversal:
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [reversedBy, reversedAt, reason]
+              properties:
+                reversedBy: { type: string }
+                reversedAt: { type: string, format: date-time }
+                reason: { type: string }

@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.14 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.16 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -85,6 +85,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B75 | Accepted recommendation, account pending | Transactional email provider is Resend. Creating its account and verifying a sender domain needs the owner's action | "tu decide todo automticamnete lo recomendado" |
 | B76 | Confirmed | Only the member (own records) and administrator may create/update optional medical information, with separate medical consent and audited changes; assigned trainers remain read-only and reception has no access | "Socio y administrador — recomendado" |
 | B77 | Confirmed | First administrator and newly created staff accounts require a Peruvian DNI of 8 digits, retained as the reference for in-person original-document verification; no legacy records exist and no global staff/member DNI uniqueness rule is implied | "Obligatorio desde el alta — recomendado" |
+| B78 | Confirmed academic requirement | Professor requires the Cloudflare stack (Pages, Workers, D1, R2) and the source code hosted on GitHub. Creating the GitHub repository and each push still need explicit user authorization; repository visibility is the user's choice | "además el profesor dijo: Stack Cloudflare; Código en Github" |
 | B79 | Confirmed | Administrator and Reception may sell and renew memberships; existing Admin-only discount, cancellation and later deadline-change permissions remain | "Administración y Recepción — recomendado" |
 | B80 | Confirmed | Administrator and Reception may read individual member balances; a member may read only their own balance, including while blocked; trainers and other members are denied | "Administración y Recepción — recomendado" |
 | B81 | Confirmed | The current plan catalog and prices are public without a session; this does not expose memberships, balances or personal data | "Público, sin iniciar sesión — recomendado" |
@@ -100,8 +101,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B91 | Confirmed | Show membership sales and cancelled sales separately | "Mostrar ventas y canceladas aparte (recomendado)" |
 | B92 | Confirmed | Attribute payment reversals to their reversal date | "En la fecha de la reversión (recomendado)" |
 | B93 | Confirmed | The training dashboard metric counts completed workouts | "Entrenamientos completados (recomendado)" |
+| B94 | Confirmed scope; roles derived from existing rules | The API supports the staff screens with exact-DNI member lookup, staff and trainer lists, one membership's payments, sign-out and member photo upload. Access follows existing duties: Admin and Reception look up members and set photos (B46, B53, B79) and list trainers (B68); only Admin lists staff (B26, B30) and a membership's payments (B12); every account signs out its own session | "Sí, seguí" (answer to "¿Sigo con las operaciones que le faltan a recepción en la API?") |
 
 ## Revision history
+
+- v0.16 adds B94/A73–A77: member lookup, staff and trainer lists, membership payments, sign-out and photo upload for staff screens. Roles follow existing rules.
 
 - v0.15 adds B89–B93/A68–A72: role-scoped metrics, today/ranges, separate cancelled sales, reversal-date attribution and completed training counts. Technical query bounds and blind-close safeguards are specified in the dashboard contract.
 
@@ -115,6 +119,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 
 - v0.10 adds B79–B81/A60: U3 sale/renewal, balance-read and public plan catalog permissions. Existing Admin-only actions remain restricted. B04 explicitly rejects backdated sales and renewals.
 
+- v0.9 adds B78/A59: professor requires Cloudflare stack and code on GitHub. GitHub moves from source-document scope to a confirmed requirement.
 - v0.8 resolves R3-001 staff-DNI provenance (B77/A58): mandatory from first-admin bootstrap and staff creation, before credential setup; other policies preserved.
 
 - v0.7 resolves medical-data write authorization (B76/A57): member-own and administrator may write with consent/audit; trainer access remains assigned-member read-only and reception remains denied. All other v0.6 policies are preserved.
@@ -227,6 +232,7 @@ All amounts below are illustrative, not configured plan prices.
 | A56 | B73, B74 | Synthetic member inactive 2 years is anonymized while payments remain; a restore from the external copy into an isolated database reproduces records; backups older than 30 days are gone |
 | A57 | B55, B73, B76 | Member may create/update own medical data and administrator may correct it only with separate medical consent and change audit; trainer/reception or another member cannot write; denial leaves medical records unchanged |
 | A58 | B51, B77 | First-admin bootstrap and staff creation reject absent, non-digit or non-8-digit DNI without creating accounts; valid DNI is retained for subsequent authorized in-person identity checks, not used as a password or sufficient identity proof |
+| A59 | B78 | The GitHub repository contains the full commit history and no secrets (no `.dev.vars`, tokens or local databases); deployed components run only on Cloudflare services |
 | A60 | B79–B81 | Public catalog returns only the current five plans and prices. Administrator and Reception can sell, renew and read individual balances; trainer, member and unauthenticated requests cannot sell or renew. A member can read their own balance, even while blocked, but not another member's; the public cannot read either balance endpoint |
 | A61 | B15, B18, B68, B82 | Admin or currently assigned Trainer replaces a member routine: exactly one is active, the former snapshot is archived unchanged and its ID remains linked to history and sessions already started. Concurrent replacements cannot leave two active routines. Admin or Reception may set, change or clear a single assignment only to a Trainer-role account; old Trainer access ends immediately. Rejected assignment and unassigned Trainer requests leave data unchanged. |
 | A62 | B15, B18, B19, B66, B67, B83 | Admin and Trainer list the exercise catalog and manage its three measurement types. Admin reads and edits all templates; Trainers read and use all templates for assigned members but edit only their own creations, with creator immutable. Reception and Member are denied catalog and template access. Exercise, template and member routine snapshots remain independent and days are sequential from Day 1; denials leave data unchanged. |
@@ -240,6 +246,11 @@ All amounts below are illustrative, not configured plan prices.
 | A70 | B69, B91 | Sales are grouped by sale date with immutable booked gross including cancelled memberships; cancelled cohort count and subtotal are separate, never subtracted from gross. Active today counts distinct currently valid uncancelled members, independently of debt or attendance. |
 | A71 | B60, B69, B92 | Collections show gross payments by payment date and reversals by reversal date, grouped by original method; absent methods are zero and net may be negative. An open cash session reveals none of these values. |
 | A72 | B69, B93 | Trainer aggregates only currently assigned members' authorized attendance and completed workouts, using attendance local date and completion timestamp in Lima; unfinished workouts and individual member data are absent. Admin counts completed workouts across all members and counts rejected entries separately, without raw audit records. |
+| A73 | B22, B53, B79, B94 | Admin or Reception finds a member by exact DNI and receives the identifier and contact data needed to sell, charge and edit, never medical data or credentials; an unknown DNI returns not found, and trainers, members and the public are denied. |
+| A74 | B26, B30, B68, B94 | Admin lists staff without DNI or credentials. Admin and Reception list trainers with identifier and name only. Every other access is denied. |
+| A75 | B23, B26, B94 | Signing out ends the presented staff or member session and clears its cookie; that session no longer works, other sessions continue, repetition is harmless and a cross-origin request changes nothing. |
+| A76 | B12, B60, B94 | Only Admin lists the payments of one membership, including reference, recorder and any reversal; the identifier can be used to reverse it, and no drawer or period total is returned. |
+| A77 | B35, B46, B53, B94 | Admin or Reception uploads a JPEG or PNG of at most 2 MiB (technical limit) and the next QR check shows it. Mismatched content, oversize files, unknown members and other roles store nothing; replacement removes the member's previous object and each change is attributed. |
 
 ## Verification contract
 

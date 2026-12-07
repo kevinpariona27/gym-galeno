@@ -15,10 +15,10 @@ const registration = z.strictObject({
 const identityCheck = z.strictObject({ originalDocumentChecked: z.literal(true) });
 const invalid = { code: 'invalid_request', message: 'Invalid request.' };
 const conflict = { code: 'conflict', message: 'Member state or authorization changed.' };
-const memberIssuer = `SELECT 1 FROM staff_sessions AS session JOIN staff AS issuer ON issuer.id = session.staff_id
+export const memberIssuer = `SELECT 1 FROM staff_sessions AS session JOIN staff AS issuer ON issuer.id = session.staff_id
   WHERE session.token_hash = ? AND issuer.id = ? AND session.expires_at > ?
   AND issuer.role IN ('Admin', 'Reception') AND issuer.must_change_password = 0 AND issuer.password_hash = ?`;
-const allowedStaff: MiddlewareHandler<AppEnv> = async (c, next) => {
+export const allowedStaff: MiddlewareHandler<AppEnv> = async (c, next) => {
   const actor = c.get('actor');
   if (actor.must_change_password) return c.json({ code: 'password_change_required', message: 'Password change required.' }, 403);
   if (actor.role !== 'Admin' && actor.role !== 'Reception') {

@@ -8,9 +8,14 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Issue member activation after identity check | C | C | N | N | B25, B28, B48 |
 | Assist member recovery after identity check | C | C | N | N | B24, B28 |
 | Create staff account | C | N | N | N | B26, B77: DNI required at creation |
+| List staff accounts | C | N | N | N | B26, B30, B94; `listStaff`; no DNI or credentials |
+| List trainers for assignment | C | C | N | N | B68, B94; `listTrainers`; identifier and name only |
 | Authorize assisted staff recovery | C | N | N | N | B30, B51; sole-admin recovery is operator CLI (B50) |
 | Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
+| End the presented session | C: own | C: own | C: own | C: own | B23, B26, B94; `signOut` |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
+| Look up a member by exact DNI | C | C | N | N | B22, B53, B79, B94; `lookupMember` |
+| Set or replace a member's entry photo | C | C | N | N | B35, B46, B53, B94; `replaceMemberPhoto`; no viewing outside an entry check |
 | Correct a member's DNI | C | N | N | N | B53: with reason |
 | Access member medical information | C | N | C: assigned | C: own | B55 |
 | Create/update member medical information | C | N | N | C: own | B76: separate medical consent and audited changes |
@@ -18,6 +23,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | See expected cash while a session is open | N | N | N | N | B34, B60 |
 | Record confirmed member payment; personally verify Yape/Plin funds | C | C | N | N | B07, B10 |
 | Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
+| List one membership's payments | C | N | N | N | B12, B60, B94; `listMembershipPayments`; no totals |
 | Read current plan catalog and prices | C | C | C | C | B81: public, no session; no personal data |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
