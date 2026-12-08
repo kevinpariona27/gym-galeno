@@ -1,6 +1,6 @@
 # AGENTS.md — working rules for AI agents
 
-This repository is a spec-driven development (SDD) baseline for a single-location gym in Peru (real pilot + academic project). The application runs locally with synthetic data; nothing is deployed. Read [MEMORY.md](MEMORY.md) first for current state, then the docs in the order listed in [README.md](README.md).
+This repository is a spec-driven development (SDD) baseline for a single-location gym in Peru (real pilot + academic project). The application runs locally, and a [synthetic demo](docs/cloudflare-demo.md) is deployed on Cloudflare; there is no production deployment. Read [MEMORY.md](MEMORY.md) first for current state, then the docs in the order listed in [README.md](README.md).
 
 ## Source of truth and precedence
 

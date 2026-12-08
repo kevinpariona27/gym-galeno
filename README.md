@@ -2,7 +2,9 @@
 
 Sistema web para administrar un gimnasio de un solo local en Ayacucho, Perú. Reúne membresías, pagos, caja, control de ingreso y rutinas de entrenamiento. Es un proyecto integrador académico y, a la vez, el piloto para un gimnasio real.
 
-**Estado:** funciona en una computadora, con datos de prueba. Todavía no está publicado en internet ni usa datos reales. Más abajo está [lo que falta](#qué-falta).
+**[Abrir la demostración](https://gym-galeno-demo.kevin-pariona-27.workers.dev/inicio)**
+
+**Estado:** hay una demostración en Cloudflare con datos inventados. El ingreso con QR y los datos médicos funcionan solo en la versión local. El sistema todavía no usa datos reales; más abajo está [lo que falta](#qué-falta).
 
 ## Qué hace
 
@@ -114,7 +116,7 @@ Si alguna prueba se queda sin tiempo, ejecútalas de una en una después de comp
 
 ## Qué falta
 
-- **Publicación:** desplegar en Cloudflare y medir allí el rendimiento.
+- **Cloudflare:** habilitar las fotos y el QR en la demostración, y medir el rendimiento con una carga realista. El inicio de sesión supera los 10 ms de procesador que indica el plan gratuito.
 - **Datos personales:** validación legal según la Ley 29733, registro de la versión de la política aceptada y aplicación de los plazos de conservación.
 - **Pruebas en celulares reales:** cámara, lectura de QR y teclado.
 - **Pantallas de administración:** precios, plazos de deuda, corrección del DNI de socios y datos médicos, entre otras.

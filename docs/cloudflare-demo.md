@@ -1,4 +1,20 @@
-# Cloudflare demo preflight
+# Cloudflare demo
+
+## Deployed demo (2026-12-08)
+
+The user authorized this free-plan demo with "Sí, publicala". It runs at <https://gym-galeno-demo.kevin-pariona-27.workers.dev>, built from `0f2c1e7`, with Worker and D1 database `gym-galeno-demo` and synthetic people only. No existing resource was changed. Later deployments need their own authorization.
+
+| Check | Observed result |
+| --- | --- |
+| Migrations | 19 applied |
+| Pages and API routing | Five pages returned HTML; plans returned JSON; an unknown API path returned 404; the staff list without a session returned 401 |
+| Main flow | Staff access, registration, sales, cash/Yape/Plin payments, DNI entry, routine, workout and cash close completed |
+| Staff sign-in | 70 of 70 succeeded |
+| Sign-in CPU | Median 16 ms, maximum 21 ms in 22 captured requests |
+
+Sign-in exceeds the Free plan's 10 ms per request. It worked here, but Cloudflare may stop a Worker that exceeds the limit consistently. This is not evidence for daily use or for B72. There is no R2 binding, QR signing key or medical key, so QR entry, photos and medical data do not work in the demo.
+
+## Preflight
 
 This configuration is for a synthetic, single-origin demonstration, not the production architecture. It serves the web app as Worker assets, routes `/api/*` to the API, and uses a dedicated D1 binding. There is no R2 binding. QR entry with a stored photo is outside the demo; DNI entry still requires an end-to-end smoke test. No existing Cloudflare resources or real member data are needed.
 

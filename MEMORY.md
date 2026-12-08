@@ -40,7 +40,7 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 
 ## Remaining (real-world actions, not design decisions)
 
-0. GitHub repository required by the professor (B78): private repository `kevinpariona27/gym-galeno`, created 2026-12-07 with the user's authorization; `main` holds all the work. The professor is not invited yet. Later pushes still need authorization.
+0. GitHub repository required by the professor (B78): public repository `kevinpariona27/gym-galeno`, created 2026-12-07 and made public 2026-12-08 with the user's authorization. Later pushes still need authorization.
 1. Legal validation of consent, retention and medical data (B44, B73).
 2. Accounts: Resend + sender domain, external backup provider, Cloudflare access.
 3. Explicit approval for any paid resource, deploy or production data change.
@@ -50,6 +50,8 @@ Short, current snapshot for anyone (human or agent) resuming work. Update it at 
 U8 local readiness is partial: the synthetic restore drill, role dashboards and local check-in benchmark are complete. The [privacy readiness inventory](docs/privacy-readiness.md) identifies missing registration consent policy-version capture, unverified production controls and pending legal validation. The [academic Word draft](docs/integrative-project-draft.docx) and its [editable source](docs/integrative-project-draft.md) are available. Cover details and institutional formatting are pending; B72 still requires server-only timing in an authorized test environment. External accounts, legal approval, publishing and deployment remain separate. Production readiness is not delivered. Final deliverables are the Integrative Project in Word, the Cloudflare system and source code on GitHub. Local verification precedes publication and deployment; this note authorizes neither.
 
 ## Session log
+
+- 2026-12-08: [Synthetic demo deployed](docs/cloudflare-demo.md) to Cloudflare on the Free plan ("Sí, publicala"). The GitHub repository is public at the user's request ("ponlo en publico por ahora ya que tiene datos sinteticos"). Sign-in uses a median of 16 ms CPU against a 10 ms limit. The demo has no R2, QR or medical keys.
 
 - 2026-12-07: Root README rewritten in neutral Spanish for the professor. Its install, migrate, bootstrap, start and first sign-in steps were followed in a clean clone with Git Bash on Windows; PowerShell, macOS and Linux were not tried.
 
