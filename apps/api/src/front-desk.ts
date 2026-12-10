@@ -105,6 +105,12 @@ export function registerFrontDesk(app: Hono<AppEnv>, authenticate: MiddlewareHan
     })) }, 200);
   });
 
+  app.get('/api/v1/sessions/current', authenticate, c => {
+    const actor = c.get('actor');
+    if (actor.must_change_password) return c.json(failure('password_change_required', 'Password change required.'), 403);
+    return c.json({ staffId: actor.id, name: actor.name, role: actor.role });
+  });
+
   app.delete('/api/v1/sessions/current', async c => {
     const origin = c.req.header('origin');
     if (origin !== undefined && origin !== new URL(c.req.url).origin) {

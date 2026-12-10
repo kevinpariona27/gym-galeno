@@ -8,15 +8,12 @@ import './theme.css';
 const narrow = 'mx-auto my-6 w-full max-w-md';
 type Access = 'checking' | 'unreachable' | 'signedOut' | 'mustChange' | 'denied' | 'ready';
 
-async function readAccess(probe: string): Promise<Access> {
-  try { await api('GET', probe); return 'ready'; }
-  catch (error) {
-    const failure = failureOf(error);
-    if (failure?.status === 401) return 'signedOut';
-    if (failure?.code === 'password_change_required') return 'mustChange';
-    return failure?.status === 403 ? 'denied' : 'unreachable';
-  }
-}
+export type Identity = { staffId: string; name: string; role: "Admin" | "Reception" | "Trainer" };
+const roleNames: Record<Identity['role'], string> = {
+  Admin: 'Administración',
+  Reception: 'Recepción',
+  Trainer: 'Entrenador'
+};
 
 function SignIn({ page, notice, onDone }: { page: string; notice: string; onDone: () => Promise<void> }) {
   const [email, setEmail] = useState('');
@@ -58,19 +55,31 @@ function ChangePassword({ onDone, onSignedOut }: { onDone: () => void; onSignedO
 }
 
 /** Sign-in, first password change, connection notice and top bar around one staff screen. */
-export function StaffPage({ name, probe, className, density, links, denied, offline: offlineText, children }: {
-  name: string;
-  /** A read that exactly the roles of this screen may make. */
-  probe: string;
-  className: string; density?: 'compact'; links: [href: string, label: string][]; denied: string; offline: string;
-  children: (onSignedOut: () => void) => ReactNode;
+export function StaffPage({ children, routes }: {
+  children: (identity: Identity, onSignedOut: () => void) => ReactNode;
+  routes: Record<Identity['role'], readonly (readonly [string, string])[]>;
 }) {
+  const name = 'Personal';
+  const className = 'max-w-6xl';
+  const [identity, setIdentity] = useState<Identity | null>(null);
   const [access, setAccess] = useState<Access>('checking');
   const [notice, setNotice] = useState('');
   const [offline, setOffline] = useState(!navigator.onLine);
   const leave = useTask('load');
-  const check = async () => setAccess(await readAccess(probe));
-  const signedOut = (message: string) => { setNotice(message); setAccess('signedOut'); };
+  const check = async (afterSignIn = false) => {
+    try {
+      const current = await api<Identity>('GET', '/sessions/current');
+      const allowed = routes[current.role];
+      if (afterSignIn || window.location.pathname === '/staff') window.history.replaceState(null, '', allowed[0][0]);
+      setIdentity(current);
+      setAccess(allowed.some(([href]) => href === window.location.pathname) ? 'ready' : 'denied');
+    } catch (error) {
+      setIdentity(null);
+      const failure = failureOf(error);
+      setAccess(failure?.status === 401 ? 'signedOut' : failure?.code === 'password_change_required' ? 'mustChange' : 'unreachable');
+    }
+  };
+  const signedOut = (message: string) => { setIdentity(null); setNotice(message); setAccess('signedOut'); };
   useEffect(() => {
     document.title = `${name} | Gym Galeno`;
     void check();
@@ -81,30 +90,33 @@ export function StaffPage({ name, probe, className, density, links, denied, offl
   }, []);
   const expired = () => signedOut('Tu sesión terminó. Inicia sesión otra vez.');
   const inside = access === 'ready' || access === 'mustChange' || access === 'denied';
-  return <div data-density={density}>
+  return <div data-density="compact" className="staff-workspace">
     <AppBar className={className}>
-      {inside && <nav className="flex items-center gap-3 sm:gap-5">
-        {links.map(([href, label]) => <a key={href} href={href} className="py-2 underline-offset-8 hover:underline">{label}</a>)}
-        <Button type="button" variant="outline" className="max-sm:px-3" disabled={leave.busy} onClick={() => void leave.run(async () => {
+      {inside && <nav aria-label="Personal" className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-5">
+        {identity && routes[identity.role].map(([href, label]) => <a key={href} href={href}
+          aria-current={href === window.location.pathname ? 'page' : undefined}
+          className="py-2 underline-offset-8 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>)}
+        {identity && <span className="text-sm text-muted-foreground">{identity.name} · {roleNames[identity.role]}</span>}
+        <Button type="button" variant="ghost" className="max-sm:px-3" disabled={leave.busy} onClick={() => void leave.run(async () => {
           await api('DELETE', '/sessions/current');
           signedOut('Cerraste sesión.');
         })}>Cerrar sesión</Button>
       </nav>}
     </AppBar>
     <main className={`mx-auto grid w-full grid-cols-1 gap-5 px-5 py-6 md:px-8 md:py-8 ${className}`}>
-      {offline && <Notice kind="warning"><strong>Sin conexión.</strong> {offlineText}</Notice>}
+      {offline && <Notice kind="warning"><strong>Sin conexión.</strong> Las operaciones requieren conexión.</Notice>}
       {leave.error && <Notice kind="destructive">No se confirmó el cierre de sesión. {leave.error}</Notice>}
       {/* Disabling the whole screen keeps typed details in place while offline. */}
       <fieldset className="grid min-w-0 gap-5" disabled={offline}>
         {access === 'checking' && <p role="status">Cargando {name}…</p>}
         {access === 'unreachable' && <Panel className={narrow}><h1 className="text-4xl">{name} no está disponible</h1>
           <p>El servidor no respondió. Revisa la conexión.</p><Button type="button" onClick={() => void check()}>Intentar otra vez</Button></Panel>}
-        {access === 'signedOut' && <SignIn page={name} notice={notice} onDone={async () => { setNotice(''); await check(); }} />}
+        {access === 'signedOut' && <SignIn page={name} notice={notice} onDone={async () => { setNotice(''); await check(true); }} />}
         {access === 'mustChange' && <ChangePassword onSignedOut={expired}
           onDone={() => signedOut('Contraseña cambiada. Inicia sesión con la nueva.')} />}
-        {access === 'denied' && <Panel className={narrow}><h1 className="text-4xl">Esta página es de {name}</h1>
-          <p>{denied}</p></Panel>}
-        {access === 'ready' && children(expired)}
+        {access === 'denied' && <Panel className={narrow}><h1 className="text-4xl">Acceso restringido</h1>
+          <p>Elige una página de tu cargo.</p></Panel>}
+        {access === 'ready' && identity && children(identity, expired)}
       </fieldset>
     </main>
   </div>;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accessToken, explain, parsePercent, paymentArrived, salePrice } from '../apps/web/src/reception-utils.ts';
+import { accessToken, explain, parsePercent, salePrice } from '../apps/web/src/reception-utils.ts';
 
 const monthly = { listPriceCentimos: 7000, fixedDiscountPercent: 0 };
 const quarterly = { listPriceCentimos: 21000, fixedDiscountPercent: 10 };
@@ -18,13 +18,6 @@ test('A93 a manual discount is a whole percentage from 1 to 15', () => {
   assert.equal(parsePercent('1'), 1);
   assert.equal(parsePercent(' 15 '), 15);
   for (const text of ['', '0', '16', '7.5', '-3', '1e1', 'diez']) assert.equal(parsePercent(text), null);
-});
-
-test('A93 cancelling a plan never makes an unconfirmed payment look recorded', () => {
-  const attempt = { periodId: 'p', amountCentimos: 7000, paidBefore: 0 };
-  assert.equal(paymentArrived(attempt, [{ id: 'p', paidCentimos: 0, balanceCentimos: 0 }]), false);
-  assert.equal(paymentArrived(attempt, [{ id: 'p', paidCentimos: 7000, balanceCentimos: 0 }]), true);
-  assert.equal(paymentArrived(attempt, [{ id: 'other', paidCentimos: 7000 }]), false);
 });
 
 test('A92 only a staff access key is read from the link', () => {

@@ -10,14 +10,11 @@ export type Task = 'signIn' | 'changePassword' | 'find' | 'register' | 'activate
 
 export type Method = 'cash' | 'yape' | 'plin';
 export const methodNames: Record<Method, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' };
-export type PaymentTry = { periodId: string; amountCentimos: number; paidBefore: number };
-/** Whether a payment without a clear answer was recorded. The debt cannot tell: cancelling a plan also clears it. */
-export const paymentArrived = (payment: PaymentTry, periods: { id: string; paidCentimos: number }[]) =>
-  periods.some(period => period.id === payment.periodId && period.paidCentimos === payment.paidBefore + payment.amountCentimos);
 /** Runs one change on a member's plans and then shows its outcome. */
-export type Attempt = (task: Task, action: () => Promise<string>, payment?: PaymentTry) => Promise<void>;
+export type Attempt = (task: Task, action: () => Promise<string>) => Promise<void>;
 
 export type PlanCode = 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual';
+export type BasePlan = 'daily' | 'traveler' | 'monthly';
 export const planNames: Record<PlanCode, string> = {
   daily: 'Diario', traveler: 'Viajero (3 días por semana)', monthly: 'Mensual', quarterly: 'Trimestral', annual: 'Anual'
 };
@@ -44,7 +41,23 @@ export function parsePercent(text: string): number | null {
 }
 /** Same rule as the server: the larger discount applies, never both, and half a céntimo rounds up. */
 export const salePrice = (plan: { listPriceCentimos: number; fixedDiscountPercent: number }, percent: number) =>
-  Math.floor((plan.listPriceCentimos * (100 - Math.max(plan.fixedDiscountPercent, percent)) + 50) / 100);
+  Number((BigInt(plan.listPriceCentimos) * BigInt(100 - Math.max(plan.fixedDiscountPercent, percent)) + 50n) / 100n);
+
+type CatalogPrice = { code: PlanCode; priceCentimos: number; calendarMonths: number; fixedDiscountPercent: number };
+const maxBasePriceCentimos = 750599937895082; // CatalogPriceChange in memberships.openapi.yaml.
+
+export function catalogPricePreview(plans: CatalogPrice[], selected: BasePlan, draft: string) {
+  const amount = parseSoles(draft);
+  if (amount === null || amount < 1 || amount > maxBasePriceCentimos) return null;
+  return plans.filter(({ code }) => code === selected ||
+    (selected === 'monthly' && (code === 'quarterly' || code === 'annual')))
+    .map(({ code, calendarMonths, fixedDiscountPercent, priceCentimos }) => ({
+      code, fixedDiscountPercent, previousCentimos: priceCentimos,
+      nextCentimos: salePrice({
+        listPriceCentimos: code === selected ? amount : amount * calendarMonths, fixedDiscountPercent
+      }, 0)
+    }));
+}
 
 /** The staff access key in a link's fragment. */
 export const accessToken = (hash: string) => /^#([0-9a-f]{32}\.[0-9a-f]{64})$/.exec(hash)?.[1] ?? null;
@@ -88,7 +101,7 @@ const training: Task[] = ['loadTraining', 'saveRoutine', 'saveWorkout'];
 /** Null failure means the server never answered. */
 export function explain(task: Task, failure: Failure | null): string {
   if (!failure) {
-    if (task === 'charge') return 'El servidor no respondió. El cobro pudo quedar registrado: revisa el saldo antes de cobrar otra vez.';
+    if (task === 'charge') return 'El cobro sigue sin confirmar. Si no puedes confirmarlo al reintentar, revisa el registro con Administración antes de cobrar otra vez.';
     if (task === 'cancelPlan') return 'El servidor no respondió. El plan pudo quedar cancelado: revisa su estado antes de intentarlo otra vez.';
     if (task === 'reversePayment') return 'El servidor no respondió. El cobro pudo quedar anulado: revisa los cobros del plan antes de intentarlo otra vez.';
     return task === 'enter'

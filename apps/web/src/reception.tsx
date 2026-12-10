@@ -6,19 +6,20 @@ import { api, failureOf, useTask } from './api.js';
 import { ScanEntry } from './entry-scan.js';
 import ReceptionCash from './reception-cash.js';
 import { MemberPanel, RegisterMember, type Member } from './reception-member.js';
-import ReceptionPromotions from './reception-promotions.js';
 import type { Promotion } from './reception-utils.js';
-import { StaffPage } from './staff-page.js';
 
-function Desk({ onSignedOut }: { onSignedOut: () => void }) {
+export default function Reception({ admin, onSignedOut }: { admin: boolean; onSignedOut: () => void }) {
   const [dni, setDni] = useState('');
   const [member, setMember] = useState<Member | null>(null);
   const [unknownDni, setUnknownDni] = useState('');
   const [scanning, setScanning] = useState(false);
   const { busy, error, run } = useTask('find', onSignedOut);
-  const [offers, setOffers] = useState<{ canManage: boolean; promotions: Promotion[] }>({ canManage: false, promotions: [] });
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
   const loading = useTask('load', onSignedOut);
-  const loadOffers = () => void loading.run(async () => setOffers(await api('GET', '/promotions')));
+  const loadOffers = () => void loading.run(async () => {
+    const offers = await api<{ promotions: Promotion[] }>('GET', '/promotions');
+    setPromotions(offers.promotions.filter(item => item.status === 'active'));
+  });
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.focus(); loadOffers(); }, []);
 
@@ -52,20 +53,10 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
     {scanning && <ScanEntry onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}
-    {member && <MemberPanel key={member.id} member={member} admin={offers.canManage}
-      promotions={offers.promotions.filter(item => item.status === 'active')} onSignedOut={onSignedOut} />}
+    {member && <MemberPanel key={member.id} member={member} admin={admin}
+      promotions={promotions} onSignedOut={onSignedOut} />}
     <div className="mt-6 border-b">
       <ReceptionCash onSignedOut={onSignedOut} />
-      {offers.canManage && <ReceptionPromotions promotions={offers.promotions} onChanged={loadOffers} onSignedOut={onSignedOut} />}
-      {offers.canManage && <a href="/admin" className="block border-t py-5 font-display text-2xl leading-none font-semibold underline-offset-8 hover:underline">Cuentas del personal</a>}
     </div>
   </>;
-}
-
-export default function Reception() {
-  return <StaffPage name="Recepción" probe="/trainers" className="max-w-6xl" density="compact"
-    links={[['/staff', 'Paneles']]} denied="Tu cuenta no atiende en recepción. Cierra sesión para usar otra."
-    offline="No se puede registrar, vender, cobrar ni dejar entrar hasta que vuelva.">
-    {onSignedOut => <Desk onSignedOut={onSignedOut} />}
-  </StaffPage>;
 }

@@ -113,6 +113,36 @@ const plan = (code, calendarDays, calendarMonths, listPriceCentimos, fixedDiscou
   listPriceCentimos, fixedDiscountPercent, priceCentimos
 });
 
+test('the price editor previews the same centimos that the catalog API saves', async t => {
+  const { catalogPricePreview } = await import('../apps/web/src/reception-utils.ts');
+  assert.equal(typeof catalogPricePreview, 'function', 'The editor provides a live price preview');
+  const { request, admin } = await fixture(t, true);
+  let { plans } = await (await request('/plans')).json();
+  for (const [code, draft, centimos, affected] of [
+    ['monthly', '70,05', 7005, ['monthly', 'quarterly', 'annual']],
+    ['monthly', '7505999378950.82', 750599937895082, ['monthly', 'quarterly', 'annual']],
+    ['daily', '0.01', 1, ['daily']],
+    ['traveler', '29.99', 2999, ['traveler']]
+  ]) {
+    const preview = catalogPricePreview(plans, code, draft);
+    assert.deepEqual(preview.map(row => row.code), affected);
+    const saved = await request(`/plans/${code}/price`, 'PATCH', { basePriceCentimos: centimos }, admin);
+    assert.equal(saved.status, 200);
+    const next = (await saved.json()).plans;
+    for (const row of preview) {
+      const previous = plans.find(plan => plan.code === row.code);
+      const current = next.find(plan => plan.code === row.code);
+      assert.equal(row.previousCentimos, previous.priceCentimos);
+      assert.equal(row.nextCentimos, current.priceCentimos, row.code);
+      assert.equal(row.fixedDiscountPercent, current.fixedDiscountPercent);
+    }
+    plans = next;
+  }
+  for (const draft of ['', '0', '70.005', '7505999378950.83']) {
+    assert.equal(catalogPricePreview(plans, 'monthly', draft), null);
+  }
+});
+
 test('public plan catalog discloses only the five current plan prices and durations', async t => {
   const { request } = await fixture(t);
   const result = await request('/plans');
@@ -129,13 +159,18 @@ test('public plan catalog discloses only the five current plan prices and durati
 });
 
 test('only Admin edits base prices and derived prices round half-up without altering other plans', async t => {
-  const { request, admin, createStaff } = await fixture(t, true);
+  const { request, admin, createStaff, createMember, memberSession } = await fixture(t, true);
   const reception = await createStaff('Reception', '00002222');
+  const trainer = await createStaff('Trainer', '00003333');
+  const memberDni = '00004444';
+  const member = await memberSession(await createMember(memberDni), memberDni);
   const original = await (await request('/plans')).json();
   const change = (body, cookie, code = 'monthly') => request(`/plans/${code}/price`, 'PATCH', body, cookie);
   const input = { basePriceCentimos: 7005 };
   await expectJson(await change(input), 401, unauthorized);
   await expectJson(await change(input, reception), 403, forbidden);
+  await expectJson(await change(input, trainer), 403, forbidden);
+  await expectJson(await change(input, member), 401, unauthorized);
   for (const [code, body] of [['quarterly', input], ['monthly', { basePriceCentimos: 0 }],
     ['monthly', { basePriceCentimos: 12.5 }], ['monthly', { ...input, currency: 'USD' }]]) {
     await expectJson(await change(body, admin, code), 400, invalid);

@@ -34,8 +34,8 @@ test('business dates follow Lima, not the device', () => {
   assert.equal(limaDate(Date.parse('2026-12-07T05:00:00Z')), '2026-12-07');
 });
 
-test('a payment with no answer asks staff to check the balance before charging again', () => {
-  assert.match(explain('charge', null), /revisa el saldo/i);
+test('a payment with no answer stays unconfirmed and directs staff to the payment register', () => {
+  assert.match(explain('charge', null), /sigue sin confirmar.*revisa el registro con Administración/i);
   assert.match(explain('charge', { status: 409, code: 'financial_conflict' }), /caja/i);
   assert.match(explain('signIn', { status: 401, code: 'invalid_credentials' }), /correo o contraseña/i);
   assert.match(explain('signIn', { status: 429, code: 'locked' }), /15 minutos/);

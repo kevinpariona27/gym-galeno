@@ -240,3 +240,13 @@ test('A77 photo upload reports missing storage without changing the member', asy
   assert.equal((await call('PUT', '/members/member/photo', 'reception', png(1), { 'content-type': 'image/png' })).status, 503);
   assert.equal(await db.prepare("SELECT photo FROM members WHERE id = 'member'").first('photo'), null);
 });
+
+test('staff navigation restores only the current credential-ready identity', async t => {
+  const { call, denies } = await setup(t);
+  for (const [staffId, role] of Object.entries({ admin: 'Admin', reception: 'Reception', trainer: 'Trainer' })) {
+    const response = await call('GET', '/sessions/current', staffId);
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.json, { staffId, name: { admin: "Zoe Admin", reception: "Rita Reception", trainer: "Tom Trainer" }[staffId], role });
+  }
+  await denies('GET', '/sessions/current', [null, 'member', 'gated']);
+});

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { api, useTask } from './api.js';
-import { StaffPage } from './staff-page.js';
 import { TrainingOf, type AssignedMember } from './trainer-member.js';
 import { Exercises, Templates, type Exercise, type Template } from './trainer-plans.js';
 
@@ -53,9 +52,6 @@ function Training({ onSignedOut }: { onSignedOut: () => void }) {
   </>;
 }
 
-export default function Trainer() {
-  return <StaffPage name="Entrenamiento" probe="/me/assigned-members" className="max-w-6xl" links={[['/staff', 'Paneles']]}
-    denied="Tu cuenta no es de entrenador. Cierra sesión para usar otra." offline="No se puede guardar hasta que vuelva.">
-    {onSignedOut => <Training onSignedOut={onSignedOut} />}
-  </StaffPage>;
+export default function Trainer({ onSignedOut }: { onSignedOut: () => void }) {
+  return <Training onSignedOut={onSignedOut} />;
 }

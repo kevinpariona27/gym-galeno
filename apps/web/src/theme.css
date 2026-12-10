@@ -31,6 +31,40 @@
 
 [data-density="compact"] { --control: 2.5rem; }
 
+.staff-workspace,
+.staff-dialog {
+  --staff-surface: #fff;
+  --staff-border: #e5e2dc;
+  --staff-action: #18181b;
+  --divider: var(--staff-border);
+  --foreground: var(--staff-action);
+  --control: 2.5rem;
+}
+
+.staff-workspace [data-slot="card"],
+.staff-dialog[data-slot="dialog-content"] {
+  background-color: var(--staff-surface);
+  border-color: var(--staff-border);
+}
+
+.staff-workspace :is(header, details, [data-variant="outline"]),
+.staff-dialog [data-variant="outline"] {
+  border-color: var(--staff-border);
+}
+
+:is(.staff-workspace, .staff-dialog) :is(input, select, textarea):not([aria-invalid="true"], [type="checkbox"], [type="radio"]) {
+  border-color: var(--staff-border);
+}
+
+:is(.staff-workspace, .staff-dialog) :is(input, select, textarea):focus {
+  border-color: var(--staff-action);
+}
+
+.staff-dialog[data-slot="dialog-content"] {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
 @theme inline {
   --font-sans: "Work Sans Variable", system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;

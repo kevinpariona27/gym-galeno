@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { Field, Fold, Notice } from '@/components/app';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Field, Notice, Panel, SolesInput } from '@/components/app';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { api, useTask } from './api.js';
+import { api, uncertain, useTask } from './api.js';
 import { day } from './dates.js';
 import { limaDate, parseSoles, planNames, type PlanCode, type Promotion } from './reception-utils.js';
 import { money } from './staff-dashboard-utils.js';
@@ -16,7 +16,8 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
   const empty = { name: '', plan: 'monthly' as PlanCode, price: '', start: today, end: today, condition: '' };
   const [form, setForm] = useState(empty);
   const [created, setCreated] = useState('');
-  const { busy, error, run } = useTask('createPromotion', onSignedOut);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const { busy, error, run, clearError } = useTask('createPromotion', onSignedOut);
   const centimos = parseSoles(form.price);
   const problem = form.price !== '' && !centimos;
   const field = (key: Exclude<keyof typeof form, 'plan'>) => ({
@@ -24,7 +25,7 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!centimos) return;
+    if (!centimos || unconfirmed) return;
     setCreated('');
     void run(async () => {
       // Reload even after a lost answer: the list shows whether it was created.
@@ -35,6 +36,9 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
         });
         setCreated(promotion.name);
         setForm(empty);
+      } catch (caught) {
+        if (uncertain(caught)) setUnconfirmed(true);
+        else throw caught;
       } finally { onChanged(); }
     });
   };
@@ -44,7 +48,7 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
     <Field label="Plan"><NativeSelect value={form.plan} onChange={e => setForm({ ...form, plan: e.target.value as PlanCode })}>
       {(Object.keys(planNames) as PlanCode[]).map(code => <NativeSelectOption key={code} value={code}>{planNames[code]}</NativeSelectOption>)}
     </NativeSelect></Field>
-    <Field label="Precio en soles"><Input inputMode="decimal" autoComplete="off" required {...field('price')} /></Field>
+    <Field label="Precio en soles"><SolesInput autoComplete="off" required {...field('price')} /></Field>
     {problem && <p className="text-destructive">Escribe un monto en soles, como 55 o 55.50.</p>}
     <div className="grid gap-5 sm:grid-cols-2">
       <Field label="Primer día"><Input type="date" required {...field('start')} /></Field>
@@ -56,7 +60,11 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
     </div>
     {error && <Notice kind="destructive">{error}</Notice>}
     {created && <Notice kind="success">Promoción creada: {created}.</Notice>}
-    <Button variant="outline" className="justify-self-start" disabled={busy || problem}>Crear promoción</Button>
+    {unconfirmed ? <Notice kind="warning" action={<Button type="button" variant="outline" onClick={() => {
+      setForm(empty); setUnconfirmed(false); clearError();
+    }}>Preparar otra promoción</Button>}>
+      El guardado quedó sin confirmar. Revisa las promociones vigentes y programadas antes de registrar otra.
+    </Notice> : <Button variant="outline" className="justify-self-start" disabled={busy || problem}>Crear promoción</Button>}
   </form>;
 }
 
@@ -82,13 +90,19 @@ function PromotionItem({ promotion, onChanged, onSignedOut }: Changed & { promot
 }
 
 /** Only the administrator sees this panel. */
-export default function ReceptionPromotions({ promotions, ...changed }: Changed & { promotions: Promotion[] }) {
-  return <Fold title="Promociones">
-      <NewPromotion {...changed} />
-      <div>
+export default function AdminPromotions({ onSignedOut }: { onSignedOut: () => void }) {
+  const [promotions, setPromotions] = useState<Promotion[] | null>(null);
+  const { busy, error, run } = useTask('load', onSignedOut);
+  const load = () => void run(async () => setPromotions((await api<{ promotions: Promotion[] }>('GET', '/promotions')).promotions));
+  useEffect(load, []);
+  return <div className="grid items-start gap-5 md:grid-cols-2">
+      <Panel><NewPromotion onChanged={load} onSignedOut={onSignedOut} /></Panel>
+      <Panel>
         <h3 className="mb-4 text-2xl">Vigentes y programadas</h3>
-        {promotions.length === 0 ? <p>No hay promociones. Crea una para que recepción pueda venderla.</p>
-          : <ul>{promotions.map(item => <PromotionItem key={item.id} promotion={item} {...changed} />)}</ul>}
-      </div>
-  </Fold>;
+        {busy && <p role="status">Cargando promociones…</p>}
+        {error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={load}>Cargar otra vez</Button>}>{error}</Notice>}
+        {promotions && (promotions.length === 0 ? <p>No hay promociones. Crea una para que recepción pueda venderla.</p>
+          : <ul>{promotions.map(item => <PromotionItem key={item.id} promotion={item} onChanged={load} onSignedOut={onSignedOut} />)}</ul>)}
+      </Panel>
+  </div>;
 }

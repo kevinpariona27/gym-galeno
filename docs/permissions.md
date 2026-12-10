@@ -11,7 +11,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | List staff accounts | C | N | N | N | B26, B30, B94; `listStaff`; no DNI or credentials |
 | List trainers for assignment | C | C | N | N | B68, B94; `listTrainers`; identifier and name only |
 | Authorize assisted staff recovery | C | N | N | N | B30, B51; sole-admin recovery is operator CLI (B50) |
-| Deactivate or reactivate a staff account | C: never their own | N | N | N | B106, P11; `deactivateStaff`, `reactivateStaff` |
+| Deactivate or reactivate a staff account | C: never their own | N | N | N | B106, B109, P11, A98; `deactivateStaff`, `reactivateStaff` |
 | Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
 | End the presented session | C: own | C: own | C: own | C: own | B23, B26, B94; `signOut` |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
@@ -20,19 +20,19 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Correct a member's DNI | C | N | N | N | B53: with reason |
 | Access member medical information | C | N | C: assigned | C: own | B55 |
 | Create/update member medical information | C | N | N | C: own | B76: separate medical consent and audited changes |
-| Open / close daily cash; justify a retained count | C | C | N | N | B27, blind close under B34, B60 |
+| Open / close daily cash; justify a retained count | C | C | N | N | B27, blind close under B34 and B60, confirmation under B109 and A98 |
 | See expected cash while a session is open | N | N | N | N | B34, B60 |
 | Record confirmed member payment; personally verify Yape/Plin funds | C | C | N | N | B07, B10 |
 | Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
 | List one membership's payments | C | N | N | N | B12, B60, B94; `listMembershipPayments`; no totals |
-| Read current plan catalog and prices | C | C | C | C | B81: public, no session; no personal data |
+| Read current plan catalog and prices | C | C | C | C | B81, B99, A85: public, including on the home page; no session or personal data |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
-| Create or end a promotion | C | N | N | N | B97: own price and dates |
+| Create or end a promotion | C | N | N | N | B97, B108, A97: own price and dates, managed in Administration |
 | List current and upcoming promotions; pick one for a new sale | C | C | N | N | B97, B98, P09 |
 | Change a debt payment deadline | C | N | N | N | B59: with reason |
-| Set or change catalog prices | C | N | N | N | B70: new sales only |
+| Set or change catalog prices | C | N | N | N | B70, B108, A97: new sales only, edited in Administration |
 | Cancel membership without refund | C | N | N | N | B33, B58 |
 | Approve exceptional expired/debt entry | N | N | N | N | B17 |
 | Issue and display own check-in QR | N | N | N | C: own | B39, B46; existing member-only display intent includes own issuance; no public or staff issuance on another's behalf |
@@ -54,7 +54,8 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Author or delete another member's running session; delete workouts | N | N | N | N | No confirmed permission; no such operation |
 | View own balance while blocked | N | N | N | C | B21 |
 | Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
-| GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93; A54, A68–A72 |
+| GET /sessions/current | C: own | C: own | C: own | N | B107, B26, B94, A96 |
+| GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93, B108; A54, A68–A72, A97 |
 | GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
 | GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
 | View audit history | C | N | N | N | B70 |

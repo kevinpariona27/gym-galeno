@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Gym front-desk support API
-  version: 0.1.0
-  description: Local contract for the lookups, sign-out and photo upload that staff screens need. Responses are never cached. No medical data, credentials or cash totals are returned.
+  version: 0.2.0
+  description: Local contract for staff session restoration, lookups, sign-out and photo upload. Responses are never cached. No medical data, credentials or cash totals are returned.
 servers:
   - url: /api/v1
 security:
@@ -146,6 +146,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sessions/current:
+    get:
+      operationId: readCurrentStaffSession
+      summary: Read the authenticated staff identity
+      x-authorization: { roles: [Admin, Reception, Trainer], scope: Own credential-ready session }
+      x-traceability: { rules: [B107, B26, B94], acceptance: [A96] }
+      responses:
+        '200':
+          description: Current staff identity.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store }, required: true }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [staffId, name, role]
+                properties:
+                  staffId: { type: string }
+                  name: { type: string }
+                  role: { type: string, enum: [Admin, Reception, Trainer] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     delete:
       operationId: signOut
       summary: End the presented session

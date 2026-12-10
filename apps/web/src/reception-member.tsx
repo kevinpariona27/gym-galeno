@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CheckField, Field, Notice, Panel } from '@/components/app';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { CheckField, Field, Notice, Panel, SolesInput } from '@/components/app';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { api, failureOf, uncertain, useTask } from './api.js';
-import { currentPeriodEnd, explain, limaDate, methodNames, oldestUnpaid, parsePercent, parseSoles, paymentArrived, planNames, salePrice, solesInput,
-  type Attempt, type Method, type PaymentTry, type Period, type PlanCode, type Promotion } from './reception-utils.js';
+import { currentPeriodEnd, explain, limaDate, methodNames, oldestUnpaid, parsePercent, parseSoles, planNames, salePrice, solesInput,
+  type Attempt, type Method, type Period, type PlanCode, type Promotion } from './reception-utils.js';
 import { EntryPhoto } from './entry-photo.js';
 import { DniEntry } from './entry-scan.js';
 import { PlanAdmin } from './reception-admin.js';
@@ -159,8 +159,8 @@ function Sell({ admin, plans, promotions: current, periods, busy, memberId, atte
   </form>;
 }
 
-function Charge({ periods, busy, paymentId, attempt }: {
-  periods: Membership[]; busy: boolean; paymentId: { current: string }; attempt: Attempt;
+function Charge({ periods, busy, attempt }: {
+  periods: Membership[]; busy: boolean; attempt: Attempt;
 }) {
   const unpaid = periods.filter(period => period.balanceCentimos > 0);
   const [target, setTarget] = useState(() => oldestUnpaid(unpaid)!);
@@ -175,13 +175,14 @@ function Charge({ periods, busy, paymentId, attempt }: {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (problem) return;
+    const paymentId = crypto.randomUUID();
     void attempt('charge', async () => {
       await api('POST', `/memberships/${encodeURIComponent(target.id)}/payments`, {
-        paymentId: paymentId.current, amountCentimos: centimos, method,
+        paymentId, amountCentimos: centimos, method,
         ...(method === 'cash' ? {} : { reference: reference.trim(), fundsVerified: true })
       });
       return `Cobraste ${money(centimos)}. Medio de pago: ${methodNames[method]}.`;
-    }, { periodId: target.id, amountCentimos: centimos, paidBefore: target.paidCentimos });
+    });
   };
   return <form onSubmit={submit} className="grid gap-5">
     <h2 className="text-3xl">Cobrar</h2>
@@ -192,7 +193,7 @@ function Charge({ periods, busy, paymentId, attempt }: {
     }}>{unpaid.map(period => <NativeSelectOption key={period.id} value={period.id}>
       {planNames[period.plan]} desde el {day(period.startDate)}, debe {money(period.balanceCentimos)}</NativeSelectOption>)}</NativeSelect></Field>}
     <div className="grid gap-2">
-      <Field label="Monto en soles"><Input className="h-16 px-4 font-display text-4xl font-semibold! tabular-nums" inputMode="decimal" autoComplete="off" required value={amount}
+      <Field label="Monto en soles"><SolesInput className="h-16 pr-4 font-display text-4xl font-semibold!" autoComplete="off" required value={amount}
       aria-invalid={problem !== ''} aria-describedby="rx-amount-help" onChange={e => setAmount(e.target.value)} /></Field>
       <p id="rx-amount-help" className={problem ? 'text-destructive' : 'text-muted-foreground'}>{problem || (remaining > 0
       ? `Quedará debiendo ${money(remaining)}, con plazo hasta el ${day(target.paymentDeadline)}.` : 'Paga todo el plan.')}</p>
@@ -227,10 +228,8 @@ export function MemberPanel({ member, admin, promotions, onSignedOut }: { member
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const loading = useTask('load', onSignedOut);
-  // Kept until the outcome is known, so a retry can never record the same payment twice.
-  const paymentId = useRef<string>(crypto.randomUUID());
-  const unconfirmed = useRef<PaymentTry | null>(null);
-  const settlePayment = () => { paymentId.current = crypto.randomUUID(); unconfirmed.current = null; };
+  // Retry the original request, including its ID, even if the displayed balance has changed.
+  const [pendingCharge, setPendingCharge] = useState<{ send: () => Promise<string> } | null>(null);
 
   const load = () => loading.run(async () => {
     const [nextBalance, catalog] = await Promise.all([
@@ -238,39 +237,37 @@ export function MemberPanel({ member, admin, promotions, onSignedOut }: { member
     ]);
     setBalance(nextBalance);
     setPlans(catalog.plans);
-    const payment = unconfirmed.current;
-    if (payment && paymentArrived(payment, nextBalance.memberships)) {
-      // It did arrive. The next charge is a new payment, even for the same amount.
-      settlePayment();
-      setResult({ kind: 'done', text: `Falló la conexión, pero el cobro de ${money(payment.amountCentimos)} quedó registrado. No lo cobres otra vez.` });
-    }
   });
   useEffect(() => { void load(); }, []);
 
-  const attempt: Attempt = async (task, action, payment) => {
+  const attempt: Attempt = async (task, action) => {
     if (busy) return;
     setBusy(true);
     setResult(null);
-    const retrying = payment !== undefined && unconfirmed.current !== null;
+    const charging = task === 'charge';
+    const retrying = charging && pendingCharge !== null;
     let answered = true;
     let applied = false;
     let stale = false;
     try {
       const text = await action();
       applied = true;
+      if (charging) setPendingCharge(null);
       setResult({ kind: 'done', text });
     } catch (error) {
       const failure = failureOf(error);
       if (failure?.status === 401) { onSignedOut(); return; }
       answered = !uncertain(error);
       stale = failure?.status === 409 && (task === 'cancelPlan' || task === 'reversePayment');
-      setResult({ kind: 'failed', text: explain(task, answered ? failure : null) });
+      if (charging && (!answered || retrying)) {
+        setPendingCharge({ send: action });
+        setResult({ kind: 'failed', text: explain(task, null) });
+      } else {
+        setResult({ kind: 'failed', text: explain(task, answered ? failure : null) });
+      }
     } finally { setBusy(false); }
-    if (payment && !answered) unconfirmed.current ??= payment;
-    if (payment && applied) settlePayment();
     // A clear refusal keeps the form as typed. Otherwise the balance on screen may be old: never leave it there.
     if (applied || !answered || retrying || stale) { setBalance(null); await load(); }
-    if (payment && answered && !applied) settlePayment();
   };
 
   return <section aria-labelledby="rx-member-name" className="mt-2 grid gap-5">
@@ -302,8 +299,10 @@ export function MemberPanel({ member, admin, promotions, onSignedOut }: { member
       <div className={`grid gap-5 ${(balance?.outstandingCentimos ?? 0) > 0 ? 'max-md:order-first' : ''}`}>
         {balance && <Panel>
           {balance.overdueCentimos > 0 && <Notice kind="destructive">No puede entrar hasta pagar {money(balance.overdueCentimos)} de deuda vencida.</Notice>}
-          {balance.outstandingCentimos > 0
-            ? <Charge periods={balance.memberships} busy={busy} paymentId={paymentId} attempt={attempt} />
+          {pendingCharge
+            ? <Button type="button" variant="outline" disabled={busy} onClick={() => void attempt('charge', pendingCharge.send)}>Reintentar el mismo cobro</Button>
+            : balance.outstandingCentimos > 0
+            ? <Charge periods={balance.memberships} busy={busy} attempt={attempt} />
             : <><h2 className="text-3xl">Cobrar</h2><p>Este socio no debe nada.</p></>}
         </Panel>}
         {/* Outside the balance, so an issued code stays visible while selling or charging. */}

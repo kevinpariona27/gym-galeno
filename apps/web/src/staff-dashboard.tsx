@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AppBar, Field, Notice, Panel } from '@/components/app';
+import { useEffect, useRef, useState } from 'react';
+import { Field, Notice, Panel } from '@/components/app';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { api, failureOf } from './api.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dashboardPath, errorMessage, money, type Role } from './staff-dashboard-utils.js';
-import { day } from './dates.js';
+import { day, moment } from './dates.js';
 import './theme.css';
 
 const roleNames: Record<Role, string> = { admin: 'Administración', reception: 'Recepción', trainer: 'Entrenador' };
@@ -20,16 +20,6 @@ type Trainer = { range: Range; attendanceCount: number; completedWorkoutCount: n
 type Reception = { date: string; attendanceCount: number };
 type Result = { role: 'admin'; data: Admin } | { role: 'trainer'; data: Trainer } | { role: 'reception'; data: Reception };
 
-class HttpError extends Error { constructor(public status: number, public code: string) { super(); } }
-async function request(path: string, options: RequestInit = {}): Promise<unknown> {
-  const response = await fetch(path, { ...options, cache: 'no-store', credentials: 'same-origin' });
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const code = body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : '';
-    throw new HttpError(response.status, code);
-  }
-  return response.status === 204 ? null : response.json();
-}
 type Figure = [label: string, value: string | number];
 function Metrics({ items }: { items: Figure[] }) {
   return <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-4">{items.map(([label, value]) =>
@@ -37,57 +27,44 @@ function Metrics({ items }: { items: Figure[] }) {
       <dd className="font-display text-4xl leading-none font-semibold wrap-anywhere tabular-nums md:text-5xl">{value}</dd></div>)}</dl>;
 }
 
-export default function StaffDashboard() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [signedIn, setSignedIn] = useState(false);
-  const [role, setRole] = useState<Role | ''>('');
+export default function StaffDashboard({ role, onSignedOut }: { role: Role; onSignedOut: () => void }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [result, setResult] = useState<Result | null>(null);
+  const [lastSuccess, setLastSuccess] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(!navigator.onLine);
   const generation = useRef(0);
   function clear() { generation.current++; setResult(null); setMessage(''); setBusy(false); }
   useEffect(() => {
-    document.title = 'Paneles | Gym Galeno';
-    const down = () => { generation.current++; setResult(null); setBusy(false); setOffline(true); setMessage('Se borraron las cifras porque podrían estar desactualizadas.'); };
-    const up = () => { setOffline(false); setMessage('Volvió la conexión. Carga el panel otra vez.'); };
+    const down = () => { clear(); setLastSuccess(null); setOffline(true); setMessage('Se borraron las cifras porque podrían estar desactualizadas.'); };
+    const up = () => { setOffline(false); setMessage(role === 'admin' ? 'Volvió la conexión. Actualiza los datos.' : 'Volvió la conexión. Carga el panel otra vez.'); };
     window.addEventListener('offline', down); window.addEventListener('online', up);
+    if (role === 'admin' && navigator.onLine) void load('', '');
     return () => { generation.current++; window.removeEventListener('offline', down); window.removeEventListener('online', up); };
-  }, []);
+  }, [role]);
   function fail(error: unknown) {
-    if (error instanceof HttpError) { setMessage(errorMessage(error.status, error.code)); if (error.status === 401) setSignedIn(false); }
+    const failure = failureOf(error);
+    if (failure) { setMessage(errorMessage(failure.status, failure.code)); if (failure.status === 401) onSignedOut(); }
     else setMessage('El servidor no respondió. Revisa la conexión e inténtalo otra vez.');
   }
-  async function login(event: FormEvent) {
-    event.preventDefault(); clear(); setSignedIn(false);
-    const current = generation.current; setBusy(true);
-    try {
-      await request('/api/v1/sessions/staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
-      if (current === generation.current) { setSignedIn(true); setMessage('Sesión iniciada. Elige un panel.'); }
-    } catch (error) { if (current === generation.current) fail(error); }
-    finally { setPassword(''); if (current === generation.current) setBusy(false); }
-  }
-  async function load(event: FormEvent) {
-    event.preventDefault(); if (!role || offline) return;
+  async function load(rangeFrom: string, rangeTo: string) {
+    if (!navigator.onLine) return;
     clear(); const current = generation.current; setBusy(true);
     try {
-      const data = await request(dashboardPath(role, from, to));
-      if (current === generation.current) setResult({ role, data } as Result);
+      const data = await api<Result['data']>('GET', dashboardPath(role, rangeFrom, rangeTo).slice('/api/v1'.length));
+      if (current === generation.current) {
+        setResult({ role, data } as Result);
+        if (role === 'admin') setLastSuccess(new Date().toISOString());
+      }
     } catch (error) { if (current === generation.current) fail(error); }
     finally { if (current === generation.current) setBusy(false); }
   }
   const admin = result?.role === 'admin' ? result.data : null;
   const finance = admin?.finance.status === 'available' ? admin.finance : null;
   return <>
-    <AppBar className="max-w-5xl"><nav className="flex gap-5">
-      <a href="/reception" className="py-2 underline-offset-8 hover:underline">Recepción</a>
-      <a href="/trainer" className="py-2 underline-offset-8 hover:underline">Entrenamiento</a>
-      {admin && <a href="/admin" className="py-2 underline-offset-8 hover:underline">Administración</a>}
-    </nav></AppBar>
-    <main className="mx-auto grid w-full grid-cols-1 max-w-5xl gap-5 px-5 py-8 md:px-8 md:py-12">
+    <section>
       <div className="mb-3">
         <h1 className="text-5xl md:text-6xl">Así va el gym</h1>
         <p className="mt-3 text-lg text-muted-foreground">Ingresos, entrenamientos, ventas y cobros.</p>
@@ -95,27 +72,20 @@ export default function StaffDashboard() {
       {offline && <Notice kind="warning">Sin conexión. No se pueden ver las cifras.</Notice>}
       {message && <Alert><AlertDescription className="block">{message}</AlertDescription></Alert>}
       {busy && <p role="status">Cargando…</p>}
-      {!signedIn ? <form onSubmit={login}><Panel className="max-w-lg">
-        <h2 className="text-3xl">Inicia sesión</h2>
-        <p>Usa tu correo y contraseña del personal.</p>
-        <Field label="Correo"><Input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></Field>
-        <Field label="Contraseña"><Input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        <Button size="lg" disabled={busy || offline}>Iniciar sesión</Button>
-      </Panel></form> : <form onSubmit={load}><Panel>
-        <h2 className="text-3xl">Elige un panel</h2>
+      <form onSubmit={event => { event.preventDefault(); void load(from, to); }}><Panel>
+        <h2 className="text-3xl">Panel de {roleNames[role]}</h2>
         <p>Solo puedes ver el panel de tu cargo.{role && role !== 'reception' && ' Deja las fechas vacías para ver hoy, o elige hasta 31 días.'}</p>
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Panel" className="flex-[1_1_14rem]"><NativeSelect required value={role} onChange={e => { clear(); setRole(e.target.value as Role | ''); }}>
-            <NativeSelectOption value="">Elige tu cargo</NativeSelectOption>
-            {(Object.keys(roleNames) as Role[]).map(item => <NativeSelectOption key={item} value={item}>{roleNames[item]}</NativeSelectOption>)}
-          </NativeSelect></Field>
           {role && role !== 'reception' && <>
             <Field label="Desde" className="flex-[1_1_9rem]"><Input type="date" value={from} onChange={e => { clear(); setFrom(e.target.value); }} /></Field>
             <Field label="Hasta" className="flex-[1_1_9rem]"><Input type="date" value={to} onChange={e => { clear(); setTo(e.target.value); }} /></Field>
           </>}
-          <Button className="max-sm:w-full" disabled={busy || offline || !role}>Ver panel</Button>
+          <Button className="max-sm:w-full" disabled={busy || offline}>{role === 'admin' ? 'Actualizar datos' : 'Ver panel'}</Button>
         </div>
-      </Panel></form>}
+        {role === 'admin' && lastSuccess && <p className="text-sm text-muted-foreground" role="status">
+          Última consulta exitosa: <time dateTime={lastSuccess}>{moment(lastSuccess)} (hora de Lima)</time>
+        </p>}
+      </Panel></form>
       {result && <section aria-labelledby="staff-results" className="mt-8 grid grid-cols-1 gap-12">
         <div>
           <h2 id="staff-results" className="text-4xl md:text-5xl">{roleNames[result.role]}</h2>
@@ -150,7 +120,7 @@ export default function StaffDashboard() {
           </div>
         </>}
       </section>}
-      <p className="mt-4 text-sm text-muted-foreground">Las cifras no se actualizan solas. Carga el panel otra vez para ver las últimas.</p>
-    </main>
+      {role !== 'admin' && <p className="mt-4 text-sm text-muted-foreground">Las cifras no se actualizan solas. Carga el panel otra vez para ver las últimas.</p>}
+    </section>
   </>;
 }

@@ -23,7 +23,7 @@ import { registerFrontDesk } from './front-desk.js';
 import { notDeactivated, registerStaffDeactivation } from './staff-deactivation.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
-type Actor = { id: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
+type Actor = { id: string; name: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
 export type AppEnv = { Bindings: Bindings; Variables: { actor: Actor; emailSessionHash: string; medicalSessionHash: string } };
 const loginSchema = z.strictObject({ email: z.email(), password: z.string().min(1) });
 const encode = (data: Uint8Array) => Array.from(data, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -53,7 +53,7 @@ const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
   const token = cookies.length === 1 ? cookies[0].slice('session='.length) : '';
   if (!/^[0-9a-f]{64}$/.test(token)) return c.json(failure('unauthorized', 'Authentication required.'), 401);
   const sessionHash = await digest(token);
-  const actor = await c.env.DB.prepare('SELECT staff.id, staff.role, staff.password_salt, staff.password_hash, staff.must_change_password FROM staff_sessions JOIN staff ON staff.id = staff_sessions.staff_id WHERE staff_sessions.token_hash = ? AND staff_sessions.expires_at > ?').bind(sessionHash, clock()).first<Omit<Actor, 'sessionHash'>>();
+  const actor = await c.env.DB.prepare('SELECT staff.id, staff.name, staff.role, staff.password_salt, staff.password_hash, staff.must_change_password FROM staff_sessions JOIN staff ON staff.id = staff_sessions.staff_id WHERE staff_sessions.token_hash = ? AND staff_sessions.expires_at > ?').bind(sessionHash, clock()).first<Omit<Actor, 'sessionHash'>>();
   if (!actor || !actor.password_salt || !actor.password_hash) return c.json(failure('unauthorized', 'Authentication required.'), 401);
   c.set('actor', { ...actor, sessionHash });
   if (actor.must_change_password && c.req.path.startsWith('/api/v1/staff')) return c.json(failure('password_change_required', 'Password change required.'), 403);

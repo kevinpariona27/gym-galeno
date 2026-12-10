@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 /** Pieces that the member app, Reception and the dashboards share. */
 
@@ -18,6 +19,13 @@ export function AppBar({ className, children }: { className?: string; children?:
 export function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return <label className={cn('grid content-start gap-2 font-medium [&_input]:font-normal [&_select]:font-normal [&_textarea]:font-normal', className)}>
     <span>{label}</span>{children}</label>;
+}
+
+export function SolesInput({ className, ...props }: React.ComponentProps<typeof Input>) {
+  return <span className="relative block">
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 inline-flex items-center text-muted-foreground">S/</span>
+    <Input {...props} inputMode="decimal" className={cn('pl-10 tabular-nums', className)} />
+  </span>;
 }
 
 export function CheckField({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
