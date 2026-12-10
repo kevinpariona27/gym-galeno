@@ -33,6 +33,8 @@ function staticWorker(): Plugin {
       }
       assets.sort(([a], [b]) => a.localeCompare(b));
       const hash = createHash('sha256').update(template);
+      // Refresh cached HTML when the asset response policy changes.
+      hash.update(await readFile(resolve(root, 'public/_headers')));
       for (const [path, content] of assets) hash.update(JSON.stringify(path)).update(content);
       const paths = assets.map(([path]) => path);
       const source = template.replace("'BUILD_VERSION'", JSON.stringify(hash.digest('hex')))
