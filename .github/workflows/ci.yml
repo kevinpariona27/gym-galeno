@@ -1,15 +1,22 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Making CI / Verify a required status check is a separate branch protection decision.
+# A newer run can supersede another run of the same pull request only.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     name: Verify
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -52,3 +59,13 @@ jobs:
           CHROME_PATH="$(command -v google-chrome)"
           export CHROME_PATH
           npm --ignore-scripts run test:browser
+
+      - name: Build demo web assets
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run build --workspace @gym/web
+
+      - name: Simulate Cloudflare demo delivery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm exec -- wrangler deploy --config wrangler.demo.jsonc --dry-run --outdir "$RUNNER_TEMP/gym-demo-bundle"

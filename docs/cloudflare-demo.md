@@ -34,6 +34,12 @@ Sign-in exceeds the Free plan's 10 ms per request. It worked here, but Cloudflar
 
 This configuration is for a synthetic, single-origin demonstration, not the production architecture. It serves the web app as Worker assets, routes `/api/*` to the API, and uses a dedicated D1 binding. There is no R2 binding. QR entry with a stored photo is outside the demo; DNI entry still requires an end-to-end smoke test. No existing Cloudflare resources or real member data are needed.
 
+### GitHub Actions dry run
+
+Open **Actions → CI → Run workflow**, select `main`, and run it. After the regular CI checks pass, the [workflow](../.github/workflows/ci.yml) builds the web assets and uses the lockfile's Wrangler to bundle the Worker with `--dry-run`. Check **Simulate Cloudflare demo delivery** for the result.
+
+Pushes and pull requests still run CI without the delivery steps. The manual run uses the local-only configuration below. It needs no Cloudflare credentials and does not publish, run migrations, or retain the bundle after the job. Real bindings and hosted behavior require separate authorized verification.
+
 ## Local preflight
 
 ```sh
