@@ -43,6 +43,8 @@ export default function MemberApp() {
   const [history, setHistory] = useState<History | null>(null);
   const [historyState, setHistoryState] = useState('');
   const historyRequest = useRef<AbortController | null>(null);
+  const session = useRef(0);
+  const sessionId = session.current;
   const [seconds, setSeconds] = useState(60);
   const [remaining, setRemaining] = useState(0);
   const [timerEnd, setTimerEnd] = useState<number | null>(null);
@@ -68,69 +70,138 @@ export default function MemberApp() {
     else if (e.status === 403) setError('Tu cuenta no tiene permiso para hacer esto.');
     else setError(`No se pudo completar (error ${e.status}). Revisa los datos e inténtalo otra vez.`);
   }
-  async function run(action: () => Promise<void>) {
-    setBusy(true); setError(''); setNotice('');
-    try { await action(); } catch (e) { showError(e); } finally { setBusy(false); }
+  function endSession() {
+    if (session.current !== sessionId) return;
+    session.current++;
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+    setMember('');
+    setBusy(false);
+    setNotice('');
+    setError('Tu sesión terminó. Inicia sesión otra vez.');
+    setRoutine(null);
+    setRoutineState('');
+    setWorkout(null);
+    setSets([]);
+    setNotes('');
+    setConflict(false);
+    setHistory(null);
+    setHistoryState('');
+    const today = dateLima();
+    setFrom(earlier(today, 30));
+    setTo(today);
+    setSeconds(60);
+    setRemaining(0);
+    setTimerEnd(null);
   }
-  async function identify() {
-    const balance = await request<{ memberId: string }>('/me/balance');
-    setMember(balance.memberId); return balance.memberId;
+
+  async function run(action: (isCurrent: () => boolean) => Promise<void>) {
+    const isCurrent = () => session.current === sessionId;
+    if (!isCurrent()) return;
+    setBusy(true); setError(''); setNotice('');
+    try { await action(isCurrent); }
+    catch (e) {
+      if (!isCurrent()) return;
+      if (e instanceof RequestError && e.status === 401) endSession();
+      else showError(e);
+    } finally { if (isCurrent()) setBusy(false); }
   }
   async function login(e: FormEvent) {
     e.preventDefault(); if (offline) return;
-    await run(async () => { await request('/sessions/member', json('POST', { dni, password })); setPassword(''); const id = await identify(); await loadRoutine(id); });
+    await run(async isCurrent => {
+      try { await request('/sessions/member', json('POST', { dni, password })); }
+      catch (e) {
+        if (!(e instanceof RequestError) || e.status !== 401) throw e;
+        if (isCurrent()) showError(e);
+        return;
+      }
+      if (!isCurrent()) return;
+      setPassword('');
+      const { memberId } = await request<{ memberId: string }>('/me/balance');
+      if (!isCurrent()) return;
+      setMember(memberId);
+      await loadRoutine(memberId, isCurrent);
+    });
   }
   async function checkConnection() {
     setBusy(true); setError('');
-    try { await request('/me/balance'); setOffline(false); setNotice('Conectado. Nada se guardó mientras no había conexión.'); }
-    catch (e) { if (e instanceof RequestError) { setOffline(false); setNotice('Conectado. Inicia sesión si hace falta. Nada se guardó mientras no había conexión.'); } else { setOffline(true); setError('Sigues sin conexión. Inténtalo otra vez en un momento.'); } }
-    finally { setBusy(false); }
+    try {
+      await request('/me/balance');
+      if (session.current !== sessionId) return;
+      setOffline(false); setNotice('Conectado. Nada se guardó mientras no había conexión.');
+    } catch (e) {
+      if (session.current !== sessionId) return;
+      if (e instanceof RequestError) {
+        setOffline(false);
+        if (member && e.status === 401) endSession();
+        else setNotice('Conectado. Inicia sesión si hace falta. Nada se guardó mientras no había conexión.');
+      } else { setOffline(true); setError('Sigues sin conexión. Inténtalo otra vez en un momento.'); }
+    } finally { if (session.current === sessionId) setBusy(false); }
   }
-  async function loadRoutine(id: string) {
+  async function loadRoutine(id: string, isCurrent: () => boolean) {
     setRoutineState('Cargando rutina…'); setRoutine(null);
-    try { setRoutine(await request<Routine>(`/members/${encodeURIComponent(id)}/routine`)); setRoutineState(''); }
-    catch (e) { if (e instanceof RequestError && e.status === 404) setRoutineState('Todavía no tienes una rutina. Pídesela a tu entrenador.'); else { setRoutineState('No se pudo cargar la rutina.'); throw e; } }
+    try {
+      const loaded = await request<Routine>(`/members/${encodeURIComponent(id)}/routine`);
+      if (!isCurrent()) return;
+      setRoutine(loaded); setRoutineState('');
+    } catch (e) {
+      if (!isCurrent()) return;
+      if (e instanceof RequestError && e.status === 404) setRoutineState('Todavía no tienes una rutina. Pídesela a tu entrenador.');
+      else { setRoutineState('No se pudo cargar la rutina.'); throw e; }
+    }
   }
   function selectWorkout(w: Workout) {
     setWorkout(w); setSets(w.sets.map(s => ({ ...s }))); setNotes(w.notes ?? ''); setConflict(false);
     setHistory(previous => previous?.workouts.some(item => item.id === w.id)
       ? { ...previous, workouts: previous.workouts.map(item => item.id === w.id ? w : item) } : previous);
   }
-  async function start() { await run(async () => { selectWorkout(await request<Workout>('/me/workouts', { method: 'POST' })); setNotice('Entrenamiento en curso.'); }); }
-  async function reload() { if (!workout) return; await run(async () => { selectWorkout(await request<Workout>(`/workouts/${encodeURIComponent(workout.id)}`)); setNotice('Se cargó la última versión guardada.'); }); }
-  async function save() {
-    if (!workout) return;
-    await run(async () => {
-      const path = workout.status === 'running' ? `/me/workouts/${encodeURIComponent(workout.id)}/sets` : `/workouts/${encodeURIComponent(workout.id)}/history`;
-      const body = workout.status === 'running' ? { expectedRevision: workout.revision, sets } : { expectedRevision: workout.revision, sets, notes: notes || null };
-      selectWorkout(await request<Workout>(path, json(workout.status === 'running' ? 'PUT' : 'PATCH', body))); setNotice('Cambios guardados.');
+  async function loadWorkout(path: string, options?: RequestInit, message?: string) {
+    await run(async isCurrent => {
+      const loaded = await request<Workout>(path, options);
+      if (!isCurrent()) return;
+      selectWorkout(loaded);
+      if (message) setNotice(message);
     });
   }
-  async function finish() { if (!workout) return; await run(async () => { selectWorkout(await request<Workout>(`/me/workouts/${encodeURIComponent(workout.id)}/finish`, json('POST', { expectedRevision: workout.revision }))); setNotice('Entrenamiento terminado. Incluye solo las series guardadas.'); }); }
+  async function start() { await loadWorkout('/me/workouts', { method: 'POST' }, 'Entrenamiento en curso.'); }
+  async function reload() {
+    if (!workout) return;
+    await loadWorkout(`/workouts/${encodeURIComponent(workout.id)}`, undefined, 'Se cargó la última versión guardada.');
+  }
+  async function save() {
+    if (!workout) return;
+    const path = workout.status === 'running' ? `/me/workouts/${encodeURIComponent(workout.id)}/sets` : `/workouts/${encodeURIComponent(workout.id)}/history`;
+    const body = workout.status === 'running' ? { expectedRevision: workout.revision, sets } : { expectedRevision: workout.revision, sets, notes: notes || null };
+    await loadWorkout(path, json(workout.status === 'running' ? 'PUT' : 'PATCH', body), 'Cambios guardados.');
+  }
+  async function finish() {
+    if (!workout) return;
+    await loadWorkout(`/me/workouts/${encodeURIComponent(workout.id)}/finish`, json('POST', { expectedRevision: workout.revision }),
+      'Entrenamiento terminado. Incluye solo las series guardadas.');
+  }
   async function loadHistory(cursor?: string) {
     if (!member) return;
     historyRequest.current?.abort();
     const controller = new AbortController();
     historyRequest.current = controller;
     if (!cursor) setHistory(null);
-    await run(async () => {
+    await run(async isCurrent => {
       setHistoryState('Cargando historial…');
       try {
         const params = new URLSearchParams({ from, to });
         if (cursor) params.set('cursor', cursor);
         const page = await request<History>(`/members/${encodeURIComponent(member)}/workouts?${params}`, { signal: controller.signal });
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !isCurrent()) return;
         setHistory(previous => cursor && previous ? { workouts: [...previous.workouts, ...page.workouts], nextCursor: page.nextCursor } : page);
         setHistoryState('');
       } catch (e) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !isCurrent()) return;
         if (e instanceof RequestError && [401, 403, 404].includes(e.status)) setHistory(null);
         setHistoryState('No se pudo cargar el historial.');
         throw e;
       }
     });
   }
-  async function openWorkout(id: string) { await run(async () => { selectWorkout(await request<Workout>(`/workouts/${encodeURIComponent(id)}`)); }); }
   const savable = validSets(sets);
   const disabled = busy || offline;
   return <>
@@ -157,15 +228,12 @@ export default function MemberApp() {
         <Button type="button" variant="link" className="h-auto justify-self-start px-0 py-2 text-left whitespace-normal underline" onClick={() => { setFirstTime(!firstTime); setError(''); setNotice(''); }}>
           {firstTime ? 'Ya tengo contraseña' : '¿Primera vez? Usa tu código de acceso'}</Button>
       </Panel> : <>
-        <EntryQr offline={offline} onSignedOut={() => {
-          historyRequest.current?.abort(); setHistory(null); setHistoryState('');
-          setMember(''); setError('Tu sesión terminó. Inicia sesión otra vez.');
-        }} />
+        <EntryQr offline={offline} onSignedOut={endSession} />
 
         <Panel>
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-3xl">Rutina actual</h2>
-            <Button variant="outline" disabled={disabled} onClick={() => void run(() => loadRoutine(member))}>Actualizar</Button>
+            <Button variant="outline" disabled={disabled} onClick={() => void run(isCurrent => loadRoutine(member, isCurrent))}>Actualizar</Button>
           </div>
           {routineState && <p role="status">{routineState}</p>}
           {routine && <>
@@ -221,7 +289,7 @@ export default function MemberApp() {
               {history.nextCursor && <Button variant="outline" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</Button>}
               <ul>{history.workouts.map(w => <li key={w.id} className="flex items-center justify-between gap-4 border-t border-divider py-3">
                 <div><strong>Día {w.day}</strong><p className="text-muted-foreground">{day(w.localDate)}, {statusNames[w.status]}</p></div>
-                <Button variant="outline" disabled={disabled} onClick={() => openWorkout(w.id)}>Ver detalle</Button>
+                <Button variant="outline" disabled={disabled} onClick={() => loadWorkout(`/workouts/${encodeURIComponent(w.id)}`)}>Ver detalle</Button>
               </li>)}</ul>
             </>}
           </>}

@@ -89,7 +89,8 @@ test('member progress reads own saved kilos over time, including older pages and
     await db.prepare(`INSERT INTO memberships (id,member_id,plan,start_date,end_date_exclusive,payment_deadline,
       list_price_centimos,fixed_discount_percent,applied_discount_percent,total_centimos,paid_centimos,created_by,created_at)
       VALUES (?,?,'monthly','2026-10-01','2026-11-01','2026-11-01',7000,0,0,7000,7000,'admin',?)`).bind(id, id, now).run();
-    await db.prepare("INSERT INTO member_training_routines (id,member_id,name,days_json) VALUES (?,?,'Rutina de prueba','[]')").bind(id, id).run();
+    await db.prepare("INSERT INTO member_training_routines (id,member_id,name,days_json) VALUES (?,?,?,'[]')")
+      .bind(id, id, id === 'own' ? 'Rutina A' : 'Rutina B').run();
   }
   const exercises = JSON.stringify([
     { exerciseId: 'squat', name: 'Sentadilla', measurementType: 'weight_repetitions' },
@@ -97,12 +98,12 @@ test('member progress reads own saved kilos over time, including older pages and
     { exerciseId: 'run', name: 'Carrera', measurementType: 'duration' }
   ]);
   const weight = (exerciseId, weightGrams) => ({ exerciseId, type: 'weight_repetitions', weightGrams, repetitions: 12 });
-  const workout = (id, memberId, instant, sets) => db.prepare(`INSERT INTO workout_sessions
-    (id,member_id,membership_id,routine_id,day,exercises_json,started_at,local_date,status,sets_json)
-    VALUES (?,?,?,?,1,?,?,?,'completed',?)`)
-    .bind(id, memberId, memberId, memberId, exercises, Date.parse(instant), instant.slice(0, 10), JSON.stringify(sets));
+  const workout = (id, memberId, instant, sets, notes = null) => db.prepare(`INSERT INTO workout_sessions
+    (id,member_id,membership_id,routine_id,day,exercises_json,started_at,local_date,status,sets_json,notes)
+    VALUES (?,?,?,?,1,?,?,?,'completed',?,?)`)
+    .bind(id, memberId, memberId, memberId, exercises, Date.parse(instant), instant.slice(0, 10), JSON.stringify(sets), notes);
   await db.batch([
-    workout('new', 'own', '2026-12-02T16:00:00Z', [weight('squat', 25005), weight('squat', 22000), weight('press', 40000)]),
+    workout('new', 'own', '2026-12-02T16:00:00Z', [weight('squat', 25005), weight('squat', 22000), weight('press', 40000)], 'Nota del socio A'),
     ...Array.from({ length: 99 }, (_, i) => workout(`middle-${i}`, 'own', '2026-12-01T15:00:00Z', [
       { exerciseId: 'run', type: 'duration', durationSeconds: 30 }
     ])),
@@ -121,18 +122,21 @@ test('member progress reads own saved kilos over time, including older pages and
     }
     assert.fail(`Browser did not show ${label}`);
   }
-  await waitFor('sign-in form', () => !!document.querySelector('input[autocomplete="username"]'));
-  await browser(password => {
-    const fill = (selector, value) => {
-      const input = document.querySelector(selector);
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    fill('[autocomplete="username"]', '00000002');
-    fill('[autocomplete="current-password"]', password);
-    document.querySelector('form').requestSubmit();
-  }, password);
-  await waitFor('history form', () => !!document.querySelector('input[type="date"]'));
+  const signIn = async dni => {
+    await waitFor('sign-in form', () => !!document.querySelector('input[autocomplete="username"]'));
+    await browser(({ dni, password }) => {
+      const fill = (selector, value) => {
+        const input = document.querySelector(selector);
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      fill('[autocomplete="username"]', dni);
+      fill('[autocomplete="current-password"]', password);
+      document.querySelector('form').requestSubmit();
+    }, { dni, password });
+    await waitFor('enabled history form', () => !!document.querySelector('input[type="date"]:enabled'));
+  };
+  await signIn('00000002');
   const search = range => browser(([from, to]) => {
     const fields = [...document.querySelectorAll('input[type="date"]')];
     for (const [index, value] of [from, to].entries()) {
@@ -174,4 +178,62 @@ test('member progress reads own saved kilos over time, including older pages and
   await search(['2026-12-04', '2026-12-05']);
   await waitFor('empty history', () => document.body.textContent.includes('No hay entrenamientos en esas fechas.'));
   assert.equal(await browser(() => document.querySelector('[aria-label="Peso por fecha"]')), null);
+
+  for (const detection of ['QR', 'workout']) {
+    await search(['2026-12-02', '2026-12-02']);
+    await waitFor('first member’s chart and routine', () => !!document.querySelector('[aria-label="Peso por fecha"]') &&
+      document.body.textContent.includes('Rutina A'));
+    await click('Ver detalle');
+    await waitFor('first member’s saved notes and sets', () => document.querySelector('textarea')?.value === 'Nota del socio A' &&
+      [...document.querySelectorAll('[aria-labelledby="workout-title"] input')].some(el => el.value === '25.005'));
+
+    if (detection === 'QR') {
+      // Hold a real, successful workout response while the QR request detects the lost session.
+      await browser(() => {
+        const fetchNormally = window.fetch;
+        window.fetch = async (path, options) => {
+          const response = await fetchNormally(path, options);
+          if (path !== '/api/v1/workouts/new') return response;
+          window.fetch = fetchNormally;
+          if (!response.ok) throw new Error(`Expected workout detail, got ${response.status}`);
+          const json = response.json.bind(response);
+          response.json = async () => {
+            const workout = await json();
+            await new Promise(resolve => { window.releaseWorkout = resolve; });
+            return workout;
+          };
+          return response;
+        };
+      });
+      await click('Volver a cargar');
+      await waitFor('pending workout response', () => typeof window.releaseWorkout === 'function');
+    }
+
+    assert.equal(await browser(async () => (await fetch('/api/v1/sessions/current', { method: 'DELETE' })).status), 204);
+    await click(detection === 'QR' ? 'Mostrar mi QR' : 'Volver a cargar');
+    await signIn('00000003');
+    await waitFor('second member’s routine', () => document.body.textContent.includes('Rutina B'));
+    assert.equal(await browser(() => document.querySelector('[aria-label="Peso por fecha"]') !== null), false, `${detection}: prior chart`);
+    assert.equal(await browser(() => document.querySelector('[aria-labelledby="workout-title"]') !== null), false, `${detection}: prior workout editor`);
+    assert.equal(await browser(() => document.body.textContent.includes('Rutina A')), false, `${detection}: prior routine`);
+
+    if (detection === 'QR') {
+      await browser(async () => {
+        window.releaseWorkout();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.equal(await browser(() => document.querySelector('[aria-labelledby="workout-title"]') !== null), false, 'late workout response');
+    }
+    await search(['2026-12-02', '2026-12-02']);
+    await waitFor('second member’s chart', () => !!document.querySelector('[aria-label="Peso por fecha"]'));
+    await selectExercise('squat');
+    await click('Ver pesos por entrenamiento');
+    assert.deepEqual(await weights(), ['999 kg']);
+
+    if (detection === 'QR') {
+      assert.equal(await browser(async () => (await fetch('/api/v1/sessions/current', { method: 'DELETE' })).status), 204);
+      await click('Mostrar mi QR');
+      await signIn('00000002');
+    }
+  }
 });
