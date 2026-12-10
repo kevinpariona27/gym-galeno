@@ -1,0 +1,486 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after, before } from 'node:test';
+import { launchBrowser } from './fixtures/browser-cdp.mjs';
+import { buildWebApp, startE2eStack } from './fixtures/e2e-stack.mjs';
+
+const adminSeed = {
+  name: 'Admin Galeno',
+  dni: '00000001',
+  email: 'admin@example.test',
+  password: 'Admin-Temp-Password-01'
+};
+const adminPass = 'Admin-Permanent-Password-01';
+const receptionPass = 'Reception-Permanent-Password-02';
+const trainerPass = 'Trainer-Permanent-Password-03';
+const memberOnePass = 'Member-Lucia-Password-04';
+const memberTwoPass = 'Member-Mateo-Password-05';
+
+let webOutDir;
+let browser;
+
+before(async () => {
+  webOutDir = mkdtempSync(join(tmpdir(), 'gym-e2e-web-'));
+  await buildWebApp(webOutDir);
+  browser = await launchBrowser();
+});
+
+after(async () => {
+  if (browser) await browser.close();
+  if (webOutDir) rmSync(webOutDir, { recursive: true, force: true });
+});
+
+function cameraStubScript() {
+  return `(() => {
+    window.__qrSvgMarkup = '';
+    const media = navigator.mediaDevices || {};
+    media.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 400;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      let currentSrc = '';
+      let cachedImg = null;
+      const normalizeSvg = markup => {
+        let out = markup;
+        if (!/\\bxmlns=/.test(out)) out = out.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+        if (!/\\bwidth=/.test(out)) out = out.replace('<svg', '<svg width="320" height="320"');
+        return out;
+      };
+      const draw = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 400, 400);
+        if (window.__qrSvgMarkup) {
+          if (window.__qrSvgMarkup !== currentSrc) {
+            currentSrc = window.__qrSvgMarkup;
+            const img = new Image();
+            img.onload = () => { cachedImg = img; ctx.drawImage(img, 40, 40, 320, 320); };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(normalizeSvg(currentSrc));
+          } else if (cachedImg) {
+            ctx.drawImage(cachedImg, 40, 40, 320, 320);
+          }
+        }
+      };
+      draw();
+      const timer = setInterval(draw, 100);
+      const stream = canvas.captureStream(15);
+      for (const track of stream.getTracks()) {
+        const stop = track.stop.bind(track);
+        track.stop = () => { clearInterval(timer); stop(); };
+      }
+      return stream;
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { value: media, configurable: true });
+  })();`;
+}
+
+async function signInStaff(page, baseUrl, email, password, expectedText) {
+  await page.goto(`${baseUrl}/staff`);
+  await page.waitForText('Inicia sesión en Personal');
+  await page.fill({ label: 'Correo' }, email);
+  await page.fill({ label: 'Contraseña' }, password);
+  await page.click({ role: 'button', name: 'Iniciar sesión' });
+  await page.waitForText(expectedText);
+}
+
+async function activateAndSignInStaff(page, baseUrl, accessLink, email, password, expectedLanding) {
+  await page.goto(accessLink);
+  await page.waitForText('Crea tu contraseña');
+  await page.fill({ label: 'Contraseña nueva' }, password);
+  await page.fill({ label: 'Repite la contraseña' }, password);
+  await page.click({ role: 'button', name: 'Guardar contraseña' });
+  await page.waitForText('Tu contraseña quedó guardada.');
+  await page.click({ role: 'link', name: 'Iniciar sesión' });
+  await page.waitForText('Inicia sesión en Personal');
+  await page.fill({ label: 'Correo' }, email);
+  await page.fill({ label: 'Contraseña' }, password);
+  await page.click({ role: 'button', name: 'Iniciar sesión' });
+  await page.waitForText(expectedLanding);
+}
+
+async function createAndIssueStaff(page, { name, dni, email, role }) {
+  await page.click({ role: 'button', name: '+ Nueva cuenta' });
+  const dialog = { selector: '[role="dialog"]' };
+  await page.waitForLocator(dialog);
+  await page.fill({ within: dialog, label: 'Nombre completo' }, name);
+  await page.fill({ within: dialog, label: 'DNI' }, dni);
+  await page.fill({ within: dialog, label: 'Correo' }, email);
+  await page.select({ within: dialog, label: 'Trabajo' }, role);
+  await page.click({ within: dialog, role: 'button', name: 'Crear cuenta' });
+  await page.waitForText(`Cuenta creada: ${name}.`);
+  await page.waitFor(() => !document.querySelector('[role="dialog"]'), [], { message: 'Dialog did not finish closing' });
+  await page.fill({ label: 'DNI que ves en el documento' }, dni);
+  await page.click({ role: 'checkbox' });
+  await page.click({ role: 'button', name: 'Crear QR de acceso' });
+  await page.waitForText(`Pide a ${name} que escanee este QR`);
+  const link = await page.evaluate(() => document.querySelector('a[href*="/clave#"]')?.getAttribute('href') ?? '');
+  assert.match(link, /\/clave#[0-9a-f]{32}\.[0-9a-f]{64}$/);
+  const prevStaffLoads = await page.evaluate(() =>
+    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/v1/staff')).length);
+  await page.click({ role: 'button', name: 'Listo' });
+  await page.waitFor(prev =>
+    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/v1/staff')).length > prev,
+  [prevStaffLoads], { message: 'Timed out waiting for staff list reload after Listo' });
+  return link;
+}
+
+async function activateAndSignInMember(page, baseUrl, dni, code, password) {
+  await page.goto(`${baseUrl}/socios`);
+  await page.waitForText('Inicia sesión');
+  await page.click({ role: 'button', name: '¿Primera vez? Usa tu código de acceso' });
+  await page.waitForText('Crea tu contraseña');
+  await page.fill({ label: 'DNI' }, dni);
+  await page.fill({ label: 'Código de acceso' }, code);
+  await page.fill({ label: 'Contraseña nueva (15 caracteres como mínimo)' }, password);
+  await page.click({ role: 'button', name: 'Crear contraseña' });
+  await page.waitForText('Contraseña creada. Ya puedes iniciar sesión.');
+  await page.fill({ label: 'DNI' }, dni);
+  await page.fill({ label: 'Contraseña' }, password);
+  await page.click({ role: 'button', name: 'Iniciar sesión' });
+  await page.waitForText('Entra al gym');
+}
+
+async function registerAndIssueCode(page, member) {
+  await page.fill({ label: 'DNI del socio' }, member.dni);
+  await page.click({ role: 'button', name: 'Buscar socio' });
+  await page.waitForText(`Registrar DNI ${member.dni}`);
+  await page.fill({ label: 'Nombre completo' }, member.name);
+  await page.fill({ label: 'Teléfono' }, member.phone);
+  await page.fill({ label: 'Contacto de emergencia' }, member.contactName);
+  await page.fill({ label: 'Teléfono de emergencia' }, member.contactPhone);
+  await page.click({ tag: 'label', text: 'El socio acepta que el gym guarde estos datos.' });
+  await page.click({ role: 'button', name: 'Registrar socio' });
+  await page.waitForText(member.name);
+
+  await page.click({ tag: 'label', text: 'Comparé el DNI original con la persona y estos datos.' });
+  await page.click({ role: 'button', name: 'Crear código de acceso' });
+  await page.waitForText(`Dale este código a ${member.name}:`);
+  const code = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('strong')].find(node => /^[\w-]{8}$/.test(node.textContent?.trim() || ''));
+    return el?.textContent?.trim() ?? '';
+  });
+  assert.match(code, /^[\w-]{8}$/);
+  return code;
+}
+
+async function runFullE2e(t, viewport) {
+  const stack = await startE2eStack(webOutDir, adminSeed);
+  const contexts = [];
+  t.after(async () => {
+    for (const ctx of contexts) await ctx.close().catch(() => {});
+    await stack.stop();
+  });
+
+  const openRolePage = async ({ initScript } = {}) => {
+    const ctx = await browser.newContext();
+    contexts.push(ctx);
+    const page = await ctx.newPage();
+    await page.setViewport(viewport);
+    if (initScript) await page.addInitScript(initScript);
+    return page;
+  };
+
+  const adminPage = await openRolePage();
+  const receptionPage = await openRolePage({ initScript: cameraStubScript() });
+  const trainerPage = await openRolePage();
+  const memberOnePage = await openRolePage();
+  const memberTwoPage = await openRolePage();
+
+  // 0. Public catalog check
+  await memberOnePage.goto(`${stack.webUrl}/`);
+  await memberOnePage.waitForText('Gym Galeno');
+  for (const price of [/S\/\s*7\b/, /S\/\s*30\b/, /S\/\s*70\b/, /S\/\s*189\b/, /S\/\s*672\b/]) {
+    await memberOnePage.waitForText(price);
+  }
+  await memberOnePage.assertNoOverflow(`${viewport.name}-home`);
+
+  // 1. Admin first-login password gate and staff account provisioning
+  await signInStaff(adminPage, stack.webUrl, adminSeed.email, adminSeed.password, 'Elige tu contraseña');
+  await adminPage.fill({ label: 'Contraseña temporal' }, adminSeed.password);
+  await adminPage.fill({ label: 'Contraseña nueva' }, adminPass);
+  await adminPage.click({ role: 'button', name: 'Cambiar contraseña' });
+  await adminPage.waitForText('Contraseña cambiada. Inicia sesión con la nueva.');
+  await adminPage.fill({ label: 'Correo' }, adminSeed.email);
+  await adminPage.fill({ label: 'Contraseña' }, adminPass);
+  await adminPage.click({ role: 'button', name: 'Iniciar sesión' });
+  await adminPage.waitForText('Panel de Administración');
+  await adminPage.assertNoOverflow(`${viewport.name}-admin-summary`);
+
+  await adminPage.click({ role: 'link', name: 'Administración' });
+  await adminPage.waitForText('Planes y precios');
+  await adminPage.click({ role: 'tab', name: 'Personal' });
+  await adminPage.waitForText('Cuentas del personal');
+
+  const receptionLink = await createAndIssueStaff(adminPage, {
+    name: 'Carla Recepción', dni: '00000002', email: 'recepcion@example.test', role: 'Reception'
+  });
+  const trainerLink = await createAndIssueStaff(adminPage, {
+    name: 'Diego Entrenador', dni: '00000003', email: 'entrenador@example.test', role: 'Trainer'
+  });
+  await adminPage.assertNoOverflow(`${viewport.name}-admin-staff`);
+
+  await activateAndSignInStaff(receptionPage, stack.webUrl, receptionLink, 'recepcion@example.test', receptionPass, 'DNI del socio');
+  await activateAndSignInStaff(trainerPage, stack.webUrl, trainerLink, 'entrenador@example.test', trainerPass, 'Mis socios');
+  await receptionPage.assertNoOverflow(`${viewport.name}-reception-home`);
+  await trainerPage.assertNoOverflow(`${viewport.name}-trainer-home`);
+
+  // 2. Flow 1: Sale + Open Cash + Payments + Sale Denial
+  await receptionPage.click({ tag: 'summary', text: 'Caja del día: abrir o cerrar' });
+  await receptionPage.fill({ label: 'Efectivo en caja ahora, en soles' }, '50');
+  await receptionPage.click({ role: 'button', name: 'Abrir caja' });
+  await receptionPage.waitForText('Caja abierta. Ya puedes cobrar.');
+
+  const lucia = {
+    dni: '44556677', name: 'Lucía Quispe', phone: '999111222',
+    contactName: 'Rosa Quispe', contactPhone: '999333444'
+  };
+  const luciaCode = await registerAndIssueCode(receptionPage, lucia);
+  const photoPath = stack.writeSyntheticPng('lucia.png');
+  await receptionPage.setFileInput('input[type="file"]', photoPath);
+  await receptionPage.waitForText('Foto guardada.');
+
+  // Sell Mensual (S/ 70.00) and pay in cash (S/ 70.00)
+  await receptionPage.click({ role: 'button', name: 'Vender plan' });
+  await receptionPage.waitForText('Plan vendido: Mensual, S/ 70.00');
+  await receptionPage.click({ role: 'button', name: 'Cobrar S/ 70.00' });
+  await receptionPage.waitForText('Cobraste S/ 70.00. Medio de pago: Efectivo.');
+  await receptionPage.waitForText('Este socio no debe nada.');
+  await receptionPage.assertNoOverflow(`${viewport.name}-reception-member`);
+
+  // Register Mateo, sell Mensual (S/ 70.00) and pay via Yape (S/ 70.00)
+  const mateo = {
+    dni: '44556688', name: 'Mateo Rojas', phone: '999444555',
+    contactName: 'Luis Rojas', contactPhone: '999666777'
+  };
+  const mateoCode = await registerAndIssueCode(receptionPage, mateo);
+  await receptionPage.click({ role: 'button', name: 'Vender plan' });
+  await receptionPage.waitForText('Plan vendido: Mensual, S/ 70.00');
+  await receptionPage.click('[role="radio"][value="yape"]');
+  await receptionPage.fill({ label: 'Número de operación' }, 'YAPE-101');
+  await receptionPage.click({ within: { selector: 'form:has([name="method"])' }, role: 'checkbox' });
+  await receptionPage.click({ role: 'button', name: 'Cobrar S/ 70.00' });
+  await receptionPage.waitForText('Cobraste S/ 70.00. Medio de pago: Yape.');
+
+  // Meaningful Sale Denial (B32 / A28 / A60):
+  // (a) Admin UI refuses a 16% manual discount (max 15%); (b) Trainer session is denied selling a plan (403) with unchanged D1 records.
+  await adminPage.click({ role: 'link', name: 'Recepción' });
+  await adminPage.waitForText('DNI del socio');
+  await adminPage.fill({ label: 'DNI del socio' }, mateo.dni);
+  await adminPage.click({ role: 'button', name: 'Buscar socio' });
+  await adminPage.waitForText(mateo.name);
+  await adminPage.fill({ label: 'Descuento manual (%)' }, '16');
+  await adminPage.waitForText('Escribe un número entero de 1 a 15.');
+  const renewDisabled = await adminPage.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Renovar plan'));
+    return Boolean(btn?.disabled);
+  });
+  assert.equal(renewDisabled, true, 'Sale button must be disabled for >15% manual discount');
+
+  const mateoId = await receptionPage.evaluate(async dni => {
+    const res = await fetch('/api/v1/members/lookups', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dni })
+    });
+    return (await res.json()).id;
+  }, mateo.dni);
+  const trainerSaleStatus = await trainerPage.evaluate(async id => {
+    const res = await fetch(`/api/v1/members/${encodeURIComponent(id)}/memberships`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'daily', startDate: '2099-01-01', paymentDeadline: '2099-01-01' })
+    });
+    return res.status;
+  }, mateoId);
+  assert.equal(trainerSaleStatus, 403, 'Trainer must be denied membership sale');
+
+  await receptionPage.goto(`${stack.webUrl}/reception`);
+  await receptionPage.fill({ label: 'DNI del socio' }, mateo.dni);
+  await receptionPage.click({ role: 'button', name: 'Buscar socio' });
+  await receptionPage.waitForText(mateo.name);
+  await receptionPage.waitForText('Este socio no debe nada.');
+  const mateoPlanCount = await receptionPage.evaluate(() =>
+    document.querySelectorAll('section[aria-labelledby="rx-member-name"] ul > li').length);
+  assert.equal(mateoPlanCount, 1, 'Denied sale must leave Mateo with exactly 1 membership');
+
+  // 3. Flow 2: QR Check-in with Photo Confirmation + Same-day Denial
+  await activateAndSignInMember(memberOnePage, stack.webUrl, lucia.dni, luciaCode, memberOnePass);
+  await memberOnePage.click({ role: 'button', name: 'Mostrar mi QR' });
+  await memberOnePage.waitForLocator('svg[aria-label="Código QR de ingreso"]');
+  const qrSvg = await memberOnePage.evaluate(() => document.querySelector('svg[aria-label="Código QR de ingreso"]')?.outerHTML ?? '');
+  assert.ok(qrSvg.includes('<svg'), 'Member QR SVG must render');
+  await memberOnePage.assertNoOverflow(`${viewport.name}-member-qr`);
+
+  await receptionPage.evaluate(svg => { window.__qrSvgMarkup = svg; }, qrSvg);
+  await receptionPage.click({ role: 'button', name: 'Escanear QR' });
+  await receptionPage.waitForText('Compara la foto con la persona que tienes delante.');
+  const photoLoaded = await receptionPage.evaluate(() => {
+    const img = document.querySelector('img[alt*="Foto de Lucía Quispe"]');
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  });
+  assert.equal(photoLoaded, true, 'Private member photo from R2 must render in Reception check-in');
+  await receptionPage.click({ role: 'button', name: 'Es la misma persona, puede entrar' });
+  await receptionPage.waitForText('Lucía Quispe puede entrar.');
+  await receptionPage.click({ role: 'button', name: 'Cerrar lector' });
+
+  // Meaningful Check-in Denial (B16 / A11): Same-day second entry via DNI fallback is denied and attendance stays at 1.
+  await receptionPage.fill({ label: 'DNI del socio' }, lucia.dni);
+  await receptionPage.click({ role: 'button', name: 'Buscar socio' });
+  await receptionPage.waitForText(lucia.name);
+  await receptionPage.click({ tag: 'label', text: 'Comparé el DNI original con la persona.' });
+  await receptionPage.click({ role: 'button', name: 'Registrar ingreso con DNI' });
+  await receptionPage.waitForText(/ya entró hoy/i);
+
+  await receptionPage.click({ tag: 'summary', text: 'Mi panel' });
+  await receptionPage.click({ role: 'button', name: 'Ver panel' });
+  await receptionPage.waitForLocator('#staff-results');
+  const receptionAttendance = await receptionPage.evaluate(() => {
+    const dts = [...document.querySelectorAll('#staff-results ~ dl dt, section[aria-labelledby="staff-results"] dt')];
+    const row = dts.find(dt => dt.textContent?.trim() === 'Ingresos');
+    return row?.parentElement?.querySelector('dd')?.textContent?.trim() ?? '';
+  });
+  assert.equal(receptionAttendance, '1', 'Denied second entry must keep today attendance at 1');
+
+  // 4. Flow 3: Workout (Trainer Assignment + Routine + Member Workout + Denial)
+  // Assign Trainer to both Lucía and Mateo from Reception
+  await receptionPage.select({ label: 'Quién lo entrena' }, 'Diego Entrenador');
+  await receptionPage.click({ role: 'button', name: 'Guardar entrenador' });
+  await receptionPage.waitForText('Entrenador asignado: Diego Entrenador.');
+
+  await receptionPage.fill({ label: 'DNI del socio' }, mateo.dni);
+  await receptionPage.click({ role: 'button', name: 'Buscar socio' });
+  await receptionPage.waitForText(mateo.name);
+  await receptionPage.select({ label: 'Quién lo entrena' }, 'Diego Entrenador');
+  await receptionPage.click({ role: 'button', name: 'Guardar entrenador' });
+  await receptionPage.waitForText('Entrenador asignado: Diego Entrenador.');
+
+  // Trainer creates exercise and routines for Lucía and Mateo
+  await trainerPage.click({ role: 'button', name: 'Ejercicios' });
+  await trainerPage.fill({ label: 'Nombre' }, 'Sentadilla');
+  await trainerPage.select({ label: 'Qué se anota' }, 'weight_repetitions');
+  await trainerPage.click({ role: 'button', name: 'Crear ejercicio' });
+  await trainerPage.waitForText('Ejercicio guardado: Sentadilla.');
+
+  await trainerPage.click({ role: 'button', name: 'Mis socios' });
+  await trainerPage.click({ role: 'button', name: 'Actualizar' });
+  await trainerPage.waitForText(lucia.name);
+
+  for (const memberName of [lucia.name, mateo.name]) {
+    await trainerPage.click({ role: 'button', name: `Abrir a ${memberName}` });
+    await trainerPage.waitForText('Todavía no tiene una rutina.');
+    await trainerPage.click({ role: 'button', name: 'Crear rutina' });
+    await trainerPage.fill({ label: 'Nombre' }, 'Fuerza A');
+    await trainerPage.select({ label: 'Agregar ejercicio al día 1' }, 'Sentadilla (peso y repeticiones)');
+    await trainerPage.click({ role: 'button', name: 'Guardar rutina' });
+    await trainerPage.waitForText(`Rutina guardada. ${memberName} empieza en el día 1.`);
+    await trainerPage.assertNoOverflow(`${viewport.name}-trainer-routine`);
+    await trainerPage.click({ role: 'button', name: 'Volver a mis socios' });
+    await trainerPage.waitForText('Mis socios');
+  }
+
+  // Meaningful Workout Denial (B85 / A64): Mateo has routine + active plan, but NO check-in today -> denied!
+  await activateAndSignInMember(memberTwoPage, stack.webUrl, mateo.dni, mateoCode, memberTwoPass);
+  await memberTwoPage.waitForText('Fuerza A');
+  await memberTwoPage.click({ role: 'button', name: 'Empezar o continuar entrenamiento' });
+  await memberTwoPage.waitForText(/te falta una rutina, el ingreso de hoy o un plan al día/i);
+  await memberTwoPage.click({ role: 'button', name: 'Buscar' });
+  await memberTwoPage.waitForText('No hay entrenamientos en esas fechas.');
+
+  // Workout Happy Path: Lucía starts workout, records 22.5 kg x 10 reps, finishes, and reloads history
+  await memberOnePage.click({ role: 'button', name: 'Actualizar' });
+  await memberOnePage.waitForText('Fuerza A');
+  await memberOnePage.click({ role: 'button', name: 'Empezar o continuar entrenamiento' });
+  await memberOnePage.waitForText('Entrenamiento en curso.');
+  await memberOnePage.waitForText('Entrenamiento del día 1');
+  await memberOnePage.click({ role: 'button', name: 'Agregar serie' });
+  await memberOnePage.fill({ label: 'Peso (kg)' }, '22.5');
+  await memberOnePage.fill({ label: 'Repeticiones' }, '10');
+  await memberOnePage.click({ role: 'button', name: 'Guardar series' });
+  await memberOnePage.waitForText('Cambios guardados.');
+  await memberOnePage.click({ role: 'button', name: 'Terminar entrenamiento' });
+  await memberOnePage.waitForText('Entrenamiento terminado.');
+  await memberOnePage.assertNoOverflow(`${viewport.name}-member-workout`);
+
+  await memberOnePage.goto(`${stack.webUrl}/socios`);
+  await memberOnePage.waitForText('Inicia sesión');
+  await memberOnePage.fill({ label: 'DNI' }, lucia.dni);
+  await memberOnePage.fill({ label: 'Contraseña' }, memberOnePass);
+  await memberOnePage.click({ role: 'button', name: 'Iniciar sesión' });
+  await memberOnePage.waitForText('Entra al gym');
+  await memberOnePage.click({ role: 'button', name: 'Buscar' });
+  await memberOnePage.waitForText('Día 1');
+  await memberOnePage.click({ role: 'button', name: 'Ver detalle' });
+  await memberOnePage.waitForLocator('#workout-title');
+  await memberOnePage.waitForLocator({ label: 'Peso (kg)' });
+  const persistedWeight = await memberOnePage.evaluate(() => {
+    const inputs = [...document.querySelectorAll('[aria-labelledby="workout-title"] input[type="number"]')];
+    return inputs.map(i => i.value);
+  });
+  assert.ok(persistedWeight.includes('22.5') && persistedWeight.includes('10'), `Expected 22.5 kg and 10 reps persisted, got ${JSON.stringify(persistedWeight)}`);
+
+  // 5. Flow 4: Blind Cash Close + Blindness + Count-Replacement Denial
+  await adminPage.click({ role: 'link', name: 'Resumen' });
+  await adminPage.waitForText('Panel de Administración');
+  await adminPage.click({ role: 'button', name: 'Actualizar datos' });
+  await adminPage.waitForText('Ventas y cobros no disponibles');
+  await adminPage.waitForText('Se muestran cuando no hay ninguna caja abierta.');
+
+  // Reception submits S/ 100.00 (> S/ 10 diff vs S/ 120.00 expected) -> justification required, NO expected figure disclosed
+  await receptionPage.goto(`${stack.webUrl}/reception`);
+  await receptionPage.waitForText('DNI del socio');
+  await receptionPage.click({ tag: 'summary', text: 'Caja del día: abrir o cerrar' });
+  const preCloseText = await receptionPage.evaluate(() => document.body.innerText);
+  assert.ok(!preCloseText.includes('Esperado'), 'Expected cash must remain hidden before count');
+
+  await receptionPage.fill({ label: 'Efectivo contado, en soles' }, '100');
+  await receptionPage.click({ role: 'button', name: 'Cerrar caja' });
+  await receptionPage.waitForText('Confirmar conteo de caja');
+  await receptionPage.click({ role: 'button', name: 'Confirmar conteo' });
+  await receptionPage.waitForText('Explica la diferencia para terminar de cerrar.');
+  const midCloseText = await receptionPage.evaluate(() => document.body.innerText);
+  assert.ok(!midCloseText.includes('Esperado') && !midCloseText.includes('120.00'), 'Expected cash must stay hidden while justification is pending');
+
+  // Meaningful Blind Cash Close Denial (B34 / A30): A retry cannot replace the retained count; cash stays open.
+  await receptionPage.click({ role: 'button', name: 'Volver al conteo' });
+  await receptionPage.fill({ label: 'Efectivo contado, en soles' }, '120');
+  await receptionPage.click({ role: 'button', name: 'Cerrar caja' });
+  await receptionPage.waitForText('Confirmar conteo de caja');
+  await receptionPage.click({ role: 'button', name: 'Confirmar conteo' });
+  await receptionPage.waitForText('No se cerró la caja. Ese día ya está cerrado, o falta explicar la diferencia.');
+
+  await adminPage.click({ role: 'button', name: 'Actualizar datos' });
+  await adminPage.waitForText('Ventas y cobros no disponibles');
+
+  // Finalize close with justification and verify exact figures + unlocked Admin finance
+  await receptionPage.click({ role: 'button', name: 'Explicar un conteo guardado' });
+  await receptionPage.fill({ label: 'Motivo de la diferencia' }, 'Faltante en arqueo de prueba');
+  await receptionPage.click({ role: 'button', name: 'Guardar motivo y cerrar' });
+  await receptionPage.waitForText('Confirmar motivo y cierre');
+  await receptionPage.click({ role: 'button', name: 'Confirmar cierre' });
+  await receptionPage.waitForText('Caja cerrada.');
+  await receptionPage.waitForText('S/ 100.00');
+  await receptionPage.waitForText('S/ 120.00');
+  await receptionPage.waitForText('-S/ 20.00');
+  await receptionPage.waitForText('S/ 70.00');
+  await receptionPage.assertNoOverflow(`${viewport.name}-reception-cash-closed`);
+
+  await adminPage.goto(`${stack.webUrl}/resumen`);
+  await adminPage.waitForText('Panel de Administración');
+  await adminPage.waitForText('Total vendido');
+  await adminPage.waitForText('S/ 140.00');
+  await adminPage.waitForText('Cobros por medio de pago');
+  await adminPage.assertNoOverflow(`${viewport.name}-admin-finance-unlocked`);
+
+  for (const page of [adminPage, receptionPage, trainerPage, memberOnePage, memberTwoPage]) {
+    assert.deepEqual(page.errors, [], `Unexpected browser errors on ${viewport.name}: ${page.errors.join(' | ')}`);
+  }
+}
+
+test('browser E2E on synthetic D1 at mobile viewport (390x844)', { timeout: 120000 }, async t => {
+  await runFullE2e(t, { name: 'mobile', width: 390, height: 844, mobile: true });
+});
+
+test('browser E2E on synthetic D1 at desktop viewport (1280x800)', { timeout: 120000 }, async t => {
+  await runFullE2e(t, { name: 'desktop', width: 1280, height: 800, mobile: false });
+});
