@@ -139,6 +139,7 @@ El proyecto se desarrolla a partir de especificaciones: primero se escriben las 
 | Evidencia técnica | [Restauración de datos](docs/synthetic-restore-drill.md) y [medición de ingresos](docs/synthetic-checkin-benchmark.md) |
 | Informe académico | [Borrador del proyecto integrador](docs/integrative-project-draft.md) |
 | Demostración y piloto | [Guion de la demostración](docs/academic-demo-rehearsal.md) y [lista para recepción](docs/reception-pilot.md) |
+| Operación por rol, incidentes y restauración local | [Manual de operaciones](docs/operations-manual.md) |
 | Estado detallado y reglas de trabajo | [MEMORY.md](MEMORY.md) y [AGENTS.md](AGENTS.md) |
 
 ## Organización del código
