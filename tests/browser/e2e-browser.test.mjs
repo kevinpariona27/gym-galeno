@@ -102,7 +102,7 @@ async function signInStaff(page, baseUrl, email, password, expectedText) {
 }
 
 async function activateAndSignInStaff(page, baseUrl, accessLink, email, password, expectedLanding) {
-  await page.goto(accessLink);
+  await page.goto(new URL(accessLink, baseUrl).href);
   await page.waitForText('Crea tu contraseña');
   await page.fill({ label: 'Contraseña nueva' }, password);
   await page.fill({ label: 'Repite la contraseña' }, password);
