@@ -8,6 +8,7 @@ import { day, earlier, moment } from './dates.js';
 import { PlanDays, SetsEditor } from './training.js';
 import { statusNames, validSets, type History, type PlanDay, type SetEntry, type Workout } from './training-utils.js';
 import { EntryQr, UseAccessCode } from './member-entry.js';
+import { WorkoutProgress } from './workout-progress.js';
 import './theme.css';
 
 type Routine = { name: string; days: PlanDay[] };
@@ -41,6 +42,7 @@ export default function MemberApp() {
   const [to, setTo] = useState(dateLima);
   const [history, setHistory] = useState<History | null>(null);
   const [historyState, setHistoryState] = useState('');
+  const historyRequest = useRef<AbortController | null>(null);
   const [seconds, setSeconds] = useState(60);
   const [remaining, setRemaining] = useState(0);
   const [timerEnd, setTimerEnd] = useState<number | null>(null);
@@ -89,7 +91,11 @@ export default function MemberApp() {
     try { setRoutine(await request<Routine>(`/members/${encodeURIComponent(id)}/routine`)); setRoutineState(''); }
     catch (e) { if (e instanceof RequestError && e.status === 404) setRoutineState('Todavía no tienes una rutina. Pídesela a tu entrenador.'); else { setRoutineState('No se pudo cargar la rutina.'); throw e; } }
   }
-  function selectWorkout(w: Workout) { setWorkout(w); setSets(w.sets.map(s => ({ ...s }))); setNotes(w.notes ?? ''); setConflict(false); }
+  function selectWorkout(w: Workout) {
+    setWorkout(w); setSets(w.sets.map(s => ({ ...s }))); setNotes(w.notes ?? ''); setConflict(false);
+    setHistory(previous => previous?.workouts.some(item => item.id === w.id)
+      ? { ...previous, workouts: previous.workouts.map(item => item.id === w.id ? w : item) } : previous);
+  }
   async function start() { await run(async () => { selectWorkout(await request<Workout>('/me/workouts', { method: 'POST' })); setNotice('Entrenamiento en curso.'); }); }
   async function reload() { if (!workout) return; await run(async () => { selectWorkout(await request<Workout>(`/workouts/${encodeURIComponent(workout.id)}`)); setNotice('Se cargó la última versión guardada.'); }); }
   async function save() {
@@ -103,12 +109,25 @@ export default function MemberApp() {
   async function finish() { if (!workout) return; await run(async () => { selectWorkout(await request<Workout>(`/me/workouts/${encodeURIComponent(workout.id)}/finish`, json('POST', { expectedRevision: workout.revision }))); setNotice('Entrenamiento terminado. Incluye solo las series guardadas.'); }); }
   async function loadHistory(cursor?: string) {
     if (!member) return;
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    if (!cursor) setHistory(null);
     await run(async () => {
       setHistoryState('Cargando historial…');
-      try { const params = new URLSearchParams({ from, to }); if (cursor) params.set('cursor', cursor);
-        const page = await request<History>(`/members/${encodeURIComponent(member)}/workouts?${params}`);
-        setHistory(previous => cursor && previous ? { workouts: [...previous.workouts, ...page.workouts], nextCursor: page.nextCursor } : page); setHistoryState('');
-      } catch (e) { setHistoryState('No se pudo cargar el historial.'); throw e; }
+      try {
+        const params = new URLSearchParams({ from, to });
+        if (cursor) params.set('cursor', cursor);
+        const page = await request<History>(`/members/${encodeURIComponent(member)}/workouts?${params}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setHistory(previous => cursor && previous ? { workouts: [...previous.workouts, ...page.workouts], nextCursor: page.nextCursor } : page);
+        setHistoryState('');
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        if (e instanceof RequestError && [401, 403, 404].includes(e.status)) setHistory(null);
+        setHistoryState('No se pudo cargar el historial.');
+        throw e;
+      }
     });
   }
   async function openWorkout(id: string) { await run(async () => { selectWorkout(await request<Workout>(`/workouts/${encodeURIComponent(id)}`)); }); }
@@ -138,7 +157,10 @@ export default function MemberApp() {
         <Button type="button" variant="link" className="h-auto justify-self-start px-0 py-2 text-left whitespace-normal underline" onClick={() => { setFirstTime(!firstTime); setError(''); setNotice(''); }}>
           {firstTime ? 'Ya tengo contraseña' : '¿Primera vez? Usa tu código de acceso'}</Button>
       </Panel> : <>
-        <EntryQr offline={offline} onSignedOut={() => { setMember(''); setError('Tu sesión terminó. Inicia sesión otra vez.'); }} />
+        <EntryQr offline={offline} onSignedOut={() => {
+          historyRequest.current?.abort(); setHistory(null); setHistoryState('');
+          setMember(''); setError('Tu sesión terminó. Inicia sesión otra vez.');
+        }} />
 
         <Panel>
           <div className="flex items-center justify-between gap-4">
@@ -187,17 +209,21 @@ export default function MemberApp() {
         <Panel>
           <h2 className="text-3xl">Historial</h2>
           <form className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={e => { e.preventDefault(); void loadHistory(); }}>
-            <Field label="Desde"><Input type="date" required value={from} onChange={e => { setFrom(e.target.value); setHistory(null); }} /></Field>
-            <Field label="Hasta"><Input type="date" required value={to} onChange={e => { setTo(e.target.value); setHistory(null); }} /></Field>
+            <Field label="Desde"><Input type="date" required disabled={busy} value={from} onChange={e => { setFrom(e.target.value); setHistory(null); setHistoryState(''); }} /></Field>
+            <Field label="Hasta"><Input type="date" required disabled={busy} value={to} onChange={e => { setTo(e.target.value); setHistory(null); setHistoryState(''); }} /></Field>
             <Button variant="outline" disabled={disabled}>Buscar</Button>
           </form>
           <p className="text-sm text-muted-foreground">Elige hasta 31 días.</p>
           {historyState && <p role="status">{historyState}</p>}
           {history && <>
-            {history.workouts.length === 0 ? <p>No hay entrenamientos en esas fechas.</p> : <ul>{history.workouts.map(w => <li key={w.id} className="flex items-center justify-between gap-4 border-t border-divider py-3">
-              <div><strong>Día {w.day}</strong><p className="text-muted-foreground">{day(w.localDate)}, {statusNames[w.status]}</p></div>
-              <Button variant="outline" disabled={disabled} onClick={() => openWorkout(w.id)}>Ver detalle</Button></li>)}</ul>}
-            {history.nextCursor && <Button variant="outline" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</Button>}
+            {history.workouts.length === 0 ? <p>No hay entrenamientos en esas fechas.</p> : <>
+              <WorkoutProgress workouts={history.workouts} partial={history.nextCursor !== null} />
+              {history.nextCursor && <Button variant="outline" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</Button>}
+              <ul>{history.workouts.map(w => <li key={w.id} className="flex items-center justify-between gap-4 border-t border-divider py-3">
+                <div><strong>Día {w.day}</strong><p className="text-muted-foreground">{day(w.localDate)}, {statusNames[w.status]}</p></div>
+                <Button variant="outline" disabled={disabled} onClick={() => openWorkout(w.id)}>Ver detalle</Button>
+              </li>)}</ul>
+            </>}
           </>}
         </Panel>
       </>}
