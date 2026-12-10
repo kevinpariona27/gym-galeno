@@ -1,6 +1,6 @@
-# Proposed architecture
+# Gym Galeno architecture
 
-This is a design proposal, not provisioned infrastructure. Business rules in [requirements](requirements.md) take precedence over implementation convenience.
+The application runs locally on synthetic data. The public demo uses Worker Static Assets and D1. The academic target adds Pages and private R2, and the local Pages-to-Worker rehearsal is complete. Business rules in [requirements](requirements.md) govern all environments. [Demo status](cloudflare-demo.md) · [Rehearsal](academic-demo-rehearsal.md)
 
 ## Components
 
@@ -25,17 +25,16 @@ D1 / Drizzle                  R2 private files
 
 Email-based recovery requires a transactional mail provider. Resend is the selected provider (B75). Verify capacity, sender/domain requirements, pricing and privacy terms; free-tier sufficiency is not guaranteed. Email remains optional for member login. KV is not required for the initial baseline and must not be the sole authority for immediate revocation or membership decisions.
 
-## Proposed repository
+## Repository
 
 ```text
 apps/web/             Web application
 apps/api/             API Worker
 packages/db/          Schema and migrations
-packages/contracts/   API input/output schemas, if sharing is justified
 docs/                 Requirements, architecture and delivery plan
 ```
 
-U1 now creates `apps/web`, `apps/api` and `packages/db` as empty TypeScript workspace scaffolds. The React/Vite frontend, Hono API, Drizzle schema and optional contracts package remain future implementation; the layout does not mean they are already deployable.
+The React/Vite web app and Hono API are implemented in these workspaces. The API uses D1 statements and guarded batches for writes, with schema and migrations in `packages/db`.
 
 ## Domain boundaries
 
@@ -59,7 +58,7 @@ Proposed relationships: a member has memberships; payments identify the membersh
 - Cash permissions (B27): reception and administrator may open and close the shared daily cash session; each action records its actor. Payment reversal remains administrator-only under B12.
 - Member identity (B28, B29): only Peruvian DNI is supported; reception checks the original document against the person and profile before activation or assisted recovery, without retaining a document copy by default.
 - Staff assisted recovery (B30): administrator authorization only; reception cannot reset staff accounts. Staff identity is verified in person by an administrator (B51); sole-administrator recovery uses an audited operator CLI with no in-app recovery path (B50).
-- Recovery tokens are single-use and expire in 30 minutes; activation codes last 72 hours with 5 attempts; logins lock 15 minutes after 5 failures (B41, B48, B49). Store only hashes of codes and tokens. The proposed first-administrator procedure is in the [delivery plan](delivery-plan.md); no account, credential, authentication or cash functionality exists yet.
+- Recovery tokens are single-use and expire in 30 minutes; activation codes last 72 hours with 5 attempts; logins lock 15 minutes after 5 failures (B41, B48, B49). The application stores only hashes of codes and tokens. See the [first-administrator procedure](delivery-plan.md#first-administrator-lifecycle).
 
 ## Revised operation requirements
 
@@ -73,7 +72,7 @@ Proposed relationships: a member has memberships; payments identify the membersh
 ## Technical defaults (accepted with B48–B75)
 
 - QR tokens: HMAC-SHA256 with a server secret, payload = member ID + expiry + random token ID; consumed token IDs are stored until expiry. Rotate the secret every 90 days.
-- Passwords: PBKDF2-SHA256 through Web Crypto (Workers-native), unique salt per account. The count is 100,000 iterations, the most that deployed Workers accept ([workerd issue 1346](https://github.com/cloudflare/workerd/issues/1346)); local workerd has no such cap, so local success at higher counts proves nothing about deployment. This is below the commonly recommended 600,000; the 15-character minimum and the login lockout (B49) reduce the risk but do not remove it. Stored hashes carry no iteration count, so changing it invalidates existing credentials. Login CPU time on a deployed Worker is not yet measured; the Free plan allows 10 ms per request.
+- Passwords: the current credential format uses PBKDF2-SHA256 through Web Crypto, 100,000 iterations and a unique salt per account. The hosted demo measured 16 ms median sign-in CPU against the Workers Free 10 ms allowance. Verify CPU again in the authorized synthetic release environment. [Authentication decision](adr/0002-measure-authentication-before-free-cloud-release.md)
 - Backups: scheduled Worker (cron) exports D1 and copies R2 daily to an encrypted bucket plus an external S3-compatible provider, 30-day lifecycle (B74).
 - Sessions: HTTP-only, secure, same-site cookies; recovery invalidates all sessions (P08).
 
@@ -102,11 +101,12 @@ Write an OpenAPI contract before implementing behavior (B38), with a versioned A
 
 Initial operation groups: account activation/login/recovery; members; plans/memberships/renewals; payments/reversals; daily cash opening/closing; check-in; exercises/templates/assignments; training sessions/sets; dashboard aggregates.
 
-The [U2 identity contract](api/README.md) has now been validated and reviewed as a contract-only unit (`c040d90`); other delivery-unit APIs remain future contracts. This does not mean any endpoint, session store or credential flow is implemented. The staff-DNI identity-source follow-up R3-001 must be addressed before implementing staff first-password setup.
+The [API contract index](api/README.md) covers the implemented local slices, including mandatory staff DNI and the public catalog with Admin-only changes. External delivery is tracked in the [delivery plan](delivery-plan.md).
 
 ## Environments and delivery safeguards
 
 - Local: synthetic data and local Cloudflare simulations.
+- Academic: Pages serves the web and forwards the API namespace to the Worker through `GYM_API`. The Worker owns the D1 and private R2 bindings. The released Worker-hosted demo remains available during the Pages rehearsal. [Routing decision](adr/0001-same-origin-pages-gateway.md)
 - Preview/test: isolated database, bucket, secrets and access controls; no production data copied by default.
 - Production: separately authorized resources, migrations, backups and deployment.
 - A preview URL alone does not establish API/data isolation.
@@ -120,7 +120,7 @@ The [U2 identity contract](api/README.md) has now been validated and reviewed as
 - Define backup scope for D1 records and R2 objects, encryption/key custody, destination/provider ownership, scheduling and restoration consistency before production. No backup infrastructure exists yet.
 - Required profile: name, unique DNI, phone and emergency contact person. Photo, birth date and medical data are optional (B35); optional medical collection still needs justified purpose, restricted access and legal validation.
 - B44 requests registration consent, sensitive-data encryption and compliance with applicable Peruvian personal-data obligations. Validate the legal basis, notices, consent evidence, applicable regulation and processing/transfer arrangements before production; this is not a legal opinion.
-- Retention and anonymization must preserve required financial/audit obligations and address external backups; two years of inactivity was an example, not an approved automatic deletion policy.
+- B73 records two years of inactivity for member anonymization and five years for financial and audit records, subject to legal validation before production.
 
 ## Source references
 

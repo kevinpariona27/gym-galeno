@@ -6,7 +6,7 @@ Student: [Name] · Institution: [Institution] · Course: [Course] · Supervisor:
 
 ## Executive summary
 
-This project brings membership, payments, entry and training workflows into one system for a single gym. The local implementation is verified with synthetic data. The proposed Cloudflare deployment and GitHub publication have not occurred. The evidence supports a local demonstration, not a production launch or a legal compliance claim.
+This project brings membership, payments, entry and training workflows into one system for a single gym. An existing synthetic demo runs on Cloudflare Workers and D1, and the source repository is public on GitHub. The distinct academic topology with Pages, a bound Worker, D1 and private R2 completed a local rehearsal. Hosted sign-in CPU, a physical phone scan and production readiness remain open.
 
 ## Problem and objectives
 
@@ -27,7 +27,7 @@ The objective is to join these workflows while enforcing role-specific permissio
 
 ## Architecture and development method
 
-The proposed target uses Cloudflare Pages for React/Vite, Workers for the Hono/TypeScript API, D1 for relational data and private R2 objects for files. Local tests exercise D1 and R2 through Miniflare. Role permissions and OpenAPI contracts precede endpoint implementation; acceptance scenarios trace behavior to the requirements. Money is stored in integer céntimos and business dates use America/Lima.
+The academic target uses Cloudflare Pages for React/Vite, Workers for the Hono/TypeScript API, D1 for relational data and private R2 objects for files. A Pages Function forwards the original same-origin API request to the Worker. Role permissions and OpenAPI contracts precede endpoint implementation. Money is stored in integer céntimos and business dates use America/Lima.
 
 ## Verification and results
 
@@ -40,6 +40,8 @@ The proposed target uses Cloudflare Pages for React/Vite, Workers for the Hono/T
 
 The benchmark timed complete local staff flows, including request/response handling: scan, synthetic photo and confirmation for QR; lookup and confirmation for DNI. Setup, token issuance and warm-up were excluded. B72 calls for server-only p95 below 500 ms in a test environment. The local elapsed times cannot be used to mark that requirement as passed.
 
+Local Chromium verified the Admin price editor and public catalog. Monthly changed from S/70 to S/82.50 in D1. The first sale remained S/70, the next sold at S/82.50, and the initial catalog was restored. The local Pages rehearsal also verified session cookies, role and origin checks, private photo retrieval, a first QR entry and second-entry refusal, a completed workout, and balanced cash. A separate Worker-side local check-in benchmark recorded a mixed p95 of 37–80 ms over three runs of 500 synthetic check-ins each. [Rehearsal and evidence](academic-demo-rehearsal.md)
+
 ## Privacy and pilot gates
 
 Registration requires consent and records a timestamp, but it does not capture the policy version. Medical information has separate consent, local AES-GCM encryption and access restricted by role and assignment. These controls do not prove production key custody or fulfill the need to approve the notices and retention periods. Automated anonymization and production backup expiry have not been demonstrated.
@@ -47,19 +49,20 @@ Registration requires consent and records a timestamp, but it does not capture t
 1. Confirm the notices and retention rules with the gym owner and a qualified legal reviewer. Implement and verify registration policy-version capture.
 2. Verify production roles, secrets and private file storage. Exercise encrypted backups, external-copy restore and retention in an authorized environment.
 3. Measure B72 using server-side timing in an authorized test environment and record the workload and configuration.
-4. Obtain separate authorization for GitHub publication and Cloudflare deployment before either action. Use only synthetic data in the demonstration.
+4. Obtain authorization for the academic deployment and submission push. Recheck free-tier usage and sign-in CPU with synthetic data. Use only synthetic data in the demonstration.
 
 ## Demonstration sequence
 
-1. Register a synthetic member, activate the account and record a membership payment.
-2. Confirm a QR or DNI-assisted entry as Reception. Show that lookup alone does not create attendance.
-3. Assign a routine as Trainer and complete a workout as the member. Compare the three staff dashboard views.
-4. Present the local load and restore evidence, then explain which production checks remain open.
+1. Save a Monthly price change in Administration, show the new D1 value and reload the public home. Compare a sale before and after the change.
+2. Register and activate a synthetic member, sell their plan and record the payment. Upload a synthetic photo and exercise the QR workflow, including a denied second entry.
+3. Assign a routine as Trainer, record a set and finish the workout as the member, then reconcile cash in Reception.
+4. Restore the starting catalog and present the local load and restoration evidence. Show the separate checklist for a small reception pilot.
 
 ## Conclusion and source evidence
 
-The local build demonstrates the core workflows and gives the project reproducible verification evidence. The next milestone is an authorized pilot with approved privacy rules, verified operational controls and server-side performance evidence—not a production claim based on local results.
+The local build and the protected API rehearsal demonstrate the academic walkthrough with synthetic records. Release work proceeds from free-tier verification to a small reception pilot once privacy, external backups and device readiness are approved.
 
 - [Requirements and acceptance scenarios](requirements.md), [role permissions](permissions.md) and [delivery plan](delivery-plan.md).
 - [Architecture](architecture.md) and [API contracts](api/README.md).
+- [Reception pilot checklist](reception-pilot.md) and [public source repository](https://github.com/kevinpariona27/gym-galeno).
 - [Benchmark method and results](synthetic-checkin-benchmark.md), [raw benchmark output](evidence/synthetic-checkin-benchmark.json), [restore drill](synthetic-restore-drill.md) and [privacy review](privacy-readiness.md).

@@ -1,6 +1,12 @@
 # Implementation preparation and delivery plan
 
-Implement vertical slices in order; business policies follow v0.8, including medical-data write authorization and mandatory staff DNI at creation. This is a proposed backlog, not work completed or permission to publish/deploy. Business baseline: v0.8.
+Business rules follow the current [requirements](requirements.md). The active milestones put the free synthetic academic demo ahead of a small reception pilot. Work locally first and record which evidence applies to each environment.
+
+| Milestone | Verified | Next release gate |
+| --- | --- | --- |
+| Price change in Administration | Local browser, real local D1 row, five public prices, historical sale and price restoration. | Rehearse on the approved synthetic release. |
+| Academic demonstration | Local Pages gateway and API flow through synthetic D1/R2. Existing hosted demo is reachable. | Authorize the new deployment, verify free usage and sign-in CPU, and rehearse the QR on a physical phone. |
+| Reception pilot | [Shift checklist and release gates](reception-pilot.md) prepared. | Notice approval and version capture, external-backup drill, B72 server timing, physical devices and authorization for the real pilot. |
 
 ## Current authorization
 
@@ -11,13 +17,13 @@ The user requested continued planning and allowed necessary installations: "cont
 | Unit | Outcome | Acceptance references | Entry condition |
 | --- | --- | --- | --- |
 | U1 | Local monorepo, pinned dependencies, isolated development setup and basic checks | Tooling smoke checks, A59 | Completed locally; see [U1 evidence](../odd/tasks/local-foundation.md), tooling commit `01f5a67` |
-| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57, A58, A73–A75, A92, A94, A95 | U1 done; [identity contract reviewed](api/README.md); B77 resolves staff DNI source; [first local staff slice](../odd/tasks/staff-identity-local.md) verified/reviewed in `1cd9be3`, remaining identity behavior future; email account B75 needed for real email delivery |
-| U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50, A60, A80–A84, A93 | U2 done; validate the U3 OpenAPI and linked permissions before behavior |
-| U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51, A76 | Completed locally; [U4 verification](../odd/tasks/payments-cash-local.md), [OpenAPI](api/payments-cash.openapi.yaml) and [permissions](permissions.md) |
+| U2 | Identity, explicit permissions, member onboarding/recovery and profile | A13, A17, A21, A22, A24–A26, A31, A34, A36, A37, A46–A48, A57, A58, A73–A75, A92, A94–A98 | U1 done; [identity contract reviewed](api/README.md); B77 resolves staff DNI source; [first local staff slice](../odd/tasks/staff-identity-local.md) verified/reviewed in `1cd9be3`, remaining identity behavior future; email account B75 needed for real email delivery |
+| U3 | Plans, discounts, memberships, cancellation and balances | A01–A07, A18, A27–A29, A41–A43, A49, A50, A60, A80–A84, A93, A97 | U2 done; validate the U3 OpenAPI and linked permissions before behavior |
+| U4 | Verified payments, blind daily cash close and audited adjustments | A08–A10, A23, A30, A51, A76, A98 | Completed locally; [U4 verification](../odd/tasks/payments-cash-local.md), [OpenAPI](api/payments-cash.openapi.yaml) and [permissions](permissions.md) |
 | U5 | Signed dynamic QR/DNI check-in and scoped rejection audit | A06, A11, A12, A19, A20, A35, A38, A43, A44, A45, A77 | Completed locally; [verification](../odd/tasks/entry-attendance-local.md), [contract](api/entry-attendance.openapi.yaml) and [permissions](permissions.md); reception and member screens cover QR, photo, DNI and the offline notice; a real phone camera is untested |
 | U6 | Exercise catalog, templates and personalized assignments | A13–A15, A32, A53, A61–A63, A90, A91 | Completed locally; [verification](../odd/tasks/training-routines-local.md), [contract](api/training-routines.openapi.yaml) and [permissions](permissions.md); A15/A32/A53 workout, set and history portions remain U7; A91 screens were tried by hand with synthetic data and have automated tests only for their helpers |
 | U7 | Member PWA, training/history/timer and expiry exception | A15–A17, A32, A33, A38, A52, A53, A55, A61, A63–A67, A89 | Completed locally; [verification](../odd/tasks/workouts-member-pwa-local.md), [contract](api/workout-sessions.openapi.yaml) and [permissions](permissions.md); archived routine links are preserved |
-| U8 | Metrics, backups/restoration, privacy readiness and academic delivery | A39, A40, A54, A56, A68–A72, A78, A79, A85–A88 plus end-to-end demo and B72 targets | [Synthetic local restore drill](synthetic-restore-drill.md) demonstrated; [role dashboards](../odd/tasks/staff-dashboards-local.md), [contract](api/staff-dashboards.openapi.yaml) and permissions verified locally; [Local check-in measurements](synthetic-checkin-benchmark.md) recorded; B72 server timing, privacy/academic readiness and external backup provider (B74), legal validation (B73) and production approval remain pending |
+| U8 | Metrics, backups/restoration, privacy readiness and academic delivery | A39, A40, A54, A56, A68–A72, A78, A79, A85–A88, A97 plus end-to-end demo and B72 targets | [Synthetic local restore drill](synthetic-restore-drill.md) demonstrated; [role dashboards](../odd/tasks/staff-dashboards-local.md), [contract](api/staff-dashboards.openapi.yaml) and permissions verified locally; [Local check-in measurements](synthetic-checkin-benchmark.md) recorded; B72 server timing, privacy/academic readiness and external backup provider (B74), legal validation (B73) and production approval remain pending |
 
 Every implemented API operation needs OpenAPI first (B38). Resolve its cells in the [permission matrix](permissions.md) before implementing authorization. UI and API use the finished contract; tests stay with behavior. UI delegation follows the project's frontend routing preference.
 
@@ -41,7 +47,7 @@ Every implemented API operation needs OpenAPI first (B38). Resolve its cells in 
 
 The v0.6 business policies and accepted technical defaults are settled (B48–B75). Implementation still selects compatible package/runtime versions and verifies platform constraints; that does not reopen business decisions. External readiness also requires:
 
-- **GitHub (B78):** create the repository and push the history; needs explicit user authorization and a visibility choice.
+- **GitHub (B78):** [The repository is public](https://github.com/kevinpariona27/gym-galeno). Verify the submission revision and obtain authorization before its push.
 - **Legal validation (B44, B73):** confirm consent text, retention periods and medical-data handling against Peruvian law (Ley 29733 and its regulation) before production. The [privacy readiness inventory](privacy-readiness.md) separates local evidence, implementation gaps and legal approval. This plan makes no compliance claim.
 - **Accounts:** Resend account and verified sender domain (B75); external S3-compatible backup account (B74); Cloudflare account access and resources. Each needs the owner's action and explicit approval for any paid resource.
 - **Measurement (B72):** performance targets are verified with real measurements in a test environment, never claimed in advance.
@@ -74,10 +80,10 @@ The local operator CLI and five staff operations are implemented and verified wi
 
 ## Academic demo
 
-Register member and payment; show membership/balance; first QR entry succeeds and second daily entry fails; member records sets in a personalized routine; show audit, verified backup restore and actual measured results. Use synthetic data and never claim unmeasured latency, zero costs or legal certification.
+Start with the price change in Administration and D1, then register a member, record a payment, exercise QR/photo access, record a workout and close cash. The [rehearsal guide](academic-demo-rehearsal.md) gives the steps, observed results and remaining cloud checks.
 
 ## Completion criteria
 
 Planning baseline is complete when confirmed rules, proposals, remaining external actions and delivery order are reviewable and internally linked.
 
-Application completion is separate: approved scope passes acceptance/security checks, documentation matches behavior, restoration is demonstrated, privacy requirements are validated and deployment is explicitly authorized. U1 tooling tests, typechecks and empty-scaffold builds passed, including clean installation, independent verification and acknowledged native approval. The first local staff lifecycle, migrations and standalone Worker bundle passed 35 tests plus independent/native review. Other business modules, backups, remote migrations and deployment remain unimplemented; no full-application completion is claimed.
+Application completion requires acceptance and security checks, current documentation, external restoration, privacy validation and explicitly authorized releases. Local delivery evidence and cloud/pilot gates appear in the milestone table.

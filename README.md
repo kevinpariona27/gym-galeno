@@ -2,7 +2,7 @@
 
 Sistema web para administrar un gimnasio de un solo local en Ayacucho, Perú. Reúne membresías, pagos, caja, control de ingreso y rutinas de entrenamiento. Es un proyecto integrador académico y, a la vez, el piloto para un gimnasio real.
 
-**[Abrir la demostración](https://gym-galeno-demo.kevin-pariona-27.workers.dev/inicio)**
+**[Abrir la demostración](https://gym-galeno-demo.kevin-pariona-27.workers.dev/)**
 
 **Estado:** hay una demostración en Cloudflare con datos inventados. El ingreso con QR y los datos médicos funcionan solo en la versión local. El sistema todavía no usa datos reales; más abajo está [lo que falta](#qué-falta).
 
@@ -10,13 +10,13 @@ Sistema web para administrar un gimnasio de un solo local en Ayacucho, Perú. Re
 
 | Quién | Qué puede hacer | Pantalla |
 | --- | --- | --- |
-| Socio | Mostrar su QR de ingreso, seguir su rutina, anotar series y pesos, y ver su historial | `/` |
+| Socio | Mostrar su QR de ingreso, seguir su rutina, anotar series y pesos, y ver su historial | `/socios` |
 | Recepción | Registrar socios, vender y renovar planes, cobrar (efectivo, Yape o Plin), abrir y cerrar caja, y controlar el ingreso | `/reception` |
 | Entrenador | Manejar ejercicios y plantillas, asignar rutinas y revisar los entrenamientos de sus socios | `/trainer` |
-| Administrador | Crear cuentas del personal, darles acceso, desactivarlas y reactivarlas | `/admin` |
-| Personal | Ver el panel de resumen que corresponde a su rol | `/staff` |
+| Administrador | Consultar el resumen y gestionar precios, promociones y cuentas del personal | `/resumen` y `/admin` |
+| Personal | Iniciar sesión y abrir la pantalla de su rol | `/staff` |
 
-También hay una primera versión de la página pública en `/inicio`.
+La página principal (`/`) muestra los beneficios y los planes. **Soy socio** abre `/socios`. La portada también está disponible en `/inicio`.
 
 ## Tecnología
 
@@ -92,13 +92,13 @@ En otra terminal, dentro de `gym-galeno`:
 npm run dev --workspace @gym/web
 ```
 
-Abre la dirección que aparece en la terminal y agrega `/admin`. Ingresa con el correo y la clave temporal; el sistema te pedirá cambiarla y volver a ingresar.
+Abre la dirección que aparece en la terminal y agrega `/staff`. Ingresa con el correo y la clave temporal. Cambia la clave cuando se te pida y vuelve a ingresar para abrir **Resumen**.
 
 ### 6. Recorre el sistema
 
-1. En `/admin`, crea una cuenta de recepción y otra de entrenador. Al darles acceso, elige **Crearla en este equipo**: el QR local no abre en un celular.
+1. En **Administración → Personal**, usa **Nueva cuenta** para crear una cuenta de recepción y otra de entrenador. Al darles acceso, elige **Crearla en este equipo** si haces la prueba en la misma computadora.
 2. En `/reception`, registra un socio, véndele un plan, abre la caja y cobra.
-3. Entrega al socio su código de acceso para que cree su clave en `/`.
+3. Entrega al socio su código de acceso para que cree su clave en `/socios`.
 4. En `/trainer`, asígnale una rutina. Recepción o administración debe asignarle antes ese entrenador.
 
 Para detener la API o la web, presiona `Ctrl+C` en su terminal. Detén la API antes de volver a usar `identity-operator.mjs`, porque ambos usan la misma base de datos. Más detalles en la [guía de identidad local](docs/api/staff-local.md).
@@ -119,7 +119,7 @@ Si alguna prueba se queda sin tiempo, ejecútalas de una en una después de comp
 - **Cloudflare:** habilitar las fotos y el QR en la demostración, y medir el rendimiento con una carga realista. El inicio de sesión supera los 10 ms de procesador que indica el plan gratuito.
 - **Datos personales:** validación legal según la Ley 29733, registro de la versión de la política aceptada y aplicación de los plazos de conservación.
 - **Pruebas en celulares reales:** cámara, lectura de QR y teclado.
-- **Pantallas de administración:** precios, plazos de deuda, corrección del DNI de socios y datos médicos, entre otras.
+- **Pantallas de administración:** plazos de deuda, corrección del DNI de socios y datos médicos, entre otras. La edición de precios está disponible en la versión local.
 - **Servicios externos:** envío de correos y copias de seguridad fuera de Cloudflare.
 - **Contenido del gimnasio:** logo, fotos con permiso, dirección, WhatsApp y horario confirmado.
 
@@ -138,6 +138,7 @@ El proyecto se desarrolla a partir de especificaciones: primero se escriben las 
 | Protección de datos | [Estado de privacidad](docs/privacy-readiness.md) |
 | Evidencia técnica | [Restauración de datos](docs/synthetic-restore-drill.md) y [medición de ingresos](docs/synthetic-checkin-benchmark.md) |
 | Informe académico | [Borrador del proyecto integrador](docs/integrative-project-draft.md) |
+| Demostración y piloto | [Guion de la demostración](docs/academic-demo-rehearsal.md) y [lista para recepción](docs/reception-pilot.md) |
 | Estado detallado y reglas de trabajo | [MEMORY.md](MEMORY.md) y [AGENTS.md](AGENTS.md) |
 
 ## Organización del código
