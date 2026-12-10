@@ -62,7 +62,10 @@ test('build generates content-versioned allowlist for concrete built assets', as
   const w = worker(first);
   await w.lifecycle('install');
   const paths = w.requests.map(r => new URL(r.url).pathname).sort();
-  assert.deepEqual(paths, ['/', '/assets/app-a.css', '/assets/app-a.js', '/assets/work-sans-latin-a.woff2', '/icon.svg', '/index.html', '/manifest.webmanifest'].sort());
+  const manifest = JSON.parse(await readFile(new URL('../apps/web/public/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.start_url, '/socios');
+  assert.equal(manifest.id, '/', 'existing installations keep the same app identity');
+  assert.deepEqual(paths, ['/', '/assets/app-a.css', '/assets/app-a.js', '/assets/work-sans-latin-a.woff2', '/icon.svg', '/manifest.webmanifest'].sort());
   for (const request of w.requests) {
     assert.equal(request.cache, 'reload');
     assert.equal(request.credentials, 'omit');
@@ -75,9 +78,9 @@ test('static cache is exact and private or untrusted requests bypass it', async 
   await w.lifecycle('install');
   const count = w.requests.length;
   assert.ok(await w.dispatch(origin + '/assets/app-a.js'));
-  assert.ok(await w.dispatch(origin + '/'));
+  assert.equal((await w.dispatch(origin + '/socios')).url, origin + '/');
   assert.equal(w.requests.length, count, 'offline static requests use the precache');
-  for (const [url, method] of [[origin + '/api/v1/me/balance', 'GET'], [origin + '/api/v1/me/workouts', 'POST'], [origin + '/assets/app-a.js?private=1', 'GET'], ['http://other.test/assets/app-a.js', 'GET'], [origin + '/unlisted', 'GET'], [origin + '/assets/app-a.js', 'POST']]) {
+  for (const [url, method] of [[origin + '/index.html', 'GET'], [origin + '/api/v1/me/balance', 'GET'], [origin + '/api/v1/me/workouts', 'POST'], [origin + '/assets/app-a.js?private=1', 'GET'], ['http://other.test/assets/app-a.js', 'GET'], [origin + '/unlisted', 'GET'], [origin + '/assets/app-a.js', 'POST']]) {
     assert.equal(await w.dispatch(url, method), undefined);
   }
 });

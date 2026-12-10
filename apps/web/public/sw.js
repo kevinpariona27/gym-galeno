@@ -22,10 +22,11 @@ self.addEventListener('activate', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.search || !ASSETS.includes(url.pathname)) return;
+  const path = url.pathname === '/socios' ? '/' : url.pathname;
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.search || !ASSETS.includes(path)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const key = new Request(url.origin + url.pathname, { credentials: 'omit' });
+    const key = new Request(url.origin + path, { credentials: 'omit' });
     return (await cache.match(key, { ignoreVary: true })) || fetch(event.request);
   })());
 });

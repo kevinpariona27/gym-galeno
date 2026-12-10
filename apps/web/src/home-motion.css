@@ -1,0 +1,88 @@
+@media (prefers-reduced-motion: no-preference) {
+  #inicio {
+    --hero-rise: galeno-hero-rise;
+    --hero-wipe: galeno-hero-wipe;
+    --hero-settle: galeno-hero-settle;
+  }
+
+  #inicio a[href="#planes"] {
+    transition: translate 180ms ease, background-color 180ms ease;
+  }
+
+  #inicio a[href="#planes"]::after {
+    transition: translate 180ms ease;
+  }
+
+  @media (hover: hover) {
+    #inicio a[href="#planes"]:hover { translate: 0 -.125rem; }
+    #inicio a[href="#planes"]:hover::after { translate: .1875rem 0; }
+  }
+
+  @supports (animation-timeline: view()) {
+    #planes ul > li {
+      animation: galeno-plan-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+  }
+}
+
+#inicio h1,
+#inicio h1 + p,
+#inicio div:has(> a[href="#planes"]),
+#inicio figcaption {
+  animation: 650ms cubic-bezier(.2, .7, .2, 1) both;
+  animation-name: var(--hero-rise, none);
+}
+
+#inicio h1 + p { animation-delay: 100ms; }
+#inicio div:has(> a[href="#planes"]) { animation-delay: 180ms; }
+#inicio div:has(> a[href="#planes"]):focus-within { animation: none; }
+#inicio figcaption { animation-delay: 280ms; }
+
+#inicio picture { position: relative; }
+
+#inicio picture::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--brand) 0 .625rem, var(--sand) .625rem);
+  content: "";
+  pointer-events: none;
+  translate: 100% 0;
+  animation: 870ms cubic-bezier(.7, 0, .22, 1) both;
+  animation-name: var(--hero-wipe, none);
+}
+
+#inicio picture img {
+  animation: 1100ms cubic-bezier(.22, .7, .17, 1) both;
+  animation-name: var(--hero-settle, none);
+}
+
+#inicio a[href="#planes"]::after {
+  width: .44rem;
+  height: .44rem;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  content: "";
+  rotate: 45deg;
+}
+
+@keyframes galeno-hero-rise {
+  from { opacity: .45; translate: 0 1.125rem; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes galeno-hero-wipe {
+  from { translate: 0 0; }
+  to { translate: 100% 0; }
+}
+
+@keyframes galeno-hero-settle {
+  from { scale: 1.1; }
+  to { scale: 1; }
+}
+
+@keyframes galeno-plan-enter {
+  from { opacity: .66; translate: 0 .75rem; }
+  to { opacity: 1; translate: 0 0; }
+}

@@ -1,6 +1,6 @@
 export type CatalogPlan = {
   code: 'daily' | 'traveler' | 'monthly' | 'quarterly' | 'annual'; calendarMonths: number; weeklyEntryDays: number | null;
-  listPriceCentimos: number; priceCentimos: number;
+  listPriceCentimos: number; priceCentimos: number; fixedDiscountPercent: number;
 };
 export const publicNames: Record<CatalogPlan['code'], string> = {
   daily: 'Diario', traveler: 'Viajero', monthly: 'Mensual', quarterly: 'Trimestral', annual: 'Anual'

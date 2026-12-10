@@ -21,18 +21,20 @@ function staticWorker(): Plugin {
       const template = await readFile(resolve(root, 'public/sw.js'), 'utf8');
       const assets: [string, string | Uint8Array][] = [];
       for (const file of Object.values(bundle)) {
+        // The deployed asset server redirects /index.html to /.
+        const path = file.fileName === 'index.html' ? '/' : '/' + file.fileName;
         if (file.fileName === 'index.html' || /^assets\/[^/]+(\.(js|css)|-latin-(?!ext-)[^/]+\.woff2)$/.test(file.fileName)) {
-          assets.push(['/' + file.fileName, file.type === 'chunk' ? file.code : file.source]);
+          assets.push([path, file.type === 'chunk' ? file.code : file.source]);
         }
       }
-      if (!assets.some(([path]) => path === '/index.html')) throw new Error('Missing built index.html');
+      if (!assets.some(([path]) => path === '/')) throw new Error('Missing built index.html');
       for (const path of ['/icon.svg', '/manifest.webmanifest']) {
         assets.push([path, await readFile(resolve(root, 'public', path.slice(1)))]);
       }
       assets.sort(([a], [b]) => a.localeCompare(b));
       const hash = createHash('sha256').update(template);
       for (const [path, content] of assets) hash.update(JSON.stringify(path)).update(content);
-      const paths = ['/', ...assets.map(([path]) => path)];
+      const paths = assets.map(([path]) => path);
       const source = template.replace("'BUILD_VERSION'", JSON.stringify(hash.digest('hex')))
         .replace("'BUILD_ASSETS'", JSON.stringify(paths));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });

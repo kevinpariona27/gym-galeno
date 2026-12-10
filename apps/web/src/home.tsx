@@ -10,6 +10,8 @@ import { api } from './api.js';
 import { planFacts, publicNames, shortPrice, type CatalogPlan } from './home-utils.js';
 import { coachPhoto, gymPhotos, heroPhoto } from './photos.js';
 import './theme.css';
+import './home-motion.css';
+import '@fontsource/barlow-condensed/latin-700.css';
 
 const links = [['#planes', 'Planes'], ['#gym', 'El gym'], ['#empezar', 'Cómo empezar'], ['#ubicacion', 'Ubicación']];
 const steps = [
@@ -23,7 +25,7 @@ const missing = [
   ['WhatsApp', 'Número del gym']
 ];
 const wrap = 'mx-auto w-full max-w-[1240px] px-5 md:px-8';
-const title = 'text-5xl md:text-6xl';
+const title = 'text-5xl font-bold md:text-6xl';
 
 function Bar() {
   const menu = useRef<HTMLButtonElement>(null);
@@ -32,7 +34,7 @@ function Bar() {
       <a href="#inicio" className="font-display text-3xl leading-none font-semibold">Gym Galeno</a>
       <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">
         {links.map(([href, text]) => <a key={href} href={href} className="underline-offset-8 hover:underline">{text}</a>)}
-        <Button asChild variant="outline"><a href="/">Soy socio</a></Button>
+        <Button asChild variant="outline"><a href="/socios">Soy socio</a></Button>
       </nav>
       <Sheet>
         <SheetTrigger asChild><Button ref={menu} variant="ghost" size="icon" className="-mr-2.5 md:hidden" aria-label="Abrir el menú"><MenuIcon /></Button></SheetTrigger>
@@ -45,7 +47,7 @@ function Bar() {
           <nav aria-label="Menú" className="grid px-5">
             {links.map(([href, text]) => <SheetClose key={href} asChild>
               <a href={href} className="border-b border-divider py-4 text-lg">{text}</a></SheetClose>)}
-            <Button asChild size="lg" className="mt-8"><a href="/">Soy socio</a></Button>
+            <Button asChild size="lg" className="mt-8"><a href="/socios">Soy socio</a></Button>
           </nav>
         </SheetContent>
       </Sheet>
@@ -53,22 +55,32 @@ function Bar() {
   </header>;
 }
 
-function Hero({ daily }: { daily: CatalogPlan | undefined }) {
-  return <section id="inicio" className="relative isolate flex min-h-[min(46rem,calc(100svh-7rem))] items-end bg-foreground text-white">
-    <picture>
-      <source media="(max-width: 700px)" srcSet={heroPhoto.narrow} />
-      <img src={heroPhoto.wide} alt="" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
-    </picture>
-    <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/85 via-black/45 via-45% to-transparent to-80%" />
-    <div className={`${wrap} pt-72 pb-12 md:pb-16`}>
-      <h1 className="max-w-[9ch] text-[clamp(4.25rem,10vw,8.5rem)] leading-[.88]">Hoy toca entrenar</h1>
-      <p className="mt-5 min-h-8 text-xl">{daily ? `Desde ${shortPrice(daily.priceCentimos)} el día, en Ayacucho` : 'En Ayacucho'}</p>
-      <Button asChild size="lg" className="mt-7 bg-background text-foreground hover:bg-sand focus-visible:outline-white"><a href="#planes">Ver planes</a></Button>
+export function Hero({ daily }: { daily: CatalogPlan | undefined }) {
+  return <section id="inicio" aria-labelledby="inicio-titulo" className="bg-sand">
+    <div className={`${wrap} grid items-center gap-8 pt-9 pb-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10 md:py-12 lg:gap-16`}>
+      <div className="min-w-0">
+        <h1 id="inicio-titulo" className="text-[clamp(3.75rem,10vw,5.25rem)] leading-[.88] font-bold lg:text-[clamp(5.25rem,8vw,7.5rem)]">
+          Hoy toca<br /> entrenar
+        </h1>
+        <p className="mt-5 max-w-[31ch] text-lg text-muted-foreground md:mt-7 lg:text-xl">Entrena en Ayacucho con una rutina que puedes seguir desde tu celular.</p>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 md:mt-8">
+          <Button asChild size="lg" shape="pill"><a href="#planes">Ver planes</a></Button>
+          <Button asChild variant="editorial-link"><a href="#gym">Conoce el gym</a></Button>
+        </div>
+        {daily && <p className="mt-3 text-sm text-muted-foreground">Desde <strong className="font-semibold text-foreground">{shortPrice(daily.priceCentimos)}</strong> por día</p>}
+      </div>
+      <figure className="min-w-0">
+        <picture className="block aspect-[5/4] overflow-hidden rounded-xl bg-foreground">
+          <source media="(max-width: 767px)" srcSet={heroPhoto.narrow} />
+          <img src={heroPhoto.wide} alt="Una mujer entrena con una barra de pesas" fetchPriority="high" className="size-full object-cover object-center" />
+        </picture>
+        <figcaption className="mt-2 text-right text-sm text-muted-foreground">Foto de muestra</figcaption>
+      </figure>
     </div>
   </section>;
 }
 
-function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; failed: boolean; retry: () => void }) {
+export function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; failed: boolean; retry: () => void }) {
   return <section id="planes" aria-labelledby="planes-titulo" className={`${wrap} py-20 md:py-28`}>
     <h2 id="planes-titulo" className={title}>Elige tu plan</h2>
     <p className="mt-4 text-lg text-muted-foreground">Todos se pagan en recepción, con efectivo, Yape o Plin.</p>
@@ -83,7 +95,7 @@ function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; failed: 
         const facts = planFacts(plan);
         return <li key={plan.code}><Card className="h-full gap-0 p-6 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-center max-sm:gap-x-4 max-sm:p-5">
           <h3 className="text-2xl">{publicNames[plan.code]}</h3>
-          <strong className="font-display text-5xl leading-none font-semibold whitespace-nowrap tabular-nums max-sm:row-span-2 sm:mt-8">{shortPrice(plan.priceCentimos)}</strong>
+          <strong className="font-display text-5xl leading-none font-bold whitespace-nowrap tabular-nums max-sm:row-span-2 sm:mt-8">{shortPrice(plan.priceCentimos)}</strong>
           <p className="text-muted-foreground max-sm:mt-1 sm:mt-4">{facts.map(fact =>
             <span key={fact} className={`block ${fact.startsWith('Ahorras') ? 'font-medium text-brand' : ''}`}>{fact}</span>)}</p>
         </Card></li>;
@@ -92,7 +104,7 @@ function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; failed: 
   </section>;
 }
 
-function Gym() {
+export function Gym() {
   return <section id="gym" aria-labelledby="gym-titulo" className="overflow-hidden bg-sand py-20 md:py-28">
     <Carousel opts={{ align: 'start' }} aria-labelledby="gym-titulo" className={wrap}>
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -163,8 +175,8 @@ export default function Home() {
     <footer className="border-t">
       <div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-4 py-10`}>
         <strong className="mr-auto font-display text-3xl leading-none font-semibold">Gym Galeno</strong>
-        <a href="/" className="py-2 underline underline-offset-4">Soy socio</a>
-        <a href="/reception" className="py-2 underline underline-offset-4">Soy del personal</a>
+        <Button asChild variant="editorial-link"><a href="/socios">Soy socio</a></Button>
+        <Button asChild variant="editorial-link"><a href="/staff">Soy del personal</a></Button>
       </div>
     </footer>
   </>;
