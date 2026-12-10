@@ -276,14 +276,25 @@ export async function launchBrowser() {
             if (!el) return null;
             if (enabled && (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('fieldset:disabled'))) return null;
             el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-            return new Promise(resolve => requestAnimationFrame(() => {
-              if (!el.isConnected) return resolve(null);
-              const r = el.getBoundingClientRect();
-              const x = r.left + r.width / 2;
-              const y = r.top + r.height / 2;
-              if (pointerTarget && !el.contains(document.elementFromPoint(x, y))) return resolve(null);
-              resolve({ x, y, tag: el.tagName });
-            }));
+            return new Promise(resolve => {
+              const measure = () => {
+                if (!el.isConnected) return resolve(null);
+                const r = el.getBoundingClientRect();
+                const x = r.left + r.width / 2;
+                const y = r.top + r.height / 2;
+                if (pointerTarget && !el.contains(document.elementFromPoint(x, y))) return resolve(null);
+                resolve({ x, y, tag: el.tagName });
+              };
+              // Prefer a rendered frame for input, but do not depend on it arriving.
+              const fallback = setTimeout(() => {
+                cancelAnimationFrame(frame);
+                measure();
+              }, 120);
+              const frame = requestAnimationFrame(() => {
+                clearTimeout(fallback);
+                measure();
+              });
+            });
           `), [encoded, mustBeEnabled, mustBePointerTarget, browserLocateSource], {
             timeout, message: `Element not ready: ${JSON.stringify(encoded)}`
           });
