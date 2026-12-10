@@ -37,6 +37,8 @@ test('local scripts and TypeScript project references are wired', () => {
     pretest: 'npm run build',
     pretypecheck: 'tsc -b packages/db --pretty false',
     test: 'node --test tests/*.test.mjs',
+    'pretest:browser': 'npm run build',
+    'test:browser': 'node --test --test-concurrency=1 "tests/browser/*.test.mjs"',
     'dev:api': 'node scripts/dev-api.mjs',
     'check:docs': 'node scripts/check-docs.mjs',
     'check:api': 'node scripts/check-api.mjs',
