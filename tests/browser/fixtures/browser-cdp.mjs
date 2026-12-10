@@ -268,30 +268,28 @@ export async function launchBrowser() {
             return typeof p === 'string' ? text.includes(p.replace(/\s+/g, ' ')) : new RegExp(p.__re, p.flags).test(text);
           }, [spec], { message: `Timed out waiting for text ${String(pattern)}`, ...options });
         },
-        async waitForLocator(spec, { mustBeEnabled = false, timeout = 15000 } = {}) {
+        async waitForLocator(spec, { mustBeEnabled = false, mustBePointerTarget = false, timeout = 15000 } = {}) {
           const encoded = serializeSpec(spec);
-          const box = await page.waitFor(new Function('spec', 'mustBeEnabled', 'src', `
+          return page.waitFor(new Function('spec', 'enabled', 'pointerTarget', 'src', `
             const locate = eval('(' + src + ')');
             const el = locate(spec);
             if (!el) return null;
-            if (mustBeEnabled && (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('fieldset:disabled'))) return null;
-            el.scrollIntoView({ block: 'center', inline: 'center' });
-            const r = el.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2, tag: el.tagName };
-          `), [encoded, mustBeEnabled, browserLocateSource], { timeout, message: `Element not ready: ${JSON.stringify(encoded)}` });
-          return await page.evaluate(new Function('spec', 'src', `
-            const locate = eval('(' + src + ')');
+            if (enabled && (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('fieldset:disabled'))) return null;
+            el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
             return new Promise(resolve => requestAnimationFrame(() => {
-              const el = locate(spec);
-              if (!el) return resolve(null);
-              el.scrollIntoView({ block: 'center', inline: 'center' });
+              if (!el.isConnected) return resolve(null);
               const r = el.getBoundingClientRect();
-              resolve({ x: r.left + r.width / 2, y: r.top + r.height / 2, tag: el.tagName });
+              const x = r.left + r.width / 2;
+              const y = r.top + r.height / 2;
+              if (pointerTarget && !el.contains(document.elementFromPoint(x, y))) return resolve(null);
+              resolve({ x, y, tag: el.tagName });
             }));
-          `), encoded, browserLocateSource) ?? box;
+          `), [encoded, mustBeEnabled, mustBePointerTarget, browserLocateSource], {
+            timeout, message: `Element not ready: ${JSON.stringify(encoded)}`
+          });
         },
         async click(spec, options = {}) {
-          const box = await page.waitForLocator(spec, { mustBeEnabled: true, ...options });
+          const box = await page.waitForLocator(spec, { ...options, mustBeEnabled: true, mustBePointerTarget: true });
           await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y });
           await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
           await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
