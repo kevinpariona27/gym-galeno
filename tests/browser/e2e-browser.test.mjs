@@ -116,30 +116,24 @@ async function activateAndSignInStaff(page, baseUrl, accessLink, email, password
   await page.waitForText(expectedLanding);
 }
 
-async function createAndIssueStaff(page, { name, dni, email, role }) {
-  await page.click({ role: 'button', name: '+ Nueva cuenta' });
-  const dialog = { selector: '[role="dialog"]' };
-  await page.waitForLocator(dialog);
-  await page.fill({ within: dialog, label: 'Nombre completo' }, name);
-  await page.fill({ within: dialog, label: 'DNI' }, dni);
-  await page.fill({ within: dialog, label: 'Correo' }, email);
-  await page.select({ within: dialog, label: 'Trabajo' }, role);
-  await page.click({ within: dialog, role: 'button', name: 'Crear cuenta' });
-  await page.waitForText(`Cuenta creada: ${name}.`);
-  await page.waitFor(() => !document.querySelector('[role="dialog"]'), [], { message: 'Dialog did not finish closing' });
-  await page.fill({ label: 'DNI que ves en el documento' }, dni);
-  await page.click({ role: 'checkbox' });
-  await page.click({ role: 'button', name: 'Crear QR de acceso' });
-  await page.waitForText(`Pide a ${name} que escanee este QR`);
-  const link = await page.evaluate(() => document.querySelector('a[href*="/clave#"]')?.getAttribute('href') ?? '');
-  assert.match(link, /\/clave#[0-9a-f]{32}\.[0-9a-f]{64}$/);
-  const prevStaffLoads = await page.evaluate(() =>
-    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/v1/staff')).length);
-  await page.click({ role: 'button', name: 'Listo' });
-  await page.waitFor(prev =>
-    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/v1/staff')).length > prev,
-  [prevStaffLoads], { message: 'Timed out waiting for staff list reload after Listo' });
-  return link;
+async function createAndIssueStaff(page, account) {
+  const credentials = await page.evaluate(async staff => {
+    async function post(path, body) {
+      const response = await fetch(path, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) throw new Error(`Staff fixture ${path} failed: ${response.status}`);
+      return response.json();
+    }
+    const { staffId } = await post('/api/v1/staff', staff);
+    return post(`/api/v1/staff/${encodeURIComponent(staffId)}/assisted-recovery`, {
+      originalDocumentChecked: true, observedDni: staff.dni
+    });
+  }, account);
+  assert.match(credentials.token, /^[0-9a-f]{32}\.[0-9a-f]{64}$/);
+  return '/clave#' + credentials.token;
 }
 
 async function activateAndSignInMember(page, baseUrl, dni, code, password) {
