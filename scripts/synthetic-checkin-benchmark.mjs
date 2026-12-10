@@ -23,10 +23,16 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
     const bundle = await build({ stdin: { contents: `
       import { createStaffIdentityApp } from './apps/api/src/index.ts';
       const phases = new Map([${warmTime}, ${measuredTime}].map(now => [String(now), createStaffIdentityApp({ now: () => now })]));
-      export default { fetch(request, env, ctx) {
+      export default { async fetch(request, env, ctx) {
         const app = phases.get(request.headers.get('x-benchmark-time'));
         if (!app) return new Response(null, { status: 400 });
-        return app.fetch(request, { ...env, QR_SIGNING_KEY_HEX: '${'ab'.repeat(32)}' }, ctx);
+        const started = performance.now();
+        const response = await app.fetch(request, { ...env, QR_SIGNING_KEY_HEX: '${'ab'.repeat(32)}' }, ctx);
+        const body = await response.arrayBuffer();
+        const duration = performance.now() - started;
+        const headers = new Headers(response.headers);
+        headers.set('Server-Timing', 'checkin;dur=' + duration);
+        return new Response(body, { status: response.status, headers });
       } };
     `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', write: false });
     const stats = samples => {
@@ -83,16 +89,19 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
           const bytes = new Uint8Array(await response.arrayBuffer());
           statuses[`${phase}:${response.status}`] = (statuses[`${phase}:${response.status}`] || 0) + 1;
           assert(response.status === expected, `${phase}: unexpected status ${response.status}`);
-          return phase === 'photo' ? bytes : JSON.parse(new TextDecoder().decode(bytes));
+          const timing = /^checkin;dur=(\d+(?:\.\d+)?)$/.exec(response.headers.get('server-timing') ?? '');
+          assert(timing, `Missing Worker timing for ${phase}`);
+          return { data: phase === 'photo' ? bytes : JSON.parse(new TextDecoder().decode(bytes)), serverMs: Number(timing[1]) };
         }
         let active = 0;
         let peak = 0;
         const samples = { qr: [], dni: [] };
+        const serverSamples = { qr: [], dni: [] };
         async function issueTokens(population, time) {
           const tokens = new Map();
           for (const member of population) {
             if (member.method !== 'qr') continue;
-            const { token } = await request('/me/entry-qr', member.token, time, undefined, 'issue', 201);
+            const { data: { token } } = await request('/me/entry-qr', member.token, time, undefined, 'issue', 201);
             assert(typeof token === 'string', 'Missing QR token');
             tokens.set(member.id, token);
           }
@@ -106,20 +115,25 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
             const token = tokens.get(m.id);
             if (m.method === 'qr') assert(token, 'Missing pre-issued QR token');
             const start = performance.now();
-            const check = await request(m.method === 'qr' ? '/entry/qr-scans' : '/entry/dni-lookups',
+            const { data: check, serverMs: lookupMs } = await request(m.method === 'qr' ? '/entry/qr-scans' : '/entry/dni-lookups',
               s.token, time, m.method === 'qr' ? { token } : { dni: m.dni }, m.method, 200);
             assert(check.name === m.name && check.method === m.method && typeof check.checkId === 'string',
               'Check identity or method mismatch');
+            let photoMs = 0;
             if (m.method === 'qr') {
-              const photo = await request(`/entry/checks/${check.checkId}/photo`, s.token, time, undefined, 'photo', 200);
+              const { data: photo, serverMs } = await request(`/entry/checks/${check.checkId}/photo`, s.token, time, undefined, 'photo', 200);
+              photoMs = serverMs;
               assert(photo.length === m.bytes.length && photo.every((b, i) => b === m.bytes[i]), 'Photo mismatch');
             }
-            const result = await request(`/entry/checks/${check.checkId}/confirmation`, s.token, time,
+            const { data: result, serverMs: confirmationMs } = await request(`/entry/checks/${check.checkId}/confirmation`, s.token, time,
               { physicalIdentityConfirmed: true }, 'confirm', 201);
             const elapsed = performance.now() - start;
             assert(result.method === m.method && result.localDate === (measured ? '2027-01-18' : '2027-01-17') &&
               typeof result.attendanceId === 'string', 'Confirmation mismatch');
-            if (measured) samples[m.method].push(elapsed);
+            if (measured) {
+              samples[m.method].push(elapsed);
+              serverSamples[m.method].push(lookupMs + photoMs + confirmationMs);
+            }
             return { member: m.id, staff: s.id, method: m.method, attendanceId: result.attendanceId };
           } finally { active--; }
         }
@@ -158,13 +172,16 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
         assert(samples.qr.length === count / 2 && samples.dni.length === count / 2, 'Method split mismatch');
         return { count, errors: 0, statuses, peak, warmup: warmCount, attendanceVerified: true,
           flow: stats([...samples.qr, ...samples.dni]), methods: { qr: stats(samples.qr), dni: stats(samples.dni) },
+          serverFlow: stats([...serverSamples.qr, ...serverSamples.dni]),
+          serverMethods: { qr: stats(serverSamples.qr), dni: stats(serverSamples.dni) },
           throughputPerSecond: count / (duration / 1000), durationMs: duration };
       } finally { await runtime.dispose(); }
     }
     const runs = [];
     for (let i = 0; i < (count === 10 ? 1 : 3); i++) runs.push(await run());
-    console.log(JSON.stringify({ scope: 'Node elapsed local simulator request-response; not server-only or B72/cloud compliance',
+    console.log(JSON.stringify({ scope: 'Synthetic local simulator with separate Node and Worker elapsed timings',
       units: 'milliseconds; nearest-rank percentiles',
+      serverTimingScope: 'Sum of local Worker elapsed time through response body completion for lookup, optional photo and confirmation; excludes browser, network, operator time, QR issuance and warm-up; no cloud performance claim',
       throughputDenominator: 'elapsed wall time for all measured desk lanes; excludes QR issuance and warm-up',
       environment: { node: process.version, platform: platform(), architecture: arch(), osRelease: release(),
         cpuCount: cpus().length, miniflareCompatibilityDate: '2026-12-04', freshIndependentRuntimes: runs.length }, runs }));

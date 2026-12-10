@@ -37,4 +37,9 @@ test('smoke completes real bounded QR and DNI flows', () => {
   assert.match(report.throughputDenominator, /excludes QR issuance and warm-up/);
   assert.ok(measured.methods.qr.p95 >= 0);
   assert.ok(measured.methods.dni.p95 >= 0);
+  assert.equal(measured.serverFlow.count, measured.count);
+  assert.ok(measured.serverFlow.p95 > 0);
+  assert.equal(measured.serverMethods.qr.count, 5);
+  assert.equal(measured.serverMethods.dni.count, 5);
+  assert.match(report.serverTimingScope, /excludes browser, network/);
 });
