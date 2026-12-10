@@ -227,6 +227,11 @@ export async function launchBrowser() {
         async addInitScript(source) {
           await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
         },
+        async goOffline() {
+          await cdp.send('Network.emulateNetworkConditions', {
+            offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0
+          });
+        },
         async goto(url) {
           const loaded = new Promise(resolve => {
             const off = cdp.on('Page.loadEventFired', () => { off(); resolve(); });
@@ -274,9 +279,9 @@ export async function launchBrowser() {
             const r = el.getBoundingClientRect();
             return { x: r.left + r.width / 2, y: r.top + r.height / 2, tag: el.tagName };
           `), [encoded, mustBeEnabled, browserLocateSource], { timeout, message: `Element not ready: ${JSON.stringify(encoded)}` });
-          return page.evaluate(new Function('spec', 'src', `
+          return await page.evaluate(new Function('spec', 'src', `
+            const locate = eval('(' + src + ')');
             return new Promise(resolve => requestAnimationFrame(() => {
-              const locate = eval('(' + src + ')');
               const el = locate(spec);
               if (!el) return resolve(null);
               el.scrollIntoView({ block: 'center', inline: 'center' });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
@@ -44,6 +44,11 @@ function cameraStubScript() {
       ctx.imageSmoothingEnabled = false;
       let currentSrc = '';
       let cachedImg = null;
+      let pendingUrl = null;
+      const releaseImageUrl = () => {
+        if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+        pendingUrl = null;
+      };
       const normalizeSvg = markup => {
         let out = markup;
         if (!/\\bxmlns=/.test(out)) out = out.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
@@ -56,9 +61,19 @@ function cameraStubScript() {
         if (window.__qrSvgMarkup) {
           if (window.__qrSvgMarkup !== currentSrc) {
             currentSrc = window.__qrSvgMarkup;
+            releaseImageUrl();
+            cachedImg = null;
             const img = new Image();
-            img.onload = () => { cachedImg = img; ctx.drawImage(img, 40, 40, 320, 320); };
-            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(normalizeSvg(currentSrc));
+            const url = URL.createObjectURL(new Blob([normalizeSvg(currentSrc)], { type: 'image/svg+xml' }));
+            pendingUrl = url;
+            img.onload = () => {
+              if (pendingUrl !== url) return;
+              releaseImageUrl();
+              cachedImg = img;
+              ctx.drawImage(img, 40, 40, 320, 320);
+            };
+            img.onerror = () => { if (pendingUrl === url) releaseImageUrl(); };
+            img.src = url;
           } else if (cachedImg) {
             ctx.drawImage(cachedImg, 40, 40, 320, 320);
           }
@@ -69,7 +84,7 @@ function cameraStubScript() {
       const stream = canvas.captureStream(15);
       for (const track of stream.getTracks()) {
         const stop = track.stop.bind(track);
-        track.stop = () => { clearInterval(timer); stop(); };
+        track.stop = () => { clearInterval(timer); releaseImageUrl(); stop(); };
       }
       return stream;
     };
@@ -476,6 +491,49 @@ async function runFullE2e(t, viewport) {
     assert.deepEqual(page.errors, [], `Unexpected browser errors on ${viewport.name}: ${page.errors.join(' | ')}`);
   }
 }
+
+test('built member PWA serves its security headers when present and reloads offline', { timeout: 60000 }, async t => {
+  const stack = await startE2eStack(webOutDir, adminSeed);
+  t.after(() => stack.stop());
+
+  if (existsSync(join(webOutDir, '_headers'))) {
+    for (const path of ['/', '/socios', '/sw.js']) {
+      const response = await fetch(stack.webUrl + path);
+      const headers = response.headers;
+      await response.text();
+      assert.equal(response.status, 200, path);
+      assert.match(headers.get('content-security-policy') ?? '', /(?:^|;\s*)img-src 'self' blob:(?:;|$)/, path);
+      assert.equal(headers.get('strict-transport-security'), 'max-age=31536000', path);
+      assert.equal(headers.get('x-content-type-options'), 'nosniff', path);
+      assert.equal(headers.get('x-frame-options'), 'DENY', path);
+      assert.equal(headers.get('referrer-policy'), 'no-referrer', path);
+      assert.equal(headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()', path);
+    }
+  } else {
+    t.diagnostic('Static header assertions require a build containing _headers.');
+  }
+
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const memberUrl = stack.webUrl + '/socios';
+  await page.goto(memberUrl);
+  await page.waitForText('Inicia sesión');
+  await page.waitFor(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
+  await page.goto(memberUrl);
+  await page.waitFor(() => Boolean(navigator.serviceWorker.controller));
+
+  await page.goOffline();
+  await page.goto(memberUrl);
+  await page.waitForText('Sin conexión.');
+  await page.waitForText('Inicia sesión');
+  assert.deepEqual(await page.evaluate(() => ({
+    online: navigator.onLine,
+    servedByWorker: performance.getEntriesByType('navigation')[0].workerStart > 0,
+    signInDisabled: [...document.querySelectorAll('button')].some(button =>
+      button.textContent.trim() === 'Iniciar sesión' && button.disabled)
+  })), { online: false, servedByWorker: true, signInDisabled: true });
+});
 
 test('browser E2E on synthetic D1 at mobile viewport (390x844)', { timeout: 120000 }, async t => {
   await runFullE2e(t, { name: 'mobile', width: 390, height: 844, mobile: true });

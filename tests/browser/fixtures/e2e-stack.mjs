@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
-const require = createRequire(new URL('../../apps/web/package.json', import.meta.url));
+const require = createRequire(new URL('../../../apps/web/package.json', import.meta.url));
 const { build: viteBuild } = require('vite');
 
 const mimeTypes = {
@@ -24,6 +24,21 @@ const mimeTypes = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.json': 'application/json; charset=utf-8'
 };
+
+function readStaticHeaders(outDir) {
+  const file = join(outDir, '_headers');
+  if (!existsSync(file)) return {};
+
+  const [pattern, ...lines] = readFileSync(file, 'utf8').split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('#'));
+  assert.equal(pattern, '/*', 'The browser fixture supports one catch-all _headers rule');
+  return Object.fromEntries(lines.map(line => {
+    const pair = /^([\w-]+):\s*(.+)$/.exec(line);
+    assert.ok(pair, `Unsupported line in built _headers: ${line}`);
+    return [pair[1].toLowerCase(), pair[2]];
+  }));
+}
 
 function crc32(buf) {
   let crc = 0xffffffff;
@@ -89,6 +104,7 @@ function runOperator(stateDir, command, input = '') {
 
 /** Starts an isolated Miniflare D1/R2 API + static/proxy web server on ephemeral ports. */
 export async function startE2eStack(webOutDir, adminAccount) {
+  const staticHeaders = readStaticHeaders(webOutDir);
   const stateDir = mkdtempSync(join(tmpdir(), 'gym-e2e-d1-'));
   let apiChild, apiExited = false, httpServer;
   const cleanupFiles = () => rmSync(stateDir, { recursive: true, force: true });
@@ -141,11 +157,11 @@ export async function startE2eStack(webOutDir, adminAccount) {
       const candidate = resolve(webOutDir, relative);
       const safeInside = candidate === webOutDir || candidate.startsWith(webOutDir + (webOutDir.endsWith('\\') || webOutDir.endsWith('/') ? '' : process.platform === 'win32' ? '\\' : '/'));
       if (safeInside && existsSync(candidate) && statSync(candidate).isFile()) {
-        res.writeHead(200, { 'Content-Type': mimeTypes[extname(candidate)] ?? 'application/octet-stream' });
+        res.writeHead(200, { 'content-type': mimeTypes[extname(candidate)] ?? 'application/octet-stream', ...staticHeaders });
         res.end(readFileSync(candidate));
         return;
       }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...staticHeaders });
       res.end(indexHtml);
     });
 
