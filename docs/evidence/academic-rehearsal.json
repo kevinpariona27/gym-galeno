@@ -1,0 +1,16 @@
+{
+  "environment": "Local Wrangler Pages Functions to local Worker via GYM_API, isolated synthetic D1 and R2",
+  "prices": {
+    "initialCentimos": [700, 3000, 7000, 18900, 67200],
+    "changedCentimos": [700, 3000, 8250, 22275, 79200],
+    "originalSaleCentimos": 7000,
+    "newSaleCentimos": 8250,
+    "readOnlyBrowserRehearsalD1MonthlyCentimos": 8250,
+    "deniedWritesLeftCatalogUnchanged": true,
+    "restoredCentimos": [700, 3000, 7000, 18900, 67200]
+  },
+  "entry": { "imageBytes": 68, "initiatingStaffReceivedPhoto": true, "otherActorsDenied": true, "firstEntry": 201, "secondEntry": 409 },
+  "operations": { "workout": "completed", "sets": 1, "cashCountedCentimos": 8250, "cashExpectedCentimos": 8250, "cashDifferenceCentimos": 0 },
+  "sessions": { "issuedCookieForwarded": true, "clearedCookieForwarded": true, "sessionRevoked": true },
+  "limits": { "remoteReleaseVerified": false, "physicalCameraVerified": false, "hostedCpuRemeasured": false }
+}

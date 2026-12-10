@@ -1,5 +1,21 @@
 # Cloudflare demo
 
+## Academic topology rehearsal (2026-12-09)
+
+The [local rehearsal](academic-demo-rehearsal.md) verified Pages Functions forwarding to a separate Worker with synthetic D1 and private R2. The free hosted release still requires authorization, an account allowance check, a deployed CPU measurement and a physical phone rehearsal. The existing Worker-hosted demo remains reachable. [Routing decision](adr/0001-same-origin-pages-gateway.md) · [Authentication decision](adr/0002-measure-authentication-before-free-cloud-release.md)
+
+## Editorial home update (2026-12-08)
+
+The user authorized this release with "lo autorizo". The home now shows the approved heavier headings and prices, the pill-shaped **Ver planes** action and the carmine footer links. The release reused the existing demo D1 binding and applied no migrations.
+
+The live catalog returned the same five prices and the staff endpoint returned 401 without a session. A first browser load immediately after deployment received HTML for the entry script. The same asset subsequently returned JavaScript and the public home rendered all five plans in the browser.
+
+## Public home update (2026-12-08)
+
+The user authorized updating the existing demo Worker with "publicala". The root URL now opens the public home and **Soy socio** points to `/socios`. Public links to `/inicio` still work. This release kept the existing D1 database binding and applied no migrations. The API source and schema matched the initial deployment.
+
+The deployed root showed the benefits and five D1 plan prices in Chromium. The `/socios` route served the app and its sign-in bundle, the manifest starts at `/socios`, the staff API returned 401 without a session, and an unknown API route returned 404.
+
 ## Deployed demo (2026-12-08)
 
 The user authorized this free-plan demo with "Sí, publicala". It runs at <https://gym-galeno-demo.kevin-pariona-27.workers.dev>, built from `0f2c1e7`, with Worker and D1 database `gym-galeno-demo` and synthetic people only. No existing resource was changed. Later deployments need their own authorization.
