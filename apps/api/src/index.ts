@@ -21,6 +21,7 @@ import { registerWorkoutHistory } from './workout-history.js';
 import { registerStaffDashboards } from './staff-dashboards.js';
 import { registerFrontDesk } from './front-desk.js';
 import { notDeactivated, registerStaffDeactivation } from './staff-deactivation.js';
+import { apiResponseHeaders } from './response-headers.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
 type Actor = { id: string; name: string; role: string; password_salt: string; password_hash: string; must_change_password: number; sessionHash: string };
@@ -40,7 +41,10 @@ export function createStaffIdentityApp({ now: clock = Date.now, afterStaffLoginV
   sendLocalMail?: SendLocalMail;
 } = {}) {
 const app = new Hono<AppEnv>();
-app.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
+app.use('*', async (c, next) => {
+  await next();
+  for (const [name, value] of Object.entries(apiResponseHeaders)) c.header(name, value);
+});
 app.onError((_error, c) => c.json(failure('internal_error', 'Request failed.'), 500));
 
 // Reject ambiguous or non-canonical cookies rather than picking a duplicate.

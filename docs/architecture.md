@@ -2,6 +2,10 @@
 
 The application runs locally on synthetic data. The public demo uses Worker Static Assets and D1. The academic target adds Pages and private R2, and the local Pages-to-Worker rehearsal is complete. Business rules in [requirements](requirements.md) govern all environments. [Demo status](cloudflare-demo.md) · [Rehearsal](academic-demo-rehearsal.md)
 
+## Architecture views
+
+Read the [C4 context, container and component views](architecture-views.md) for users, runtime and trust boundaries, environment differences, and a source/contract review map. They distinguish the hosted synthetic demo from the locally rehearsed academic target and add no permissions or deployment authority.
+
 ## Components
 
 ```text
