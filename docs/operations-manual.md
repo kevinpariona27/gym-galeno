@@ -13,6 +13,23 @@ Money on screen is in soles; API money is integer céntimos. Business dates foll
 
 ## Reception: run a shift
 
+### Opening and closing checklist
+
+For Reception on a supervised synthetic shift. Use the [shift procedures](#shift-procedures) for details and the [incident guide](#respond-to-incidents) if a step cannot be confirmed.
+
+**Opening**
+
+- [ ] Sign in with your own Reception account and confirm the staff name and role. Check that the app is online before recording payments or confirming entries.
+- [ ] Count the opening cash float and follow **Open** below. Confirm that today's shared cash session is open before collecting payments.
+
+**Closing**
+
+- [ ] Review pending entry confirmations and uncertain payments. Follow the [incident guide](#respond-to-incidents) if the outcome is unclear; do not treat a scan as attendance or an unconfirmed payment as collected.
+- [ ] Follow **Close** below for the blind cash close. Preserve the submitted count if a justification is requested or the response is lost.
+- [ ] After confirming the close, [sign out on the shared workstation](#shared-devices-end-the-presented-session) and wait for **Cerraste sesión.** before handing it over.
+
+### Shift procedures
+
 | Step | Action | Confirm before continuing |
 | --- | --- | --- |
 | Open | Sign in at `/staff`; in `/reception`, expand **Caja del día: abrir o cerrar**. Count the opening cash and use **Abrir caja**. | The app confirms that today's shared cash session is open. Do not create separate drawers for each cashier. |
