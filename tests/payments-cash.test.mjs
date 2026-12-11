@@ -247,6 +247,33 @@ test('payment ID retries with a changed payload conflict without a second effect
     snapshot(date, adminId, adminId, adminId, 6000, 6000));
 });
 
+test('a recorded payment ID cannot collect against a different membership', async t => {
+  const { request, admin, adminId, sale } = await fixture(t);
+  const first = await sale();
+  const second = await sale(admin, '00011333');
+  const post = postWith(request, admin);
+  const balance = async memberId => {
+    const response = await request(`/members/${memberId}/balance`, 'GET', undefined, admin);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const firstBefore = await balance(first.memberId);
+  const secondBefore = await balance(second.memberId);
+  await expectJson(await post('/cash-sessions', { openingFloatCentimos: 5000 }), 201,
+    { date, openedBy: adminId });
+
+  const payment = cash(1000);
+  await expectJson(await post(`/memberships/${first.id}/payments`, payment), 201,
+    { paymentId: payment.paymentId });
+  await expectJson(await post(`/memberships/${second.id}/payments`, payment), 409, conflict);
+
+  assert.deepEqual(await balance(second.memberId), secondBefore);
+  assert.deepEqual(await balance(first.memberId), { ...firstBefore, outstandingCentimos: 6000,
+    memberships: [{ ...firstBefore.memberships[0], paidCentimos: 1000, balanceCentimos: 6000 }] });
+  await expectJson(await post(close, { countedCentimos: 6000 }), 200,
+    snapshot(date, adminId, adminId, adminId, 6000, 6000));
+});
+
 test('digital reference uniqueness is enforced while another membership still has debt', async t => {
   const { request, admin, adminId, sale } = await fixture(t);
   const first = await sale();
