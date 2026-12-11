@@ -258,6 +258,18 @@ export default function MemberApp() {
           <p className="text-sm text-muted-foreground">Para empezar necesitas haber registrado hoy tu ingreso y tener tu plan al día.</p>
         </Panel>
 
+        <Panel>
+          <h2 className="text-3xl">Descanso entre series</h2>
+          <output aria-live="off" className="font-display text-7xl leading-none font-semibold tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output>
+          <span role="status" className="sr-only">{timerNotice}</span>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Segundos" className="w-full sm:w-28"><Input type="number" min="1" max="3600" value={seconds} onChange={e => setSeconds(Number(e.target.value))} /></Field>
+            <Button variant="outline" className="max-sm:flex-1 max-sm:px-4" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => { setTimerEnd(Date.now() + seconds * 1000); setTimerNotice(`Descanso de ${seconds} segundos iniciado.`); }}>Empezar descanso</Button>
+            <Button variant="ghost" className="max-sm:px-4" onClick={() => { setTimerEnd(null); setRemaining(0); setTimerNotice('Descanso reiniciado.'); }}>Reiniciar</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">No alarga el tiempo límite del entrenamiento.</p>
+        </Panel>
+
         {workout && <Panel aria-labelledby="workout-title" role="region">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -276,18 +288,6 @@ export default function MemberApp() {
           </div>
           {workout.status === 'running' && <p className="text-sm text-muted-foreground">Guarda las series antes de terminar. Lo que no guardes se pierde.</p>}
         </Panel>}
-
-        <Panel>
-          <h2 className="text-3xl">Descanso entre series</h2>
-          <output aria-live="off" className="font-display text-7xl leading-none font-semibold tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output>
-          <span role="status" className="sr-only">{timerNotice}</span>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Segundos" className="w-full sm:w-28"><Input type="number" min="1" max="3600" value={seconds} onChange={e => setSeconds(Number(e.target.value))} /></Field>
-            <Button variant="outline" className="max-sm:flex-1 max-sm:px-4" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => { setTimerEnd(Date.now() + seconds * 1000); setTimerNotice(`Descanso de ${seconds} segundos iniciado.`); }}>Empezar descanso</Button>
-            <Button variant="ghost" className="max-sm:px-4" onClick={() => { setTimerEnd(null); setRemaining(0); setTimerNotice('Descanso reiniciado.'); }}>Reiniciar</Button>
-          </div>
-          <p className="text-sm text-muted-foreground">No alarga el tiempo límite del entrenamiento.</p>
-        </Panel>
 
         {!offline && <PersonalRecords key={`${sessionId}:${member}:${savedSetsVersion}`} onSignedOut={endSession} />}
 
