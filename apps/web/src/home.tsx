@@ -37,7 +37,7 @@ function Bar() {
         <Button asChild variant="outline"><a href="/socios">Soy socio</a></Button>
       </nav>
       <Sheet>
-        <SheetTrigger asChild><Button ref={menu} variant="ghost" size="icon" className="-mr-2.5 md:hidden" aria-label="Abrir el menú"><MenuIcon /></Button></SheetTrigger>
+        <SheetTrigger asChild><Button ref={menu} variant="ghost" size="icon" className="-mr-2.5 md:hidden" aria-label="Abrir el menú"><MenuIcon aria-hidden="true" /></Button></SheetTrigger>
         {/* A plain focus() would scroll the page away from the section just chosen. */}
         <SheetContent onCloseAutoFocus={event => { event.preventDefault(); menu.current?.focus({ preventScroll: true }); }}>
           <SheetHeader className="p-5">
@@ -106,7 +106,7 @@ export function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; f
 
 export function Gym() {
   return <section id="gym" aria-labelledby="gym-titulo" className="overflow-hidden bg-sand py-20 md:py-28">
-    <Carousel opts={{ align: 'start' }} aria-labelledby="gym-titulo" className={wrap}>
+    <Carousel opts={{ align: 'start' }} aria-label="Fotos del gimnasio" className={wrap}>
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h2 id="gym-titulo" className={title}>Conoce el gym</h2>
@@ -150,8 +150,9 @@ export default function Home() {
   useEffect(() => { document.title = 'Gym Galeno, en Ayacucho'; load(); }, []);
 
   return <>
+    <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
     <Bar />
-    <main>
+    <main id="contenido-principal" tabIndex={-1}>
       <Hero daily={plans?.find(plan => plan.code === 'daily')} />
       <Plans plans={plans} failed={failed} retry={load} />
       <Gym />

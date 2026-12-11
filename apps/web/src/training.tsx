@@ -29,12 +29,15 @@ export function SetsEditor({ exercises, sets, disabled, locked, onChange }: {
     {exercises.map(ex => <div key={ex.exerciseId} className="grid gap-4 border-t pt-5">
       <div className="flex items-center justify-between gap-4">
         <h3 className="min-w-0 text-2xl wrap-anywhere">{ex.name}</h3>
-        <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange([...sets, firstSet(ex)])}>Agregar serie</Button>
+        <Button type="button" variant="outline" aria-label={`Agregar serie a ${ex.name}`} disabled={disabled} onClick={() => onChange([...sets, firstSet(ex)])}>Agregar serie</Button>
       </div>
-      {sets.map((set, index) => set.exerciseId !== ex.exerciseId ? null : <div key={index} className="border-t border-divider pt-3">
+      {sets.map((set, index) => {
+        if (set.exerciseId !== ex.exerciseId) return null;
+        const number = sets.slice(0, index + 1).filter(item => item.exerciseId === ex.exerciseId).length;
+        return <div key={index} role="group" aria-label={`Serie ${number} de ${ex.name}`} className="border-t border-divider pt-3">
         <div className="flex items-center justify-between">
-          <strong>Serie {sets.slice(0, index + 1).filter(item => item.exerciseId === ex.exerciseId).length}</strong>
-          <Button type="button" variant="link" className="px-0 underline" aria-label={`Quitar serie ${sets.slice(0, index + 1).filter(item => item.exerciseId === ex.exerciseId).length} de ${ex.name}`} disabled={disabled} onClick={() => onChange(sets.filter((_, i) => i !== index))}>Quitar</Button>
+          <strong>Serie {number}</strong>
+          <Button type="button" variant="link" className="px-0 underline" aria-label={`Quitar serie ${number} de ${ex.name}`} disabled={disabled} onClick={() => onChange(sets.filter((_, i) => i !== index))}>Quitar</Button>
         </div>
         <div className="grid grid-cols-2 gap-4">
           {set.type === 'weight_repetitions' && <Field label="Peso (kg)"><Input type="number" min="0" max="10000" step="any" inputMode="decimal" disabled={locked}
@@ -42,7 +45,8 @@ export function SetsEditor({ exercises, sets, disabled, locked, onChange }: {
           {set.type !== 'duration' ? <Field label="Repeticiones"><Input type="number" min="1" max="100000" step="1" disabled={locked} value={shown(set.repetitions)} onChange={e => update(index, 'repetitions', e.target.value)} /></Field>
             : <Field label="Segundos"><Input type="number" min="1" max="86400" step="1" disabled={locked} value={shown(set.durationSeconds)} onChange={e => update(index, 'durationSeconds', e.target.value)} /></Field>}
         </div>
-      </div>)}
+      </div>;
+      })}
     </div>)}
     {!validSets(sets) && <Notice kind="destructive">Revisa las series: el peso va en kilos, como 2.5, con hasta 3 decimales. Las repeticiones y los segundos son números enteros desde 1.</Notice>}
   </>;

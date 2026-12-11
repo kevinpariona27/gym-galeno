@@ -27,7 +27,7 @@ function Metrics({ items }: { items: Figure[] }) {
       <dd className="font-display text-4xl leading-none font-semibold wrap-anywhere tabular-nums md:text-5xl">{value}</dd></div>)}</dl>;
 }
 
-export default function StaffDashboard({ role, onSignedOut }: { role: Role; onSignedOut: () => void }) {
+export default function StaffDashboard({ role, embedded = false, onSignedOut }: { role: Role; embedded?: boolean; onSignedOut: () => void }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [result, setResult] = useState<Result | null>(null);
@@ -66,7 +66,7 @@ export default function StaffDashboard({ role, onSignedOut }: { role: Role; onSi
   return <>
     <section>
       <div className="mb-3">
-        <h1 className="text-5xl md:text-6xl">Así va el gym</h1>
+        {embedded ? <h2 className="text-4xl md:text-5xl">Así va el gym</h2> : <h1 className="text-5xl md:text-6xl">Así va el gym</h1>}
         <p className="mt-3 text-lg text-muted-foreground">Ingresos, entrenamientos, ventas y cobros.</p>
       </div>
       {offline && <Notice kind="warning">Sin conexión. No se pueden ver las cifras.</Notice>}

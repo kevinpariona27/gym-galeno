@@ -204,7 +204,7 @@ export default function Admin({ currentStaffId, onSignedOut }: { currentStaffId:
     <Tabs.Root defaultValue="prices" activationMode="manual" className="grid gap-5">
       <Tabs.List aria-label="Administración" className="flex flex-wrap gap-2">
         {[['prices', 'Planes y precios'], ['promotions', 'Promociones'], ['staff', 'Personal']].map(([value, label]) =>
-          <Button key={value} asChild variant="ghost" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+          <Button key={value} asChild variant="ghost" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:hover:bg-primary/85 data-[state=active]:hover:text-primary-foreground">
             <Tabs.Trigger value={value}>{label}</Tabs.Trigger>
           </Button>)}
       </Tabs.List>

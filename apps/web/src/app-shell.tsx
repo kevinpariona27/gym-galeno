@@ -20,8 +20,8 @@ export default function AppShell() {
       {path === '/resumen' && <Dashboard role="admin" onSignedOut={onSignedOut} />}
       {path === '/reception' && <Reception admin={role === 'Admin'} onSignedOut={onSignedOut} />}
       {path === '/trainer' && <Trainer onSignedOut={onSignedOut} />}
-      {role !== 'Admin' && <details><summary>Mi panel</summary>
-        <Dashboard role={role === 'Trainer' ? 'trainer' : 'reception'} onSignedOut={onSignedOut} />
+      {role !== 'Admin' && <details><summary className="inline-flex min-h-10 cursor-pointer items-center rounded-md px-2 py-2 font-medium underline underline-offset-4">Mi panel</summary>
+        <Dashboard role={role === 'Trainer' ? 'trainer' : 'reception'} embedded onSignedOut={onSignedOut} />
       </details>}
     </Suspense>;
   }}</StaffPage>;

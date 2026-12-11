@@ -37,6 +37,7 @@ export default function Reception({ admin, onSignedOut }: { admin: boolean; onSi
     });
   };
   return <>
+    {!scanning && !member && <h1 className="sr-only">Recepción</h1>}
     {/* The DNI is the one loud element: every task at the desk starts here. */}
     <form className="rounded-lg bg-sand p-5 md:p-6" onSubmit={find}>
       <label htmlFor="rx-dni" className="font-medium">DNI del socio</label>
