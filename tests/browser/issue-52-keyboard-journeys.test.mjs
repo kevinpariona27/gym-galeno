@@ -87,13 +87,7 @@ async function setupWorkout(webUrl, adminApi, today) {
   const sale = await adminApi('POST', `/members/${id}/memberships`, {
     plan: 'monthly', startDate: today, paymentDeadline: today
   });
-  await adminApi('POST', `/memberships/${sale.id}/payments`, {
-    paymentId: crypto.randomUUID(), amountCentimos: 7000, method: 'cash'
-  });
-  const { checkId } = await adminApi('POST', '/entry/dni-lookups', { dni: member.dni });
-  await adminApi('POST', `/entry/checks/${checkId}/confirmation`, { physicalIdentityConfirmed: true });
-  const { code } = await adminApi('POST', `/members/${id}/activation`, { originalDocumentChecked: true });
-  await apiClient(webUrl)('POST', '/activation', { dni: member.dni, code, password: member.password });
+  return { memberId: id, saleId: sale.id };
 }
 
 test('local keyboard journeys for token recovery, Reception and member workouts', { timeout: 90_000 }, async t => {
@@ -116,7 +110,7 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
     timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(new Date());
 
-  await t.test('a token recipient signs in and opens and closes Reception cash by keyboard', async t => {
+  await t.test('a token recipient signs in, opens cash, records a payment and closes cash by keyboard', async t => {
     const page = await openCdpBrowser(t);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await page.goto(`${webUrl}/clave#${token}`);
@@ -163,12 +157,36 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
 
     await tabTo(page, 'Caja del día: abrir o cerrar');
     await page.pressKey('Enter');
-    await setupWorkout(webUrl, adminApi, today);
+    const { memberId, saleId } = await setupWorkout(webUrl, adminApi, today);
     await tabTo(page, 'DNI del socio');
     await enterText(page, member.dni);
     await tabTo(page, 'Buscar socio', 1);
     await page.pressKey('Enter');
     await page.waitFor(name => document.querySelector('main h1')?.innerText === name, [member.name], 'DNI lookup result');
+    await page.waitFor(() => [...document.querySelectorAll('label')].some(label =>
+      label.querySelector('span')?.innerText === 'Monto en soles' && label.querySelector('input')), [], 'cash payment form');
+    await tabTo(page, 'Monto en soles');
+    assert.equal(await page.evaluate(() => document.activeElement.value), '70.00');
+    const selectAll = { key: 'a', code: 'KeyA', modifiers: process.platform === 'darwin' ? 4 : 2,
+      windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65 };
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...selectAll });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...selectAll });
+    await enterText(page, '70');
+    assert.equal(await page.evaluate(() => document.activeElement.value), '70');
+    await tabTo(page, 'Cobrar S/ 70.00');
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.body.innerText.includes('Cobraste S/ 70.00. Medio de pago: Efectivo.') &&
+      document.body.innerText.includes('Este socio no debe nada.'), [], 'cash payment confirmation and refreshed balance');
+    const { payments } = await adminApi('GET', `/memberships/${saleId}/payments`);
+    assert.deepEqual(payments.map(({ amountCentimos, method, recordedBy, reversal }) =>
+      ({ amountCentimos, method, recordedBy, reversal })),
+    [{ amountCentimos: 7000, method: 'cash', recordedBy: staffId, reversal: null }]);
+
+    const { checkId } = await adminApi('POST', '/entry/dni-lookups', { dni: member.dni });
+    await adminApi('POST', `/entry/checks/${checkId}/confirmation`, { physicalIdentityConfirmed: true });
+    const { code } = await adminApi('POST', `/members/${memberId}/activation`, { originalDocumentChecked: true });
+    await apiClient(webUrl)('POST', '/activation', { dni: member.dni, code, password: member.password });
+
     await tabTo(page, 'Caja del día: abrir o cerrar');
     await page.pressKey('Enter');
     await tabTo(page, 'Efectivo contado, en soles');
