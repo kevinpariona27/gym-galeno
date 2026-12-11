@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppBar, Field, Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,16 +12,18 @@ export default function StaffAccess() {
   const [password, setPassword] = useState('');
   const [repeated, setRepeated] = useState('');
   const [done, setDone] = useState(false);
+  const successHeading = useRef<HTMLHeadingElement>(null);
   const { busy, error, run } = useTask('newPassword');
   useEffect(() => {
     document.title = 'Crea tu contraseña | Gym Galeno';
     // Keep the key out of the address bar and the history of a shared computer.
     window.history.replaceState(null, '', window.location.pathname);
-    // A second link opened in this tab only changes the fragment: start over with its key.
-    const restart = () => window.location.reload();
+    // A recovery link can change only the fragment in this tab. Leave in-page anchors alone.
+    const restart = () => { if (accessToken(window.location.hash)) window.location.reload(); };
     window.addEventListener('hashchange', restart);
     return () => window.removeEventListener('hashchange', restart);
   }, []);
+  useEffect(() => { if (done) successHeading.current?.focus(); }, [done]);
   const different = repeated !== '' && repeated !== password;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -37,7 +39,7 @@ export default function StaffAccess() {
     <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
     <AppBar className="max-w-5xl" />
     <main id="contenido-principal" tabIndex={-1} className="mx-auto w-full max-w-md px-5 py-8">
-      {done ? <Panel><h1 className="text-4xl">Ya puedes entrar</h1>
+      {done ? <Panel><h1 ref={successHeading} tabIndex={-1} className="text-4xl">Ya puedes entrar</h1>
         <p role="status">Tu contraseña quedó guardada. Inicia sesión con tu correo.</p>
         <Button asChild size="lg"><a href="/staff">Iniciar sesión</a></Button></Panel>
         : !token ? <Panel><h1 className="text-4xl">Falta el enlace</h1>
