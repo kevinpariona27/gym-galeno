@@ -24,6 +24,7 @@ import { registerStaffDashboards } from './staff-dashboards.js';
 import { registerFrontDesk } from './front-desk.js';
 import { notDeactivated, registerStaffDeactivation } from './staff-deactivation.js';
 import { registerOwnSessions } from './own-sessions.js';
+import { accountMismatch, matchesExpectedAccount } from './expected-account.js';
 import { apiResponseHeaders } from './response-headers.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
@@ -72,11 +73,12 @@ app.use('/api/v1/staff', authenticate);
 app.use('/api/v1/staff/*', authenticate);
 
 app.patch('/api/v1/me/password', async c => {
+  const actor = c.get('actor');
+  if (!matchesExpectedAccount(c.req.header('X-Expected-Account'), 'staff', actor.id)) return c.json(accountMismatch, 409);
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(failure('invalid_request', 'Invalid request.'), 400); }
   const parsed = z.strictObject({ currentPassword: z.string().min(1), newPassword: z.string().refine(validNewPassword) }).safeParse(body);
   if (!parsed.success) return c.json(failure('invalid_request', 'Invalid request.'), 400);
-  const actor = c.get('actor');
   if (!(await verifyPassword(parsed.data.currentPassword, actor.password_salt, actor.password_hash))) return c.json(failure('invalid_credentials', 'Invalid credentials.'), 401);
   const password = await hashPassword(parsed.data.newPassword);
   const auditId = crypto.randomUUID();

@@ -223,6 +223,39 @@ test('A105 sign-out, password change and recovery keep their original session sc
   assert.equal((await list(admin)).json.sessions.length, 2);
 });
 
+test('A105 expected account checks the cookie owner before listing, revoking or changing a password', async t => {
+  const { legacy, call, login, list, revoke } = await setup(t);
+  for (const [kind, owner, wrongKind, wrongId] of [
+    ['staff', 'admin', 'member', 'trainer'], ['member', 'member', 'staff', 'other']
+  ]) {
+    const current = await login(owner);
+    const before = (await list(current)).json;
+    const otherSession = before.sessions.find(session => !session.current).id;
+    const expected = value => ({ 'X-Expected-Account': value });
+    const guardedList = headers => call('GET', '/me/sessions', current, undefined, headers);
+    const change = headers => call('PATCH', '/me/password', current, {
+      currentPassword: original, newPassword: replacement
+    }, headers);
+
+    assert.deepEqual((await guardedList(expected(`${kind}:${owner}`))).json, before);
+    for (const value of [`${wrongKind}:${owner}`, `${kind}:${wrongId}`, 'invalid']) {
+      const headers = expected(value);
+      for (const send of [() => guardedList(headers), () => revoke(otherSession, current, headers), () => change(headers)]) {
+        const denied = await send();
+        assert.deepEqual([denied.status, denied.json?.code], [409, 'account_mismatch'],
+          `Expected ${JSON.stringify(value)} with a ${kind}:${owner} session`);
+        assert.equal(denied.headers.get('cache-control'), 'no-store');
+        assert.equal(denied.headers.has('set-cookie'), false);
+      }
+    }
+    assert.deepEqual((await list(current)).json, before);
+    assert.equal((await list(legacy[owner])).status, 200);
+    await login(owner);
+  }
+  const anonymous = await call('GET', '/me/sessions', null, undefined, { 'X-Expected-Account': 'member:member' });
+  assert.equal(anonymous.status, 401);
+});
+
 test('A105 concurrent revocations cannot authorize a write from a revoked session', async t => {
   const { legacy, login, list, revoke } = await setup(t);
   const old = legacy.member;

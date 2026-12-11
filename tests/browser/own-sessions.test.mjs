@@ -22,8 +22,8 @@ test('A105 staff and members manage sessions and change a password from their ow
   const browser = await launchBrowser();
   t.after(() => browser.close());
 
-  const open = async (path, mobile = false) => {
-    const context = await browser.newContext();
+  const open = async (path, mobile = false, context = null) => {
+    context ??= await browser.newContext();
     const page = await context.newPage();
     await page.setViewport(mobile ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false });
     await page.goto(stack.webUrl + path);
@@ -104,4 +104,45 @@ test('A105 staff and members manage sessions and change a password from their ow
   await signIn(current, 'DNI', member.dni, nextPassword);
   await current.waitForLocator(accountButton);
   assert.equal(await staff.evaluate(async () => (await fetch('/api/v1/sessions/current')).status), 200);
+
+  const switched = 'Cambió la cuenta de este navegador. Inicia sesión otra vez.';
+  for (const action of ['list', 'revoke', 'password']) {
+    await t.test(`Mi cuenta rejects ${action} after another tab replaces the session cookie`, async () => {
+      const context = await browser.newContext();
+      const memberFirst = action !== 'revoke';
+      const stale = await open(memberFirst ? '/socios' : '/staff', false, context);
+      await signIn(stale, memberFirst ? 'DNI' : 'Correo', memberFirst ? member.dni : admin.email,
+        memberFirst ? nextPassword : password);
+      await stale.waitForLocator(accountButton);
+      if (action !== 'list') {
+        await stale.click(accountButton);
+        await stale.waitForText('Sesión actual');
+        if (action === 'revoke') await stale.click({ role: 'button', name: 'Cerrar esta sesión' });
+        else {
+          // Use the replacement account's valid current password to exercise the account guard.
+          await stale.fill({ label: 'Contraseña actual' }, password);
+          await stale.fill({ label: 'Contraseña nueva' }, 'synthetic-unwanted-password');
+        }
+      }
+
+      const replacement = await open(memberFirst ? '/staff' : '/socios', false, context);
+      await signIn(replacement, memberFirst ? 'Correo' : 'DNI', memberFirst ? admin.email : member.dni,
+        memberFirst ? password : nextPassword);
+      await replacement.waitForLocator(accountButton);
+      const listReplacementSessions = () => replacement.evaluate(async () => {
+        const res = await fetch('/api/v1/me/sessions');
+        if (!res.ok) throw Error('Replacement session inventory failed: ' + res.status);
+        return (await res.json()).sessions;
+      });
+      const before = await listReplacementSessions();
+
+      if (action === 'list') await stale.click(accountButton);
+      if (action === 'revoke') await stale.click({ role: 'button', name: 'Confirmar cierre' });
+      if (action === 'password') await stale.click({ role: 'button', name: 'Cambiar contraseña' });
+      await stale.waitForText(switched, { timeout: 5000 });
+      await stale.waitForLocator(signInButton);
+      assert.equal(await stale.evaluate(() => document.querySelector('[role="dialog"]') === null), true);
+      assert.deepEqual(await listReplacementSessions(), before);
+    });
+  }
 });

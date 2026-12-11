@@ -217,7 +217,8 @@ export default function MemberApp() {
   const disabled = busy || offline;
   return <>
     <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
-    <AppBar className="max-w-3xl">{member && <AccountSettings offline={offline} onSessionEnded={endSession} />}</AppBar>
+    <AppBar className="max-w-3xl">{member && <AccountSettings key={member} account={{ kind: 'member', id: member }}
+      offline={offline} onSessionEnded={endSession} />}</AppBar>
     <main id="contenido-principal" tabIndex={-1} className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-5 px-5 py-8 md:px-8 md:py-12">
       <div className="mb-3">
         <h1 className="text-5xl md:text-6xl">Aprovecha tu día</h1>

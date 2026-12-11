@@ -8,11 +8,13 @@ import { api, failureOf, useTask } from './api.js';
 
 type Session = { id: string; startedAt: string | null; current: boolean };
 type OnSessionEnded = (message?: string) => void;
+type Account = { kind: 'staff' | 'member'; id: string };
+type AccountActions = { requestAccount: typeof api; onSessionEnded: OnSessionEnded };
 const startTime = new Intl.DateTimeFormat('es-PE', {
   timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'medium'
 });
 
-function SessionInventory({ onSessionEnded }: { onSessionEnded: OnSessionEnded }) {
+function SessionInventory({ requestAccount, onSessionEnded }: AccountActions) {
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
@@ -26,7 +28,7 @@ function SessionInventory({ onSessionEnded }: { onSessionEnded: OnSessionEnded }
     setSelected(null);
     setSessions(null);
     try {
-      setSessions((await api<{ sessions: Session[] }>('GET', '/me/sessions')).sessions);
+      setSessions((await requestAccount<{ sessions: Session[] }>('GET', '/me/sessions')).sessions);
     } catch (caught) {
       if (failureOf(caught)?.status === 401) onSessionEnded();
       else setError('No pudimos cargar tus sesiones. Inténtalo otra vez.');
@@ -41,7 +43,7 @@ function SessionInventory({ onSessionEnded }: { onSessionEnded: OnSessionEnded }
     setError('');
     setNotice('');
     try {
-      await api('DELETE', `/me/sessions/${encodeURIComponent(id)}`);
+      await requestAccount('DELETE', `/me/sessions/${encodeURIComponent(id)}`);
       setSessions(previous => previous?.filter(session => session.id !== id) ?? null);
       setNotice('Cerraste la otra sesión.');
     } catch (caught) {
@@ -86,14 +88,14 @@ function SessionInventory({ onSessionEnded }: { onSessionEnded: OnSessionEnded }
   </section>;
 }
 
-function ChangeOwnPassword({ onSessionEnded }: { onSessionEnded: OnSessionEnded }) {
+function ChangeOwnPassword({ requestAccount, onSessionEnded }: AccountActions) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const { busy, error, run } = useTask('newPassword', onSessionEnded);
   function submit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      await api('PATCH', '/me/password', { currentPassword: current, newPassword: next });
+      await requestAccount('PATCH', '/me/password', { currentPassword: current, newPassword: next });
       onSessionEnded('Contraseña cambiada. Inicia sesión con la nueva.');
     });
   }
@@ -107,9 +109,21 @@ function ChangeOwnPassword({ onSessionEnded }: { onSessionEnded: OnSessionEnded 
   </form>;
 }
 
-export function AccountSettings({ offline, onSessionEnded }: { offline: boolean; onSessionEnded: OnSessionEnded }) {
+export function AccountSettings({ account, offline, onSessionEnded }: {
+  account: Account; offline: boolean; onSessionEnded: OnSessionEnded;
+}) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (offline) setOpen(false); }, [offline]);
+  async function requestAccount<T = void>(method: string, path: string, body?: object): Promise<T> {
+    try {
+      return await api<T>(method, path, body, { 'X-Expected-Account': `${account.kind}:${account.id}` });
+    } catch (error) {
+      if (failureOf(error)?.code === 'account_mismatch') {
+        onSessionEnded('Cambió la cuenta de este navegador. Inicia sesión otra vez.');
+      }
+      throw error;
+    }
+  }
   return <Dialog open={open && !offline} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button type="button" variant="ghost" disabled={offline}>Mi cuenta</Button></DialogTrigger>
     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
@@ -118,8 +132,8 @@ export function AccountSettings({ offline, onSessionEnded }: { offline: boolean;
         <DialogDescription>Revisa tus sesiones y cambia tu contraseña.</DialogDescription>
       </DialogHeader>
       {open && !offline && <>
-        <SessionInventory onSessionEnded={onSessionEnded} />
-        <ChangeOwnPassword onSessionEnded={onSessionEnded} />
+        <SessionInventory requestAccount={requestAccount} onSessionEnded={onSessionEnded} />
+        <ChangeOwnPassword requestAccount={requestAccount} onSessionEnded={onSessionEnded} />
       </>}
     </DialogContent>
   </Dialog>;

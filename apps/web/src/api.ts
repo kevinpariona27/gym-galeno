@@ -4,11 +4,12 @@ import { explain, type Failure, type Task } from './reception-utils.js';
 export class ApiError extends Error {
   constructor(public failure: Failure) { super(`Request failed (${failure.status})`); }
 }
-export async function request(method: string, path: string, body?: object): Promise<Response> {
+export async function request(method: string, path: string, body?: object, headers?: Record<string, string>): Promise<Response> {
   const file = body instanceof Blob;
   const response = await fetch(`/api/v1${path}`, {
     method, cache: 'no-store', credentials: 'same-origin',
-    ...(body ? { headers: { 'Content-Type': file ? body.type : 'application/json' }, body: file ? body : JSON.stringify(body) } : {})
+    headers: { ...(body ? { 'Content-Type': file ? body.type : 'application/json' } : {}), ...headers },
+    ...(body ? { body: file ? body : JSON.stringify(body) } : {})
   });
   if (!response.ok) {
     // Entry operations name their reason `error`; every other operation uses `code`.
@@ -18,8 +19,8 @@ export async function request(method: string, path: string, body?: object): Prom
   }
   return response;
 }
-export async function api<T = void>(method: string, path: string, body?: object): Promise<T> {
-  const response = await request(method, path, body);
+export async function api<T = void>(method: string, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
+  const response = await request(method, path, body, headers);
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 export const failureOf = (error: unknown) => error instanceof ApiError ? error.failure : null;
