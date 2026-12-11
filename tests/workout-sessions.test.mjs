@@ -5,6 +5,63 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { createHash } from 'node:crypto';
 import { migrateIdentity } from '../scripts/local-identity.mjs';
 
+test('resumes the same workout after Lima midnight and natural membership expiry', async t => {
+  const before = Date.parse('2026-12-06T04:59:00Z');
+  const after = Date.parse('2026-12-06T05:01:00Z');
+  const limaDate = time => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(time);
+  assert.equal(limaDate(before), '2026-12-05');
+  assert.equal(limaDate(after), '2026-12-06');
+  const bundle = await build({ stdin: { contents: `import { createStaffIdentityApp } from './apps/api/src/index.ts';
+    let time = ${before}; const app = createStaffIdentityApp({ now: () => time });
+    export default { fetch(request, env, ctx) { if (new URL(request.url).pathname === '/__clock') {
+      time = Number(request.headers.get('x-time')); return new Response(null, { status: 204 }); }
+      return app.fetch(request, env, ctx); } };`, resolveDir: process.cwd() },
+    bundle: true, format: 'esm', platform: 'browser', write: false });
+  const worker = new Miniflare(convertV4MiniflareOptions({ name: 'local-identity', modules: true,
+    script: bundle.outputFiles[0].text, compatibilityDate: '2026-12-04', host: '127.0.0.1', port: 0,
+    d1Databases: { DB: 'synthetic-midnight-workout' } }));
+  t.after(() => worker.dispose());
+  const db = await worker.getD1Database('DB', 'local-identity');
+  await migrateIdentity(db);
+  await db.prepare("INSERT INTO staff (id,name,dni,email,role,created_at) VALUES ('admin','admin','12345678','admin@example.test','Admin',?)").bind(before).run();
+  await db.prepare("INSERT INTO members (id,dni,name,phone,emergency_name,emergency_phone,registration_consent_at) VALUES ('member','87654321','member','1','contact','1',?)").bind(before).run();
+  await db.prepare('INSERT INTO member_sessions (token_hash,member_id,expires_at) VALUES (?,?,?)')
+    .bind(createHash('sha256').update('a'.repeat(64)).digest('hex'), 'member', after + 86400000).run();
+  await db.prepare(`INSERT INTO memberships (id,member_id,plan,start_date,end_date_exclusive,payment_deadline,
+    list_price_centimos,fixed_discount_percent,applied_discount_percent,total_centimos,paid_centimos,created_by,created_at)
+    VALUES ('membership','member','monthly','2026-11-06','2026-12-06','2026-12-06',7000,0,0,7000,7000,'admin',?)`).bind(before).run();
+  const days = [{ day: 1, exercises: [{ exerciseId: 'squat', name: 'Squat', measurementType: 'weight_repetitions' }] }];
+  await db.prepare("INSERT INTO member_training_routines (id,member_id,name,days_json) VALUES ('routine','member','Plan',?)").bind(JSON.stringify(days)).run();
+  await db.prepare("INSERT INTO entry_checks (id,member_id,staff_id,method,expires_at) VALUES ('check','member','admin','dni',?)").bind(before + 60000).run();
+  await db.prepare("INSERT INTO attendance (id,member_id,staff_id,check_id,method,local_date,created_at) VALUES ('attendance','member','admin','check','dni','2026-12-05',?)").bind(before).run();
+  const start = () => worker.dispatchFetch('https://gym.test/api/v1/me/workouts', {
+    method: 'POST', headers: { cookie: `session=${'a'.repeat(64)}` } });
+  let response = await start();
+  assert.equal(response.status, 201);
+  const initial = await response.json();
+  assert.equal(initial.membershipId, 'membership');
+  assert.equal(initial.localDate, '2026-12-05');
+  assert.equal(initial.status, 'running');
+  const clock = await worker.dispatchFetch('https://gym.test/__clock', { headers: { 'x-time': String(after) } });
+  assert.equal(clock.status, 204);
+  const membership = await db.prepare("SELECT start_date, end_date_exclusive, cancelled_at FROM memberships WHERE id = 'membership'").first();
+  assert.equal(membership.end_date_exclusive, '2026-12-06');
+  assert.equal(membership.cancelled_at, null);
+  assert.ok(limaDate(after) >= membership.end_date_exclusive);
+  const attendanceBefore = await db.prepare('SELECT * FROM attendance ORDER BY id').all();
+  assert.equal(attendanceBefore.results.length, 1);
+  assert.equal(attendanceBefore.results[0].local_date, '2026-12-05');
+  response = await start();
+  assert.equal(response.status, 200);
+  const resumed = await response.json();
+  assert.equal(resumed.id, initial.id);
+  assert.equal(resumed.revision, initial.revision);
+  assert.equal(resumed.status, 'running');
+  const workouts = await db.prepare('SELECT id FROM workout_sessions').all();
+  assert.deepEqual(workouts.results.map(row => row.id), [initial.id]);
+  assert.deepEqual((await db.prepare('SELECT * FROM attendance ORDER BY id').all()).results, attendanceBefore.results);
+});
+
 test('running writes enforce revision, pinned types, lifecycle and progression', async t => {
   const now = Date.parse('2026-12-05T15:00:00Z');
   const bundle = await build({ stdin: { contents: `import { createStaffIdentityApp } from './apps/api/src/index.ts';
