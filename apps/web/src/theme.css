@@ -110,7 +110,8 @@
   body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.55; }
   h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.02; text-wrap: balance; }
   button:not(:disabled), label[for], select { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+  :target { scroll-margin-top: 5rem; }
+  :focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; scroll-margin-top: 5rem; scroll-margin-bottom: 2rem; }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }

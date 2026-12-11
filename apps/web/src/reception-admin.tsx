@@ -83,9 +83,9 @@ export function PlanAdmin({ onSignedOut, ...shared }: Shared & { onSignedOut: ()
   const cancellable = period.status !== 'cancelled' && (period.status !== 'expired' || period.balanceCentimos > 0);
   return <div className="mt-3">
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" size="sm" aria-expanded={open === 'payments'} aria-label={`Cobros de ${name}`}
+      <Button type="button" variant="outline" size="sm" aria-expanded={open === 'payments'} aria-label={`${open === 'payments' ? 'Ocultar' : 'Ver'} cobros de ${name}`}
         onClick={() => setOpen(open === 'payments' ? '' : 'payments')}>{open === 'payments' ? 'Ocultar cobros' : 'Ver cobros'}</Button>
-      {cancellable && open !== 'cancel' && <Button type="button" variant="outline" size="sm" disabled={busy} aria-label={`Cancelar ${name}`}
+      {cancellable && open !== 'cancel' && <Button type="button" variant="outline" size="sm" disabled={busy} aria-label={`Cancelar plan ${name}`}
         onClick={() => setOpen('cancel')}>Cancelar plan</Button>}
     </div>
     {open === 'payments' && <Payments onSignedOut={onSignedOut} {...shared} />}

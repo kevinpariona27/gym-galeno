@@ -43,7 +43,7 @@ function NewPromotion({ onChanged, onSignedOut }: Changed) {
     });
   };
   return <form onSubmit={submit} className="grid content-start gap-5">
-    <h3 className="text-2xl">Crear una promoción</h3>
+    <h2 className="text-2xl">Crear una promoción</h2>
     <Field label="Nombre"><Input required pattern=".*\S.*" maxLength={80} autoComplete="off" {...field('name')} /></Field>
     <Field label="Plan"><NativeSelect value={form.plan} onChange={e => setForm({ ...form, plan: e.target.value as PlanCode })}>
       {(Object.keys(planNames) as PlanCode[]).map(code => <NativeSelectOption key={code} value={code}>{planNames[code]}</NativeSelectOption>)}
@@ -98,7 +98,7 @@ export default function AdminPromotions({ onSignedOut }: { onSignedOut: () => vo
   return <div className="grid items-start gap-5 md:grid-cols-2">
       <Panel><NewPromotion onChanged={load} onSignedOut={onSignedOut} /></Panel>
       <Panel>
-        <h3 className="mb-4 text-2xl">Vigentes y programadas</h3>
+        <h2 className="mb-4 text-2xl">Vigentes y programadas</h2>
         {busy && <p role="status">Cargando promociones…</p>}
         {error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={load}>Cargar otra vez</Button>}>{error}</Notice>}
         {promotions && (promotions.length === 0 ? <p>No hay promociones. Crea una para que recepción pueda venderla.</p>

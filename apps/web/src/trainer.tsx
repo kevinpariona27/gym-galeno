@@ -34,6 +34,7 @@ function Training({ onSignedOut }: { onSignedOut: () => void }) {
     {loading.error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={() => void load()}>Cargar otra vez</Button>}>{loading.error}</Notice>}
     {!data ? loading.busy && <p role="status">Cargando…</p> : <>
       {/* Hidden, not removed: a half-written plan survives a look at another section. */}
+      {view !== 'members' && <h1 className="sr-only">{views[view]}</h1>}
       <div hidden={view !== 'members'}>
         {member ? <TrainingOf key={member.id} member={member} exercises={data.exercises} templates={data.templates} onBack={() => { setMemberId(''); void load(); }} {...shared} />
           : <Panel>

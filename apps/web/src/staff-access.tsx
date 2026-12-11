@@ -34,8 +34,9 @@ export default function StaffAccess() {
     });
   };
   return <>
+    <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
     <AppBar className="max-w-5xl" />
-    <main className="mx-auto w-full max-w-md px-5 py-8">
+    <main id="contenido-principal" tabIndex={-1} className="mx-auto w-full max-w-md px-5 py-8">
       {done ? <Panel><h1 className="text-4xl">Ya puedes entrar</h1>
         <p role="status">Tu contraseña quedó guardada. Inicia sesión con tu correo.</p>
         <Button asChild size="lg"><a href="/staff">Iniciar sesión</a></Button></Panel>

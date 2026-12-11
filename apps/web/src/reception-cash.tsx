@@ -28,7 +28,7 @@ function OpenCash({ onSignedOut }: { onSignedOut: () => void }) {
     });
   };
   return <form onSubmit={submit} className="grid content-start gap-5">
-    <h3 className="text-2xl">Abrir la caja de hoy</h3>
+    <h2 className="text-2xl">Abrir la caja de hoy</h2>
     <p>Solo se puede cobrar con la caja de hoy abierta.</p>
     <Field label="Efectivo en caja ahora, en soles">
       <SolesInput autoComplete="off" required value={float} onChange={e => setFloat(e.target.value)} />
@@ -82,7 +82,7 @@ function CloseCash({ onCounted, onSignedOut }: { onCounted: () => void; onSigned
   };
   const switchTo = (next: boolean) => { setJustifying(next); setClosed(null); };
   return <><form onSubmit={submit} className="grid content-start gap-5">
-    <h3 className="text-2xl">Cerrar la caja</h3>
+    <h2 className="text-2xl">Cerrar la caja</h2>
     <Field label="Día"><Input ref={dateInput} type="date" required max={limaDate()} readOnly={busy} value={date} onChange={e => { setDate(e.target.value); switchTo(false); }} /></Field>
     {justifying ? <>
       <p role="status">Para un conteo guardado que difiere en más de S/ 10. Explica la diferencia para terminar de cerrar.</p>

@@ -91,6 +91,7 @@ export function StaffPage({ children, routes }: {
   const expired = () => signedOut('Tu sesión terminó. Inicia sesión otra vez.');
   const inside = access === 'ready' || access === 'mustChange' || access === 'denied';
   return <div data-density="compact" className="staff-workspace">
+    <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
     <AppBar className={className}>
       {inside && <nav aria-label="Personal" className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-5">
         {identity && routes[identity.role].map(([href, label]) => <a key={href} href={href}
@@ -103,7 +104,7 @@ export function StaffPage({ children, routes }: {
         })}>Cerrar sesión</Button>
       </nav>}
     </AppBar>
-    <main className={`mx-auto grid w-full grid-cols-1 gap-5 px-5 py-6 md:px-8 md:py-8 ${className}`}>
+    <main id="contenido-principal" tabIndex={-1} className={`mx-auto grid w-full grid-cols-1 gap-5 px-5 py-6 md:px-8 md:py-8 ${className}`}>
       {offline && <Notice kind="warning"><strong>Sin conexión.</strong> Las operaciones requieren conexión.</Notice>}
       {leave.error && <Notice kind="destructive">No se confirmó el cierre de sesión. {leave.error}</Notice>}
       {/* Disabling the whole screen keeps typed details in place while offline. */}
