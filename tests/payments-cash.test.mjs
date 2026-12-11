@@ -226,6 +226,27 @@ test('concurrent financial commands have one winner and preserve balances and ca
     memberships: [{ ...start.memberships[0], paidCentimos: 1000, balanceCentimos: 6000 }] } : start);
 });
 
+test('payment ID retries with a changed payload conflict without a second effect', async t => {
+  const { request, admin, adminId, sale } = await fixture(t);
+  const { id, memberId } = await sale();
+  const post = postWith(request, admin);
+  const pay = `/memberships/${id}/payments`;
+  const balance = async () => (await request(`/members/${memberId}/balance`, 'GET', undefined, admin)).json();
+  const start = await balance();
+  await expectJson(await post('/cash-sessions', { openingFloatCentimos: 5000 }), 201,
+    { date, openedBy: adminId });
+
+  const payment = cash(1000);
+  await expectJson(await post(pay, payment), 201, { paymentId: payment.paymentId });
+  await expectJson(await post(pay, payment), 409, conflict);
+  await expectJson(await post(pay, { ...payment, amountCentimos: 2000 }), 409, conflict);
+
+  assert.deepEqual(await balance(), { ...start, outstandingCentimos: 6000,
+    memberships: [{ ...start.memberships[0], paidCentimos: 1000, balanceCentimos: 6000 }] });
+  await expectJson(await post(close, { countedCentimos: 6000 }), 200,
+    snapshot(date, adminId, adminId, adminId, 6000, 6000));
+});
+
 test('digital reference uniqueness is enforced while another membership still has debt', async t => {
   const { request, admin, adminId, sale } = await fixture(t);
   const first = await sale();
