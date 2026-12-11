@@ -38,7 +38,7 @@ This configuration is for a synthetic, single-origin demonstration, not the prod
 
 Open **Actions → CI → Run workflow**, select `main`, and run it. After the regular CI checks pass, the [workflow](../.github/workflows/ci.yml) builds the web assets and uses the lockfile's Wrangler to bundle the Worker with `--dry-run`. Check **Simulate Cloudflare demo delivery** for the result.
 
-Pushes and pull requests still run CI without the delivery steps. The manual run uses the local-only configuration below. It needs no Cloudflare credentials and does not publish, run migrations, or retain the bundle after the job. Real bindings and hosted behavior require separate authorized verification.
+Pull requests and pushes to `main` run CI without the delivery steps. Pushes to work branches do not start a separate run. The manual run uses the local-only configuration below. It needs no Cloudflare credentials and does not publish, run migrations, or retain the bundle after the job. Real bindings and hosted behavior require separate authorized verification.
 
 ## Local preflight
 
