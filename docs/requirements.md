@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.32 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.34 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -117,9 +117,11 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B107 | Confirmed | Staff share one shell and restore their own ID, name and role. /staff opens the role landing page. Admin has /resumen, /admin and /reception. Reception and Trainer keep limited dashboards within their operational screens. | "listo aprobado" |
 | B108 | Confirmed | The Admin summary loads on entry and retains its date filters. Manual refresh reports the last successful query in Lima time. Finance remains withheld while cash is open, and going offline clears the figures. Administration has accessible Plans and prices, Promotions, and Staff tabs. Manage promotions in Administration and keep selection for new sales and existing member operations in Reception. The price editor previews the previous and proposed prices and fixed discounts for the selected base plan and any plans derived from Monthly, using the catalog contract. | "Renombrar `Paneles` → `Resumen`"; "Mover aquí el módulo completo de creación y listado de promociones vigentes/programadas."; "vista previa en tiempo real del impacto en planes derivados"; "listo aprobado" |
 | B109 | Confirmed | Staff screens retain the editorial theme with white cards and subtle borders. Administration creates accounts in a dialog and marks the signed-in account as its own without a deactivate action. Deactivating another account or submitting a cash close requires explicit confirmation. Existing staff permissions and blind-close rules apply. | "Mover el formulario `Crear una cuenta` a un **Modal o Drawer** disparado por un botón primario `+ Nueva cuenta`."; "Bloquear autodesactivación del admin logueado, agregar confirmación en acciones destructivas (Desactivar, Cerrar caja) y validar permisos por rol (Admin, Recepción, Entrenador)."; "listo aprobado" |
+| B111 | Confirmed | The public API portal documents only the existing public plans and prices catalog operation and its response. Other operations and schemas outside that response are withheld from the portal and its assets. | "Solo el catálogo público de planes y precios" |
 
 ## Revision history
 
+- v0.34 adds B111/A102 for the [public catalog API portal](https://github.com/kevinpariona27/gym-galeno/issues/89#issuecomment-7610159514).
 - v0.32 adds B109/A98 for staff appearance and confirmation dialogs.
 - v0.31 adds B108/A97 for the Admin summary, Administration tabs, promotion management and price preview.
 - v0.30 adds B107/A96 for staff session restoration and navigation.
@@ -306,6 +308,7 @@ All amounts below are illustrative, not configured plan prices.
 | A96 | B107, B26, B94 | With a live staff session, opening any permitted staff screen returns the current staff ID, name and role with no-store without another login. Missing, expired and member sessions cannot read staff identity. A temporary password requires a change first. Opening /staff lands Admin on /resumen, Reception on /reception and Trainer on /trainer. Each sees permitted navigation and can open their own dashboard. |
 | A97 | B108, B60, B70, B97, B98, B105, B107 | As Admin, open the summary and see today's metrics, then refresh for a selected range and see the last successful query in Lima time. With open cash, the response shows operational metrics only. Disconnect to clear the figures, including any in-flight response. Navigate Administration's three tabs with the keyboard. Create, list and end a promotion there. At Reception, retain the active promotion selector for new sales and Admin member controls. In Plans and prices, select Daily, Traveler or Monthly. Changing Monthly previews both derived prices and discounts with the same limits and rounding as the catalog API. After an uncertain save, reload the catalog before editing again. Existing sales retain their amounts. |
 | A98 | B109, B34, B60, B105, B106 | Open and dismiss New account with the keyboard. Creating an account updates the list and opens the access handover. The current account displays the own-account badge and offers no deactivation. Cancel a deactivation or cash close and verify the record is unchanged. Explicit confirmation submits the selected action once. Closing cash reveals no expected amount or totals until the complete close succeeds. |
+| A102 | B111, B81, A60 | From the public home, open `/api-docs` without signing in. The Spanish reference shows only `GET /api/v1/plans` and its response schema as defined by the [memberships contract](api/memberships.openapi.yaml). Verify that the production route and its assets expose no other operation or schema and that changing the URL cannot select another contract. The catalog API and its permissions behave as before. |
 
 ## Verification contract
 

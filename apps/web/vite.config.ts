@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { publicCatalogDocs } from './public-catalog-docs.ts';
 
 const rawPort = process.env.GYM_API_PORT ?? '8787';
 if (!/^[0-9]+$/.test(rawPort) || Number(rawPort) < 1 || Number(rawPort) > 65535) {
@@ -45,7 +46,7 @@ function staticWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), staticWorker()],
+  plugins: [tailwindcss(), publicCatalogDocs(), staticWorker()],
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   server: { host: '127.0.0.1', proxy },
   preview: { host: '127.0.0.1', proxy }

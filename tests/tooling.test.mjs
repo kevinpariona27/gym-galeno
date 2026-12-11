@@ -14,6 +14,7 @@ test('private workspaces and exact local toolchain', () => {
   assert.equal(root.engines.node, '>=22.12.0');
   assert.equal(root.engines.npm, '>=10');
   assert.deepEqual(root.devDependencies, {
+    '@babel/parser': '7.29.17',
     '@cloudflare/workers-types': '5.20261203.1',
     '@redocly/cli': '2.87.0',
     esbuild: '0.28.2',

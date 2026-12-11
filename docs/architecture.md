@@ -55,6 +55,21 @@ Required core concepts (B38): Member, Plan, Membership, Payment, CashSession, Ch
 
 Proposed relationships: a member has memberships; payments identify the membership they settle; cash movements link to the originating financial event. Training assignments identify the member and responsible trainer. A member profile may exist before portal activation.
 
+### API module imports
+
+[Issue #6](https://github.com/kevinpariona27/gym-galeno/issues/6) records the decision “Impedir nuevos imports internos entre dominios y registrar los imports actuales como excepciones”. Within `apps/api/src`, modules can import other files in their own domain. Workout sessions and history belong to Training, promotions belong to Membership, and entry QR, preflight and confirmation belong to Access. Identity owns account, member profile and credential modules. Payments and cash belong to Finance. Front desk and staff dashboards each have their own import scope because they span several workflows. The [check](../scripts/check-api-imports.mjs) lists every file's domain so new files are assigned explicitly.
+
+| Interface | Approved use |
+| --- | --- |
+| `AppEnv` from `index.js` | Type-only use for the Worker bindings and request context. |
+| `apiResponseHeaders` from `response-headers.js` | Shared response header defaults. |
+| Feature route registration and wiring | `index.ts` is the composition root. It imports feature modules to register routes and connect their dependencies. |
+| `@gym/db` | Use the database workspace's package entry point for its exported helpers. |
+
+New dependencies between domains must go through a documented public interface. A named TypeScript export alone does not make a helper public across domains. The [exception list](../scripts/check-api-imports.mjs) records each existing internal dependency by importing file, target file and imported bindings. Remove the relevant record when an import is retired. The check rejects stale records and reports the importing file, line, target and binding for new violations.
+
+Run `node --test --test-concurrency=1 tests/package-boundary.test.mjs`. The check covers relative TypeScript module references, including type-only imports, re-exports and literal dynamic imports. Computed module specifiers are outside its static scope. The API domain rule is scoped to `apps/api/src`. The existing package test continues to check the built database entry point for operator tooling and tests.
+
 ## Confirmed account and cash flows
 
 - Member activation (B25): reception hands over an expiring, single-use code in person. The member supplies DNI and code and chooses a password; email is not required.

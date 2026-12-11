@@ -26,6 +26,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Reverse erroneous payment with reason | C | N | N | N | B12, B13, B61 |
 | List one membership's payments | C | N | N | N | B12, B60, B94; `listMembershipPayments`; no totals |
 | Read current plan catalog and prices | C | C | C | C | B81, B99, A85: public, including on the home page; no session or personal data |
+| Read the public catalog API reference | C | C | C | C | B111, A102: public; the reference exposes only the catalog operation and its response schema for every visitor |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
