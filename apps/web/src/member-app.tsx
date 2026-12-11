@@ -8,6 +8,7 @@ import { day, earlier, moment } from './dates.js';
 import { PlanDays, SetsEditor } from './training.js';
 import { statusNames, validSets, type History, type PlanDay, type SetEntry, type Workout } from './training-utils.js';
 import { EntryQr, UseAccessCode } from './member-entry.js';
+import { MemberAttendance } from './member-attendance.js';
 import { WorkoutProgress } from './workout-progress.js';
 import './theme.css';
 
@@ -236,6 +237,7 @@ export default function MemberApp() {
           {firstTime ? 'Ya tengo contraseña' : '¿Primera vez? Usa tu código de acceso'}</Button>
       </Panel> : <>
         <EntryQr offline={offline} onSignedOut={endSession} />
+        {!offline && <MemberAttendance onSignedOut={endSession} />}
 
         <Panel>
           <div className="flex items-center justify-between gap-4">

@@ -11,6 +11,48 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /me/attendance:
+    get:
+      operationId: listOwnAttendance
+      description: >-
+        Read confirmed entry dates for the authenticated member, including while their membership is blocked.
+        The session determines ownership. The month is the only accepted query parameter and can appear once.
+        The current streak is anchored to the server's current America/Lima date, regardless of the selected month.
+        It counts consecutive confirmed dates backward from today, or from yesterday if today has no entry.
+        If both dates lack an entry, the streak is zero. The first gap ends the streak even across month and
+        year boundaries. Weekends and holidays count like any other calendar day.
+        The result contains dates and the streak count. Staff, entry method and rejection details are excluded.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Member], scope: own }
+      x-traceability: { rules: [B113], acceptance: [A104] }
+      parameters:
+        - name: month
+          in: query
+          description: One Lima calendar month in YYYY-MM form. Omit to select the current Lima month.
+          schema: { type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Own dates in ascending order. An empty month returns an empty date list.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [month, dates, currentStreak]
+                properties:
+                  month: { type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$' }
+                  dates:
+                    type: array
+                    uniqueItems: true
+                    maxItems: 31
+                    items: { type: string, format: date }
+                  currentStreak: { type: integer, minimum: 0, description: Number of consecutive Lima calendar days. }
+        '400':
+          description: Invalid, repeated or unsupported query parameter.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me/entry-qr:
     post:
       operationId: issueOwnEntryQr

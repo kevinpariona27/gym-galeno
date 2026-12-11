@@ -148,9 +148,9 @@ test('member progress reads own saved kilos over time, including older pages and
   await search(['2026-11-28', '2026-12-05']);
   await waitFor('progress chart', () => !!document.querySelector('[role="img"][aria-label="Peso por fecha"]'));
   const click = label => browser(label => [...document.querySelectorAll('button, summary')].find(el => el.textContent.trim() === label).click(), label);
-  const weights = () => browser(() => [...document.querySelectorAll('tbody tr')].map(row => row.cells[1].textContent.trim()));
+  const weights = () => browser(() => [...document.querySelectorAll('[aria-labelledby=progress-title] tbody tr')].map(row => row.cells[1].textContent.trim()));
   const selectExercise = id => browser(id => {
-    const select = document.querySelector('select');
+    const select = document.querySelector('[aria-labelledby=progress-title] select');
     select.value = id;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }, id);
@@ -159,7 +159,7 @@ test('member progress reads own saved kilos over time, including older pages and
   assert.deepEqual(await weights(), ['25.005 kg, 22 kg']);
   assert.equal(await browser(() => document.body.textContent.includes('Carrera')), false);
   await click('Ver más');
-  await waitFor('older weights', () => document.querySelectorAll('tbody tr').length === 2);
+  await waitFor('older weights', () => document.querySelectorAll('[aria-labelledby=progress-title] tbody tr').length === 2);
   assert.deepEqual(await weights(), ['0 kg', '25.005 kg, 22 kg']);
   const [old, light, heavy] = await browser(() => ['0 kg', '22 kg', '25.005 kg'].map(weight => {
     const point = document.querySelector(`[role="img"] [title$=" · ${weight}"]`);

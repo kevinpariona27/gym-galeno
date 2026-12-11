@@ -391,6 +391,8 @@ async function runFullE2e(t, viewport) {
   // Meaningful Workout Denial (B85 / A64): Mateo has routine + active plan, but NO check-in today -> denied!
   await activateAndSignInMember(memberTwoPage, stack.webUrl, mateo.dni, mateoCode, memberTwoPass);
   await memberTwoPage.waitForText('Fuerza A');
+  await memberTwoPage.waitForText('No tienes ingresos confirmados en este mes.');
+  assert.equal(await memberTwoPage.evaluate(() => document.querySelectorAll('#member-attendance td time + svg').length), 0);
   await memberTwoPage.click({ role: 'button', name: 'Empezar o continuar entrenamiento' });
   await memberTwoPage.waitForText(/te falta una rutina, el ingreso de hoy o un plan al día/i);
   await memberTwoPage.click({ role: 'button', name: 'Buscar' });
@@ -417,6 +419,18 @@ async function runFullE2e(t, viewport) {
   await memberOnePage.fill({ label: 'Contraseña' }, memberOnePass);
   await memberOnePage.click({ role: 'button', name: 'Iniciar sesión' });
   await memberOnePage.waitForText('Entra al gym');
+  await memberOnePage.waitForText('1 día consecutivo');
+  const confirmedDate = await memberOnePage.evaluate(() =>
+    document.querySelector('#member-attendance td time:has(+ svg)')?.getAttribute('datetime'));
+  assert.equal(confirmedDate, new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date()));
+  await memberOnePage.click({ role: 'button', name: 'Mes anterior' });
+  await memberOnePage.waitForText('No tienes ingresos confirmados en este mes.');
+  await memberOnePage.waitForText('1 día consecutivo');
+  await memberOnePage.click({ role: 'button', name: 'Mes siguiente' });
+  await memberOnePage.waitForLocator('#member-attendance td time:has(+ svg)');
+  await memberOnePage.assertNoOverflow(`${viewport.name}-member-attendance`);
   await memberOnePage.click({ role: 'button', name: 'Buscar' });
   await memberOnePage.waitForText('Día 1');
   await memberOnePage.click({ role: 'button', name: 'Ver detalle' });
