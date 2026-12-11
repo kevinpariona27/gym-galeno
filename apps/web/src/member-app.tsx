@@ -48,7 +48,9 @@ export default function MemberApp() {
   const [seconds, setSeconds] = useState(60);
   const [remaining, setRemaining] = useState(0);
   const [timerEnd, setTimerEnd] = useState<number | null>(null);
+  const [timerNotice, setTimerNotice] = useState('');
   const workoutHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { document.title = 'Socios | Gym Galeno'; }, []);
   useEffect(() => { if (workout?.id) workoutHeading.current?.focus(); }, [workout?.id]);
 
   useEffect(() => {
@@ -58,7 +60,11 @@ export default function MemberApp() {
   }, []);
   useEffect(() => {
     if (timerEnd === null) return;
-    const tick = () => { const left = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)); setRemaining(left); if (!left) setTimerEnd(null); };
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+      setRemaining(left);
+      if (!left) { setTimerEnd(null); setTimerNotice('Descanso terminado.'); }
+    };
     tick(); const id = window.setInterval(tick, 250); return () => window.clearInterval(id);
   }, [timerEnd]);
   useEffect(() => { if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
@@ -205,8 +211,9 @@ export default function MemberApp() {
   const savable = validSets(sets);
   const disabled = busy || offline;
   return <>
+    <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
     <AppBar className="max-w-3xl" />
-    <main className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-5 px-5 py-8 md:px-8 md:py-12">
+    <main id="contenido-principal" tabIndex={-1} className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-5 px-5 py-8 md:px-8 md:py-12">
       <div className="mb-3">
         <h1 className="text-5xl md:text-6xl">Aprovecha tu día</h1>
         <p className="mt-3 text-lg text-muted-foreground">Tu ingreso, tu rutina y tu progreso en un solo lugar.</p>
@@ -265,11 +272,12 @@ export default function MemberApp() {
 
         <Panel>
           <h2 className="text-3xl">Descanso entre series</h2>
-          <output aria-live="polite" className="font-display text-7xl leading-none font-semibold tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output>
+          <output aria-live="off" className="font-display text-7xl leading-none font-semibold tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</output>
+          <span role="status" className="sr-only">{timerNotice}</span>
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Segundos" className="w-full sm:w-28"><Input type="number" min="1" max="3600" value={seconds} onChange={e => setSeconds(Number(e.target.value))} /></Field>
-            <Button variant="outline" className="max-sm:flex-1 max-sm:px-4" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => setTimerEnd(Date.now() + seconds * 1000)}>Empezar descanso</Button>
-            <Button variant="ghost" className="max-sm:px-4" onClick={() => { setTimerEnd(null); setRemaining(0); }}>Reiniciar</Button>
+            <Button variant="outline" className="max-sm:flex-1 max-sm:px-4" disabled={!Number.isInteger(seconds) || seconds < 1 || seconds > 3600} onClick={() => { setTimerEnd(Date.now() + seconds * 1000); setTimerNotice(`Descanso de ${seconds} segundos iniciado.`); }}>Empezar descanso</Button>
+            <Button variant="ghost" className="max-sm:px-4" onClick={() => { setTimerEnd(null); setRemaining(0); setTimerNotice('Descanso reiniciado.'); }}>Reiniciar</Button>
           </div>
           <p className="text-sm text-muted-foreground">No alarga el tiempo límite del entrenamiento.</p>
         </Panel>
@@ -289,7 +297,7 @@ export default function MemberApp() {
               {history.nextCursor && <Button variant="outline" disabled={disabled} onClick={() => loadHistory(history.nextCursor!)}>Ver más</Button>}
               <ul>{history.workouts.map(w => <li key={w.id} className="flex items-center justify-between gap-4 border-t border-divider py-3">
                 <div><strong>Día {w.day}</strong><p className="text-muted-foreground">{day(w.localDate)}, {statusNames[w.status]}</p></div>
-                <Button variant="outline" disabled={disabled} onClick={() => loadWorkout(`/workouts/${encodeURIComponent(w.id)}`)}>Ver detalle</Button>
+                <Button variant="outline" disabled={disabled} aria-label={`Ver detalle del día ${w.day}, ${day(w.localDate)}`} onClick={() => loadWorkout(`/workouts/${encodeURIComponent(w.id)}`)}>Ver detalle</Button>
               </li>)}</ul>
             </>}
           </>}
