@@ -17,6 +17,26 @@ A separate instance of the same production-mode build and synthetic fixture was 
 
 No accessibility audit failed in these four runs. Staff reported a console error from a 401 on the session check. All four reported missing meta description and invalid robots.txt; the fixture's SPA fallback serves HTML for missing paths, so the latter does not establish hosted behavior. Home and staff reported CLS 0.061 and 0.065 respectively in the Agentic Browsing category. These observations do not substitute for a Performance audit. The reports also flagged absent llms.txt and ARD metadata; those are outside this accessibility and speed slice. No application changes were made solely to address unrelated SEO findings.
 
+## Independent mobile Performance audit
+
+Lighthouse 13.8.0 ran after the DevTools audit on a single production build with isolated synthetic D1. Navigation used mobile Lighthouse defaults and retained storage to preserve the staff sessions. Admin, Reception and Trainer logged in via the public API in separate browser contexts. Each measured page was checked for a visible route-specific marker. These are single-run lab measurements.
+
+| Route and state | Performance | Accessibility | LCP | CLS |
+| --- | ---: | ---: | ---: | ---: |
+| `/` public catalog | 79 | 100 | 5.41 s | 0.062 |
+| `/inicio` public catalog alias | 78 | 100 | 5.49 s | 0.062 |
+| `/socios` sign-in | 100 | 100 | 0.61 s | 0.000 |
+| `/staff` sign-in | 100 | 100 | 0.81 s | 0.000 |
+| `/clave` without token | 100 | 100 | 0.63 s | 0.000 |
+| `/resumen` Admin dashboard | 91 | 100 | 3.48 s | 0.041 |
+| `/admin` Administration | 87 | 100 | 4.09 s | 0.017 |
+| `/reception` Reception | 86 | 100 | 4.21 s | 0.017 |
+| `/trainer` Trainer | 89 | 100 | 3.76 s | 0.035 |
+
+The public catalog and its alias had the slowest LCP in this run. Staff post-login screens also measured above 3 s. Repeating the audit with the checked-in script reproduced the same pattern. The portal home stayed at 79 with 5.41 s LCP, its alias moved from 78 to 79 with 5.49 s LCP, and the four authenticated scores and accessibility scores stayed the same. Performance improvements remain open.
+
+To reproduce from the checkout root, run `npm ci`, `npm run build`, and install the audit tools in an ignored location with `npm install --prefix .gym-local/lighthouse-tools --no-package-lock --ignore-scripts lighthouse@13.8.0 puppeteer-core@26.1.0`. Set `GYM_LIGHTHOUSE_ROOT` to that tools directory and `CHROME_PATH` to an installed Chrome executable, then run `node scripts/issue-52-lighthouse.mjs .gym-local/lighthouse-observations.json`. The script uses disposable build and database locations. Store only the synthetic score summary.
+
 ## Remaining acceptance
 
-The available DevTools Lighthouse tool explicitly excludes Performance, and no Lighthouse CLI was installed or present in the offline npm cache. Actual Lighthouse Performance scores were not captured. Authenticated route-state Lighthouse audits, complete keyboard journeys for every screen including recovery and Reception role, and verification of any actionable findings remain necessary. The earlier [audit](../proposals/issue-52-accessibility.md) and [interaction timings](../proposals/issue-52-performance-evidence.md) are separate historical runs, not results from this run. The keyboard test and Lighthouse fixture each independently build the same source with the same production build function; they did not share one physical build output. A future audit should reuse one output for all measurements and retain reports alongside its evidence.
+Authenticated member workouts and one-time token recovery are same-document application states or require one-time credentials. The navigation audit above covers their sign-in and tokenless states. Those interactions need a separate audit method. Complete keyboard journeys for every screen and verification of performance fixes remain necessary. Earlier keyboard, [accessibility](../proposals/issue-52-accessibility.md) and [interaction timing](../proposals/issue-52-performance-evidence.md) results are separate runs.
