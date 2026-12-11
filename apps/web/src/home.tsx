@@ -178,6 +178,7 @@ export default function Home() {
         <strong className="mr-auto font-display text-3xl leading-none font-semibold">Gym Galeno</strong>
         <Button asChild variant="editorial-link"><a href="/socios">Soy socio</a></Button>
         <Button asChild variant="editorial-link"><a href="/staff">Soy del personal</a></Button>
+        <Button asChild variant="editorial-link"><a href="/api-docs">Documentación de la API</a></Button>
       </div>
     </footer>
   </>;

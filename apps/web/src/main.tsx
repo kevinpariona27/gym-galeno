@@ -8,6 +8,7 @@ const AppShell = lazy(() => import('./app-shell.js'));
 const pages: Partial<Record<string, ComponentType>> = {
   '/': Home,
   '/inicio': Home,
+  '/api-docs': lazy(() => import('./api-docs.js')),
   '/socios': MemberApp,
   '/staff': AppShell,
   '/resumen': AppShell,
