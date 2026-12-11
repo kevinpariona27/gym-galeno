@@ -40,6 +40,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Operate check-in scanner and retrieve its private identity photo | C | C | N | N | B39, B46, A44; same staff's bounded check-in only |
 | Look up DNI and confirm check-in after physical identity check | C | C | N | N | B47, A45; same staff confirms; QR and DNI eligibility rechecked; no public access |
 | Read entry rejection audit | C | N | N | N | B69, B70, A06; rejection records are distinct from attendance |
+| Read confirmed entry dates and current streak | N | N | N | C: own, including while blocked | B113, A104; `listOwnAttendance` accepts a month only. Public access is denied. |
 | Read, set, change or clear a member's Trainer-role assignment | C | C | N | N | B68; at most one, null allowed |
 | List own assigned members | N | N | C: currently assigned | N | B15, B104; `listAssignedMembers`; identifier, name and active routine name only |
 | List and manage exercise catalog | C | N | C | N | B66, B67 |

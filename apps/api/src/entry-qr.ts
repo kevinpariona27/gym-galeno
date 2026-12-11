@@ -10,6 +10,13 @@ async function sha256(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(value))));
 }
 
+export async function entrySessionHash(cookie: string | undefined) {
+  const cookies = (cookie ?? '').split(';').map(part => part.trim())
+    .filter(part => part.startsWith('session='));
+  const session = cookies.length === 1 ? cookies[0].slice(8) : '';
+  return /^[0-9a-f]{64}$/.test(session) ? sha256(session) : undefined;
+}
+
 // QR_SIGNING_KEY_HEX must be an injected, even-length hexadecimal encoding of at least
 // 32 cryptographically random bytes. Never commit or default the key; invalid means unavailable.
 async function signingKey(value: string | undefined): Promise<CryptoKey | undefined> {
@@ -24,11 +31,8 @@ export function registerEntryQr(app: Hono<AppEnv>, clock: () => number) {
     if (origin !== undefined && origin !== new URL(c.req.url).origin) {
       return c.json({ code: 'cross_origin', message: 'Cross-origin request denied.' }, 403);
     }
-    const cookies = (c.req.header('cookie') ?? '').split(';').map(part => part.trim())
-      .filter(part => part.startsWith('session='));
-    const session = cookies.length === 1 ? cookies[0].slice(8) : '';
-    if (!/^[0-9a-f]{64}$/.test(session)) return c.json(unauthorized, 401);
-    const sessionHash = await sha256(session);
+    const sessionHash = await entrySessionHash(c.req.header('cookie'));
+    if (!sessionHash) return c.json(unauthorized, 401);
     const db = c.env.DB;
     if (!await db.prepare('SELECT member_id FROM member_sessions WHERE token_hash = ? AND expires_at > ?')
       .bind(sessionHash, clock()).first()) return c.json(unauthorized, 401);
