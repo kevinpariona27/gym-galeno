@@ -108,7 +108,6 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
   await adminApi('POST', '/sessions/staff', { email: admin.email, password: admin.password });
   await adminApi('PATCH', '/me/password', { currentPassword: admin.password, newPassword: adminPassword });
   await adminApi('POST', '/sessions/staff', { email: admin.email, password: adminPassword });
-  await adminApi('POST', '/cash-sessions', { openingFloatCentimos: 5000 });
   const { staffId } = await adminApi('POST', '/staff', reception);
   const { token } = await adminApi('POST', `/staff/${staffId}/assisted-recovery`, {
     originalDocumentChecked: true, observedDni: reception.dni
@@ -116,9 +115,8 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(new Date());
-  await setupWorkout(webUrl, adminApi, today);
 
-  await t.test('a token recipient skips to the form, sets a password and works the Reception cash confirmation', async t => {
+  await t.test('a token recipient signs in and opens and closes Reception cash by keyboard', async t => {
     const page = await openCdpBrowser(t);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await page.goto(`${webUrl}/clave#${token}`);
@@ -155,6 +153,18 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
       return { role, name };
     }), { role: 'Reception', name: reception.name });
 
+    await tabTo(page, 'Caja del día: abrir o cerrar');
+    await page.pressKey('Enter');
+    await tabTo(page, 'Efectivo en caja ahora, en soles', 1);
+    await enterText(page, '50');
+    await tabTo(page, 'Abrir caja', 1);
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.body.innerText.includes('Caja abierta. Ya puedes cobrar.'), [], 'cash opening success');
+
+    await tabTo(page, 'Caja del día: abrir o cerrar');
+    await page.pressKey('Enter');
+    await setupWorkout(webUrl, adminApi, today);
+    await tabTo(page, 'DNI del socio');
     await enterText(page, member.dni);
     await tabTo(page, 'Buscar socio', 1);
     await page.pressKey('Enter');
@@ -188,10 +198,12 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
     await page.pressKey('Enter');
     await page.waitFor(() => document.body.innerText.includes('Caja cerrada.'), [], 'completed blind close');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('dt')].some(term =>
+      term.innerText === 'Esperado' && /^S\/\s*120\.00$/.test(term.nextElementSibling.innerText))));
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('dt')].some(term =>
       term.innerText === 'Diferencia' && /^S\/\s*0\.00$/.test(term.nextElementSibling.innerText))));
   });
 
-  await t.test('an authenticated member starts a workout and reaches its set editor by keyboard', async t => {
+  await t.test('an authenticated member saves a set and finishes a workout by keyboard', async t => {
     const page = await openCdpBrowser(t);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await page.goto(`${webUrl}/socios`);
@@ -213,6 +225,19 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
     await page.pressKey('Enter');
     await tabTo(page, 'Quitar serie 1 de Sentadilla', 1);
     await tabTo(page, 'Peso (kg)', 1);
+    await enterText(page, '22.5');
     await tabTo(page, 'Repeticiones', 1);
+    await enterText(page, '10');
+    await tabTo(page, 'Guardar series', 1);
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.body.innerText.includes('Cambios guardados.') &&
+      [...document.querySelectorAll('[aria-labelledby="workout-title"] button')]
+        .some(button => button.innerText === 'Terminar entrenamiento' && !button.disabled), [], 'saved workout set');
+    await tabTo(page, 'Terminar entrenamiento', 1);
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.body.innerText.includes('Entrenamiento terminado.'), [], 'finished workout');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="workout-title"] input[type="number"]')].map(input => input.value)), ['22.5', '10']);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="workout-title"] button')]
+      .some(button => button.innerText === 'Terminar entrenamiento')), false);
   });
 });
