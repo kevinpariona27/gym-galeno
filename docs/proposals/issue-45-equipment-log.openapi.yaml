@@ -3,7 +3,7 @@
   "info": {
     "title": "Proposed local equipment log contract",
     "version": "0.1.0-draft",
-    "description": "Review-only draft; not an implemented API, approved policy, or permission grant. All paths, fields, response codes, and representations are proposed technical choices. Only Admin staff may consult or register machines, faults, and dated performed maintenance, or explicitly close a fault. The log is informative only: fault state neither automatically blocks any operation nor grants an otherwise denied operation, and is not an operational safety authorization. Maintenance does not implicitly close a fault. Whether maintenance must be linked to a fault or precede closure remains open; this illustrative contract requires revision when that policy is decided. Editing, reopening, retention, date-range policy, and retry or repeated-closure semantics remain open. Dates are valid America/Lima calendar dates, not UTC instants. Authentication and authorization precede input and target checks, subject to the existing cross-origin guard on writes. Responses are no-store. This contract does not authorize implementation."
+    "description": "Review-only draft; not an implemented API, approved policy, or permission grant. All paths, fields, response codes, and representations are proposed technical choices. Only Admin staff may consult or register machines, faults, and dated performed maintenance, or explicitly close a fault. The log is informative only: fault state neither automatically blocks any operation nor grants an otherwise denied operation, and is not an operational safety authorization. Recording maintenance does not implicitly close a fault. Admin may explicitly close a fault without recorded or linked maintenance. Optional maintenance linkage remains open. Editing, reopening, retention, date-range policy, and retry or repeated-closure semantics remain open. Dates are valid America/Lima calendar dates, not UTC instants. Authentication and authorization precede input and target checks, subject to the existing cross-origin guard on writes. Responses are no-store. This contract does not authorize implementation."
   },
   "servers": [{ "url": "/api/v1" }],
   "security": [{ "sessionCookie": [] }],
@@ -81,7 +81,7 @@
       "post": {
         "operationId": "createEquipmentMaintenance",
         "summary": "Register performed maintenance and its date",
-        "description": "Recording maintenance does not implicitly close a fault. The relationship to a fault, and whether maintenance is a condition of closure, remain open.",
+        "description": "Recording maintenance does not implicitly close a fault. Optional linkage to a fault is not specified.",
         "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
         "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
         "requestBody": { "$ref": "#/components/requestBodies/MaintenanceInput" },
@@ -102,9 +102,9 @@
       "post": {
         "operationId": "closeEquipmentFault",
         "summary": "Explicitly close a fault",
-        "description": "A successful explicit action changes the represented fault from open to closed. Closure is not an operational safety authorization. Required supporting information, links to maintenance, and repeated-closure semantics remain open.",
+        "description": "A successful explicit action changes the represented fault from open to closed without requiring recorded or linked maintenance. Closure is not an operational safety authorization. Optional linkage, other supporting information, and repeated-closure semantics remain open.",
         "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4", "S5"] },
         "responses": {
           "200": { "$ref": "#/components/responses/FaultClosed" },
           "401": { "$ref": "#/components/responses/Unauthorized" },

@@ -12,8 +12,9 @@ The exact wording below comes from the maintainer's scope decisions for [issue #
 | Administration | Administration consults and registers faults and explicitly closes them. For this draft, the requested Admin-only boundary also covers machine and maintenance records. | S2: “Solo Administración: consultar, registrar y cerrar fallas”; S1: “Máquina, falla y mantenimiento realizado con su fecha” |
 | Informative use | The log is informational; its fault state does not automatically block any operation or grant an otherwise denied operation. | S3: “Solo informar: no bloquear automáticamente ninguna operación” |
 | Preparation only | Prepare rules, permissions, and a local contract for review without implementation. | S4: “Preparar reglas, permisos y contrato local para revisión, sin implementar” |
+| Fault closure | Admin closes a fault explicitly. Neither recording nor linking maintenance is required for closure, and recording maintenance never closes a fault. | S5: “Cerrar explícitamente, sin exigir un mantenimiento asociado” |
 
-Applying the Admin-only boundary to machine and maintenance actions is a draft interpretation for review; S2 alone explicitly names faults. The proposal does not claim that the quoted words settle machine identifiers, fields, editing, retention, or the relationship between maintenance and closure.
+Applying the Admin-only boundary to machine and maintenance actions is a draft interpretation for review; S2 alone explicitly names faults. The proposal does not claim that the quoted words settle machine identifiers, fields, editing, retention, or optional links between maintenance and faults.
 
 An open or closed fault is **not** an operational safety authorization, inspection result, or certification that a machine is safe to use. The proposal does not dictate independent safety decisions or override any existing eligibility, authorization, or operational rule.
 
@@ -30,7 +31,7 @@ An open or closed fault is **not** an operational safety authorization, inspecti
 
 ## Contract sketch and proposed technical conventions
 
-The [draft contract](issue-45-equipment-log.openapi.yaml) is self-contained and uses JSON syntax, a YAML 1.2 subset, so it can also be parsed without adding a YAML dependency. Its paths are illustrative and relative to `/api/v1`. It proposes only list/create for machines, faults, and performed maintenance, plus a separate fault-closure action. A machine scopes the fault and maintenance lists; the draft does not specify whether maintenance is linked to a particular fault or needed for closure. No edit, delete, reopen, scheduling, or operational-control endpoint is proposed.
+The [draft contract](issue-45-equipment-log.openapi.yaml) is self-contained and uses JSON syntax, a YAML 1.2 subset, so it can also be parsed without adding a YAML dependency. Its paths are illustrative and relative to `/api/v1`. It proposes only list/create for machines, faults, and performed maintenance, plus a separate fault-closure action. A machine scopes the fault and maintenance lists. Closure requires no maintenance record or link; optional linkage for traceability is not specified. No edit, delete, reopen, scheduling, or operational-control endpoint is proposed.
 
 Technical choices below are **proposed for review**, not newly confirmed policy:
 
@@ -46,13 +47,13 @@ All identifiers, descriptions, and dates below are synthetic examples; these are
 1. **Admin machine:** With a valid Admin staff session and the password-change gate satisfied, `POST /equipment/machines` with `{"name":"Stationary bike"}` returns `201` and `{"machineId":"m-01","name":"Stationary bike"}`. A subsequent machine list returns that machine.
 2. **Admin fault:** For `m-01`, `POST /equipment/machines/m-01/faults` with `{"description":"Pedal makes noise"}` returns `201` and a fault with `faultId: "f-01"`, `machineId: "m-01"`, that description, and `status: "open"`. A subsequent fault list returns it.
 3. **Performed maintenance with its date:** For `m-01`, `POST /equipment/machines/m-01/maintenance` with `{"description":"Adjusted pedal","performedOn":"2026-12-07"}` returns `201` and a maintenance record with `maintenanceId: "mt-01"`, `machineId: "m-01"`, that description and date. A subsequent maintenance list returns it. Before an explicit closure the fault list still shows `f-01` as open; no maintenance-to-fault link is inferred.
-4. **Explicit closure:** `POST /equipment/machines/m-01/faults/f-01/closure` returns `200` and the same fault with `status: "closed"`; the subsequent fault list shows closed. This demonstrates a separate explicit action, not a safety judgment or a decision about whether a maintenance link must be supplied in a future contract.
+4. **Explicit closure, without maintenance:** In a separate fixture with an open `f-01` and no maintenance records for `m-01`, `POST /equipment/machines/m-01/faults/f-01/closure` returns `200` and the same fault with `status: "closed"`. A subsequent fault list shows it closed and the maintenance list stays empty. No linked maintenance is required, and no safety judgment is implied.
 5. **Denied roles and invalid data:** For each list, create, and closure action, Reception and Trainer staff sessions receive `403`; a member-only session and no valid staff session receive `401`. A staff session requiring a password change receives `403`. A create or closure denial leaves all machine, fault, and maintenance lists and their counts unchanged when inspected later by Admin. An invalid or missing performed date receives `400` and leaves those lists and counts unchanged. Absent authorized targets receive `404` without changes. These are proposed examples, not observed results.
 6. **Informative only:** With all other inputs and existing eligibility rules held constant, compare an unrelated otherwise-eligible entry or payment with no fault, an open fault, and a closed fault: the log adds no automatic block or authorization in any case. Existing denials remain denials. This is not a machine-use safety test.
 
 ## Open decisions before any implementation
 
-- Is a maintenance record linked to one or more faults, optionally or mandatorily? Must a particular maintenance record, evidence, or other reason be supplied before closing a fault? May closure occur without recorded maintenance? This draft answers none of these questions.
+- Is optional linkage between faults and maintenance useful for traceability? Does a closure need a separate reason or evidence outside the maintenance log? Neither is decided here; maintenance is not required for closure.
 - May machine, fault, or maintenance records be edited or corrected? May faults be reopened? Who may perform any such action, and what audit history is required? No action is granted or endpoint added here.
 - What retention, deletion, and legal-review policies apply to these records? Existing retention rules for other data do not automatically settle this question.
 - Which past or future performed dates, if any, should be accepted? Are there required details beyond the illustrative machine name and descriptions?
