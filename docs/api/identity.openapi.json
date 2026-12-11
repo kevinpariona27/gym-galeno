@@ -728,10 +728,257 @@
         ]
       }
     },
+    "/me/sessions": {
+      "get": {
+        "operationId": "listOwnSessions",
+        "summary": "List own active sessions",
+        "description": "Includes the presented session exactly once and only active sessions of the same account. Order is current first, then most recent known start time first and unknown times last. The response contains only management IDs, start times and current flags.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ExpectedAccount" }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account; temporary staff sessions denied"
+        },
+        "x-traceability": {
+          "rules": [
+            "B114",
+            "B40"
+          ],
+          "acceptance": [
+            "A105"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Active sessions for the authenticated account.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sessions"
+                  ],
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "startedAt",
+                          "current"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$",
+                            "description": "Opaque non-secret identifier for session management. It cannot authenticate a request."
+                          },
+                          "startedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "UTC sign-in time, or null if it was never recorded."
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session (unauthorized).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Temporary staff password must be changed first (password_change_required).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/AccountMismatch" }
+        }
+      }
+    },
+    "/me/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "revokeOwnSession",
+        "summary": "Revoke another active session of the signed-in account",
+        "description": "The presented session remains active and its cookie is unchanged. A current, missing, expired, revoked or foreign ID yields the same response. Cookie-authenticated writes reject mismatched Origin; absent Origin is allowed for local clients.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account; temporary staff sessions denied"
+        },
+        "x-traceability": {
+          "rules": [
+            "B114",
+            "B40"
+          ],
+          "acceptance": [
+            "A105"
+          ]
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/ExpectedAccount" },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Opaque non-secret identifier for session management. It cannot authenticate a request."
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The other session has ended.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session (unauthorized).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Temporary staff password must be changed first (password_change_required), or cross-origin write denied (cross_origin).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching other active session of this account (session_not_found).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/AccountMismatch" }
+        }
+      }
+    },
     "/me/password": {
       "patch": {
         "operationId": "changePassword",
         "description": "Change own password; first administrator must change the temporary password before other privileged actions. Current password is verified; success atomically updates the credential, clears the staff required-change flag where applicable, revokes all sessions of the caller's account and records a non-secret audit. The caller must sign in again. Cross-origin cookie-authenticated writes are denied; absent Origin is allowed for local non-browser clients. A concurrent credential or session change returns 409 without side effects.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ExpectedAccount" }
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -754,7 +1001,8 @@
           ],
           "acceptance": [
             "A22",
-            "A36"
+            "A36",
+            "A105"
           ]
         },
         "responses": {
@@ -778,7 +1026,10 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "409": {
-            "description": "Concurrent credential/session update: conflict, Credential changed; sign in again.",
+            "description": "Expected account assertion failed (account_mismatch), or concurrent credential/session update (conflict). The cookie is unchanged.",
+            "headers": {
+              "Cache-Control": { "required": true, "schema": { "type": "string", "const": "no-store" } }
+            },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "429": {
@@ -1250,6 +1501,13 @@
       }
     },
     "parameters": {
+      "ExpectedAccount": {
+        "name": "X-Expected-Account",
+        "in": "header",
+        "required": false,
+        "description": "Account rendered by the client, as staff:<staffId> or member:<memberId>. This non-secret assertion must exactly match the account authenticated by the session cookie. A supplied value that does not match returns 409 account_mismatch before reading the session inventory or applying a change. It does not authenticate the caller or select the owner. Omit it for cookie-relative behavior.",
+        "schema": { "type": "string" }
+      },
       "MemberId": {
         "name": "memberId",
         "in": "path",
@@ -1270,6 +1528,13 @@
       }
     },
     "responses": {
+      "AccountMismatch": {
+        "description": "The expected account assertion failed (account_mismatch). The cookie is unchanged.",
+        "headers": {
+          "Cache-Control": { "required": true, "schema": { "type": "string", "const": "no-store" } }
+        },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
       "Error": {
         "description": "Request rejected; no unintended account or profile changes. Authentication and recovery responses must not reveal account existence.",
         "content": {

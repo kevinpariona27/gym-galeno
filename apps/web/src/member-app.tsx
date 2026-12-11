@@ -11,6 +11,7 @@ import { EntryQr, UseAccessCode } from './member-entry.js';
 import { MemberAttendance } from './member-attendance.js';
 import { WorkoutProgress } from './workout-progress.js';
 import { PersonalRecords } from './personal-records.js';
+import { AccountSettings } from './account-settings.js';
 import './theme.css';
 
 type Routine = { name: string; days: PlanDay[] };
@@ -79,15 +80,15 @@ export default function MemberApp() {
     else if (e.status === 403) setError('Tu cuenta no tiene permiso para hacer esto.');
     else setError(`No se pudo completar (error ${e.status}). Revisa los datos e inténtalo otra vez.`);
   }
-  function endSession() {
+  function endSession(message?: string) {
     if (session.current !== sessionId) return;
     session.current++;
     historyRequest.current?.abort();
     historyRequest.current = null;
     setMember('');
     setBusy(false);
-    setNotice('');
-    setError('Tu sesión terminó. Inicia sesión otra vez.');
+    setNotice(message ?? '');
+    setError(message ? '' : 'Tu sesión terminó. Inicia sesión otra vez.');
     setRoutine(null);
     setRoutineState('');
     setWorkout(null);
@@ -216,7 +217,8 @@ export default function MemberApp() {
   const disabled = busy || offline;
   return <>
     <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
-    <AppBar className="max-w-3xl" />
+    <AppBar className="max-w-3xl">{member && <AccountSettings key={member} account={{ kind: 'member', id: member }}
+      offline={offline} onSessionEnded={endSession} />}</AppBar>
     <main id="contenido-principal" tabIndex={-1} className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-5 px-5 py-8 md:px-8 md:py-12">
       <div className="mb-3">
         <h1 className="text-5xl md:text-6xl">Aprovecha tu día</h1>

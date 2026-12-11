@@ -42,11 +42,15 @@ export const localIdentityMigrations = [
   '0017_workout_sessions.sql',
   '0018_promotions.sql',
   '0019_staff_deactivation.sql',
-  '0020_opening_hours.sql'
+  '0020_opening_hours.sql',
+  '0021_own_sessions.sql'
 ];
 
 export async function migrateIdentity(db) {
   for (const name of localIdentityMigrations) {
+    const version = Number(name.split('_')[0]);
+    // Migration 1 creates the ledger. Later migrations can contain non-repeatable DDL.
+    if (version > 1 && await db.prepare('SELECT 1 FROM identity_migrations WHERE version = ?').bind(version).first()) continue;
     const sql = await readFile(new URL(`../packages/db/migrations/${name}`, import.meta.url), 'utf8');
     const statements = sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s));
     await db.batch(statements);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hashPassword, validNewPassword, verifyPassword } from '@gym/db';
 import type { AppEnv } from './index.js';
 import type { SendLocalMail } from './email-verification.js';
+import { accountMismatch, matchesExpectedAccount } from './expected-account.js';
 
 const ttl = 30 * 60 * 1000;
 const lockMs = 15 * 60 * 1000;
@@ -50,6 +51,7 @@ export function registerMemberPassword(app: Hono<AppEnv>, clock: () => number) {
     if (origin !== undefined && origin !== new URL(c.req.url).origin) {
       return c.json({ code: 'cross_origin', message: 'Cross-origin request denied.' }, 403);
     }
+    if (!matchesExpectedAccount(c.req.header('X-Expected-Account'), 'member', account.id)) return c.json(accountMismatch, 409);
     const parsed = passwordChange.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(invalid, 400);
     const ok = await verifyPassword(parsed.data.currentPassword, account.password_salt, account.password_hash);
