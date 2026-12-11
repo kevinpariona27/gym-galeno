@@ -247,6 +247,7 @@ registerMemberMedical(app, clock);
 registerMemberships(app, authenticate, clock);
 registerPromotions(app, authenticate, clock);
 registerPaymentsCash(app, authenticate, clock);
+registerOpeningHours(app, authenticate, clock);
 registerEntryQr(app, clock);
 registerEntryPreflight(app, authenticate, clock);
 registerEntryConfirmation(app, authenticate, clock);
@@ -260,5 +261,46 @@ registerFrontDesk(app, authenticate, clock);
 registerStaffDeactivation(app, clock);
 return app;
 }
+
+const interval = z.strictObject({ weekday: z.number().int().min(1).max(7), opensAt: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/), closesAt: z.string().regex(/^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/) });
+const schema = z.strictObject({ weeklyHours: z.array(interval).max(56), closedDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366) }).refine(s => {
+  if (new Set(s.closedDates).size !== s.closedDates.length) return false;
+  if (s.closedDates.some(d => { const date = new Date(`${d}T00:00:00Z`); return !Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== d; })) return false;
+  return s.weeklyHours.every((a, i) => a.opensAt < a.closesAt && s.weeklyHours.every((b, j) => i === j || a.weekday !== b.weekday || a.closesAt <= b.opensAt || b.closesAt <= a.opensAt));
+});
+type Schedule = z.infer<typeof schema>;
+const rejected = { error: 'rejected' } as const;
+const formatter = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Lima', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+function registerOpeningHours(app: Hono<AppEnv>, authenticate: MiddlewareHandler<AppEnv>, clock: () => number) {
+  const paths = ['/api/v1/opening-hours', '/api/v1/entry/opening-hours-advisory'];
+  for (const path of paths) app.use(path, authenticate);
+  const authorized = (role: string, change: number, advisory = false) => !change && (role === 'Admin' || (advisory && role === 'Reception'));
+  app.get(paths[0], async c => {
+    const a = c.get('actor'); if (!authorized(a.role, a.must_change_password)) return c.json(rejected, 403);
+    const row = await c.env.DB.prepare('SELECT schedule FROM opening_hours WHERE id = 1').first<{schedule:string}>();
+    return c.json({schedule: row ? JSON.parse(row.schedule) as Schedule : null});
+  });
+  app.put(paths[0], async c => {
+    const a = c.get('actor'); if (!authorized(a.role, a.must_change_password)) return c.json(rejected, 403);
+    let body: unknown; try { body = await c.req.json(); } catch { return c.json(rejected, 400); }
+    const parsed = schema.safeParse(body); if (!parsed.success) return c.json(rejected, 400);
+    const result = await c.env.DB.prepare(`INSERT INTO opening_hours (id, schedule) SELECT 1, ? WHERE EXISTS (SELECT 1 FROM staff_sessions s JOIN staff a ON a.id = s.staff_id WHERE s.token_hash = ? AND a.id = ? AND s.expires_at > ? AND a.password_hash = ? AND a.must_change_password = 0 AND a.role = 'Admin') ON CONFLICT(id) DO UPDATE SET schedule = excluded.schedule`).bind(JSON.stringify(parsed.data), a.sessionHash, a.id, clock(), a.password_hash).run();
+    if (!result.meta.changes) return c.json(rejected, 403);
+    return c.body(null, 204);
+  });
+  app.get(paths[1], async c => {
+    const a = c.get('actor'); if (!authorized(a.role, a.must_change_password, true)) return c.json(rejected, 403);
+    const row = await c.env.DB.prepare('SELECT schedule FROM opening_hours WHERE id = 1').first<{schedule:string}>();
+    if (!row) return c.json({warning:null});
+    const schedule = JSON.parse(row.schedule) as Schedule;
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(clock())).map(p => [p.type, p.value]));
+    const date = `${parts.year}-${parts.month}-${parts.day}`;
+    const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 + 1;
+    const time = `${parts.hour}:${parts.minute}`;
+    const warning = schedule.closedDates.includes(date) ? 'closed_date' : schedule.weeklyHours.some(i => i.weekday === weekday && i.opensAt <= time && time < i.closesAt) ? null : 'outside_opening_hours';
+    return c.json({warning});
+  });
+}
+
 const app = createStaffIdentityApp();
 export default app;
