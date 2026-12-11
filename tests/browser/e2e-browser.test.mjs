@@ -139,7 +139,13 @@ async function createAndIssueStaff(page, account) {
 async function activateAndSignInMember(page, baseUrl, dni, code, password) {
   await page.goto(`${baseUrl}/socios`);
   await page.waitForText('Inicia sesión');
-  await page.click({ role: 'button', name: '¿Primera vez? Usa tu código de acceso' });
+  const openActivation = '¿Primera vez? Usa tu código de acceso';
+  await page.waitForLocator({ role: 'button', name: openActivation }, { mustBeEnabled: true });
+  await page.evaluate(label => {
+    const button = [...document.querySelectorAll('button')].find(element => element.textContent.trim() === label);
+    if (!button || button.disabled) throw new Error('Member activation control is unavailable');
+    button.click();
+  }, openActivation);
   await page.waitForText('Crea tu contraseña');
   await page.fill({ label: 'DNI' }, dni);
   await page.fill({ label: 'Código de acceso' }, code);
