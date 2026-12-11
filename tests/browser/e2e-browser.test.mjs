@@ -178,7 +178,17 @@ async function registerAndIssueCode(page, member) {
     if (!control || control.disabled) throw new Error('Original DNI confirmation is unavailable');
     control.click();
   }, originalDni);
-  await page.click({ role: 'button', name: 'Crear código de acceso' });
+  const issueCode = 'Crear código de acceso';
+  await page.waitForLocator({ role: 'button', name: issueCode }, { mustBeEnabled: true });
+  await page.evaluate(({ label, submit }) => {
+    const control = [...document.querySelectorAll('label')]
+      .find(element => element.textContent.trim() === label)?.control;
+    if (control?.getAttribute('aria-checked') !== 'true') throw new Error('Original DNI was not confirmed');
+    const button = [...(control.form?.querySelectorAll('button[type="submit"], button:not([type])') ?? [])]
+      .find(element => element.textContent.trim() === submit);
+    if (!button || button.disabled) throw new Error('Access code submission is unavailable');
+    control.form.requestSubmit(button);
+  }, { label: originalDni, submit: issueCode });
   await page.waitForText(`Dale este código a ${member.name}:`);
   const code = await page.evaluate(() => {
     const el = [...document.querySelectorAll('strong')].find(node => /^[\w-]{8}$/.test(node.textContent?.trim() || ''));
