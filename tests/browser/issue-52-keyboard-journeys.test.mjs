@@ -238,6 +238,9 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
     await tabTo(page, 'Empezar o continuar entrenamiento');
     await page.pressKey('Enter');
     await page.waitFor(() => document.activeElement.id === 'workout-title', [], 'focus on workout heading');
+    assert.equal(await page.evaluate(() => document.querySelector('[aria-labelledby="workout-title"]')
+      ?.previousElementSibling?.querySelector('h2')?.innerText), 'Descanso entre series',
+    'Opening the workout must not insert the editor above the rest timer');
     await tabTo(page, 'Volver a cargar', 1);
     await tabTo(page, 'Agregar serie a Sentadilla', 1);
     await page.pressKey('Enter');
