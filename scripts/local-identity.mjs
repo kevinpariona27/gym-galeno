@@ -42,6 +42,7 @@ export const localIdentityMigrations = [
   '0017_workout_sessions.sql',
   '0018_promotions.sql',
   '0019_staff_deactivation.sql',
+  '0020_opening_hours.sql',
   '0021_own_sessions.sql'
 ];
 

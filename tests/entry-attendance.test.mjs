@@ -273,6 +273,15 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
   };
   const confirm = (checkId, time) => request(`/entry/checks/${checkId}/confirmation`, 'admin', time,
     { physicalIdentityConfirmed: true });
+  assert.equal((await request('/opening-hours', 'admin', start, {
+    weeklyHours: [], closedDates: ['2027-01-18', '2027-01-19']
+  }, 'PUT')).status, 204);
+  const advisory = async time => {
+    const result = await request('/entry/opening-hours-advisory', 'admin', time, undefined, 'GET');
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { warning: 'closed_date' });
+  };
+  await advisory(start);
   const qr = await qrCheck('qr');
   let response = await confirm(qr, start);
   assert.equal(response.status, 201);
@@ -301,6 +310,7 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
   const debtCheck = await response.json();
   assert.equal(debtCheck.method, 'dni');
   assert.equal(await attendanceCount('debt'), 0);
+  await advisory(afterMidnight);
   response = await confirm(debtCheck.checkId, afterMidnight);
   assert.equal(response.status, 409);
   assert.deepEqual(await response.json(), { error: 'rejected' });

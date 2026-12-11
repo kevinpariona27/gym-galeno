@@ -179,20 +179,30 @@ export async function launchBrowser() {
     ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
   ];
   const child = spawn(executable, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const exited = new Promise(resolve => child.once('close', resolve));
   let stderr = '';
-  const wsUrl = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Browser startup timeout. stderr: ${stderr}`)), 15000);
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      stderr += chunk;
-      const match = /DevTools listening on (ws:\/\/[^\r\n]+)/.exec(stderr);
-      if (match) { clearTimeout(timer); resolve(match[1]); }
+  let debugOrigin;
+  let browser;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Browser startup timeout. stderr: ${stderr}`)), 15000);
+      child.stderr.setEncoding('utf8').on('data', chunk => {
+        stderr += chunk;
+        const match = /DevTools listening on (ws:\/\/[^\r\n]+)/.exec(stderr);
+        if (match) { clearTimeout(timer); resolve(match[1]); }
+      });
+      child.once('error', err => { clearTimeout(timer); reject(err); });
+      child.once('close', code => { clearTimeout(timer); reject(new Error(`Browser exited (${code}): ${stderr}`)); });
     });
-    child.once('error', err => { clearTimeout(timer); reject(err); });
-    child.once('close', code => { clearTimeout(timer); reject(new Error(`Browser exited (${code}): ${stderr}`)); });
-  });
-
-  const debugOrigin = `http://${new URL(wsUrl).host}`;
-  const browser = await cdpClient(wsUrl);
+    debugOrigin = `http://${new URL(wsUrl).host}`;
+    browser = await cdpClient(wsUrl);
+  } catch (error) {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    child.stderr.destroy();
+    await exited;
+    rmSync(userDataDir, { recursive: true, force: true });
+    throw error;
+  }
   const contexts = [];
 
   async function newContext() {
@@ -376,11 +386,14 @@ export async function launchBrowser() {
     for (const id of contexts) await browser.send('Target.disposeBrowserContext', { browserContextId: id }).catch(() => {});
     await browser.send('Browser.close').catch(() => {});
     browser.close();
-    if (child.exitCode === null) {
-      await new Promise(resolve => {
-        const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, 3000);
-        child.once('close', () => { clearTimeout(timer); resolve(); });
-      });
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      child.stderr.destroy();
+    }, 3000);
+    try {
+      await exited;
+    } finally {
+      clearTimeout(timer);
     }
     rmSync(userDataDir, { recursive: true, force: true });
   }

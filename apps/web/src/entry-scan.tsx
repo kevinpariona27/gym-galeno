@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckField, Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { api, request, uncertain, useTask } from './api.js';
+import { OpeningHoursAdvisory } from './opening-hours.js';
 import { entryToken } from './entry-code.js';
 
 type Check = { checkId: string; name: string };
@@ -97,6 +98,7 @@ export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSig
       <div className="grid flex-[1_1_16rem] content-start gap-4">
         <h2 className="text-4xl">{check.name}</h2>
         <p>Compara la foto con la persona que tienes delante.</p>
+        <OpeningHoursAdvisory />
         <Button type="button" className="h-auto min-h-14 py-2 text-lg whitespace-normal" disabled={enter.busy} onClick={() => void letIn(check)}>Es la misma persona, puede entrar</Button>
         <Button type="button" variant="outline" className="h-14 text-lg" disabled={enter.busy} onClick={() => setCheck(null)}>No es la misma persona</Button>
       </div>
@@ -118,6 +120,7 @@ export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string
     });
   }}>
     {entered ? <Notice kind="success"><strong className="text-xl">{name} puede entrar.</strong></Notice> : <>
+      <OpeningHoursAdvisory />
       <CheckField checked={compared} onChange={setCompared}>
         Comparé el DNI original con la persona.</CheckField>
       {error && <Notice kind="destructive">{error}</Notice>}
