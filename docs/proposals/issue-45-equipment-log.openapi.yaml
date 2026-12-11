@@ -1,0 +1,245 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Proposed local equipment log contract",
+    "version": "0.1.0-draft",
+    "description": "Review-only draft; not an implemented API, approved policy, or permission grant. All paths, fields, response codes, and representations are proposed technical choices. Only Admin staff may consult or register machines, faults, and dated performed maintenance, or explicitly close a fault. The log is informative only: fault state neither automatically blocks any operation nor grants an otherwise denied operation, and is not an operational safety authorization. Maintenance does not implicitly close a fault. Whether maintenance must be linked to a fault or precede closure remains open; this illustrative contract requires revision when that policy is decided. Editing, reopening, retention, date-range policy, and retry or repeated-closure semantics remain open. Dates are valid America/Lima calendar dates, not UTC instants. Authentication and authorization precede input and target checks, subject to the existing cross-origin guard on writes. Responses are no-store. This contract does not authorize implementation."
+  },
+  "servers": [{ "url": "/api/v1" }],
+  "security": [{ "sessionCookie": [] }],
+  "paths": {
+    "/equipment/machines": {
+      "get": {
+        "operationId": "listEquipmentMachines",
+        "summary": "List machines",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MachineList" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createEquipmentMachine",
+        "summary": "Register a machine",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "requestBody": { "$ref": "#/components/requestBodies/MachineInput" },
+        "responses": {
+          "201": { "$ref": "#/components/responses/MachineCreated" },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/equipment/machines/{machineId}/faults": {
+      "parameters": [{ "$ref": "#/components/parameters/MachineId" }],
+      "get": {
+        "operationId": "listEquipmentFaults",
+        "summary": "List a machine's faults",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "responses": {
+          "200": { "$ref": "#/components/responses/FaultList" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "operationId": "createEquipmentFault",
+        "summary": "Register a machine's fault",
+        "description": "The proposed representation starts the newly recorded fault as open. Its status is informational, not a safety determination.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "requestBody": { "$ref": "#/components/requestBodies/FaultInput" },
+        "responses": {
+          "201": { "$ref": "#/components/responses/FaultCreated" },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/equipment/machines/{machineId}/maintenance": {
+      "parameters": [{ "$ref": "#/components/parameters/MachineId" }],
+      "get": {
+        "operationId": "listEquipmentMaintenance",
+        "summary": "List a machine's performed maintenance",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MaintenanceList" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "operationId": "createEquipmentMaintenance",
+        "summary": "Register performed maintenance and its date",
+        "description": "Recording maintenance does not implicitly close a fault. The relationship to a fault, and whether maintenance is a condition of closure, remain open.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "requestBody": { "$ref": "#/components/requestBodies/MaintenanceInput" },
+        "responses": {
+          "201": { "$ref": "#/components/responses/MaintenanceCreated" },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/equipment/machines/{machineId}/faults/{faultId}/closure": {
+      "parameters": [
+        { "$ref": "#/components/parameters/MachineId" },
+        { "$ref": "#/components/parameters/FaultId" }
+      ],
+      "post": {
+        "operationId": "closeEquipmentFault",
+        "summary": "Explicitly close a fault",
+        "description": "A successful explicit action changes the represented fault from open to closed. Closure is not an operational safety authorization. Required supporting information, links to maintenance, and repeated-closure semantics remain open.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
+        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "responses": {
+          "200": { "$ref": "#/components/responses/FaultClosed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "session" }
+    },
+    "parameters": {
+      "MachineId": { "name": "machineId", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1 } },
+      "FaultId": { "name": "faultId", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1 } }
+    },
+    "headers": {
+      "NoStore": { "description": "Do not store the response.", "schema": { "type": "string", "const": "no-store" } }
+    },
+    "requestBodies": {
+      "MachineInput": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MachineInput" } } } },
+      "FaultInput": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FaultInput" } } } },
+      "MaintenanceInput": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MaintenanceInput" } } } }
+    },
+    "responses": {
+      "MachineList": {
+        "description": "Machines in the equipment log.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["machines"], "properties": { "machines": { "type": "array", "items": { "$ref": "#/components/schemas/Machine" } } } } } }
+      },
+      "MachineCreated": {
+        "description": "Machine registered.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Machine" } } }
+      },
+      "FaultList": {
+        "description": "Faults for the requested machine.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["faults"], "properties": { "faults": { "type": "array", "items": { "$ref": "#/components/schemas/Fault" } } } } } }
+      },
+      "FaultCreated": {
+        "description": "Fault registered in the proposed open state.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Fault" } } }
+      },
+      "FaultClosed": {
+        "description": "Explicitly closed fault; not a safety certification.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Fault" } } }
+      },
+      "MaintenanceList": {
+        "description": "Performed maintenance records for the requested machine.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["maintenance"], "properties": { "maintenance": { "type": "array", "items": { "$ref": "#/components/schemas/Maintenance" } } } } } }
+      },
+      "MaintenanceCreated": {
+        "description": "Dated performed maintenance registered; no fault is implicitly closed.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Maintenance" } } }
+      },
+      "Invalid": {
+        "description": "Invalid input, including an absent or invalid performed date; no log state changes.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+      },
+      "Unauthorized": {
+        "description": "No valid staff session, including a member-only session; no log state changes.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnauthorizedError" } } }
+      },
+      "Forbidden": {
+        "description": "Wrong staff role, password change required, or cross-origin write denied; no log state changes.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenError" } } }
+      },
+      "NotFound": {
+        "description": "Authorized request for an absent machine or fault belonging to that machine; no log state changes.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+      }
+    },
+    "schemas": {
+      "MachineInput": {
+        "type": "object", "additionalProperties": false, "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } },
+        "example": { "name": "Stationary bike" }
+      },
+      "Machine": {
+        "type": "object", "additionalProperties": false, "required": ["machineId", "name"],
+        "properties": { "machineId": { "type": "string", "minLength": 1 }, "name": { "type": "string", "minLength": 1 } },
+        "example": { "machineId": "m-01", "name": "Stationary bike" }
+      },
+      "FaultInput": {
+        "type": "object", "additionalProperties": false, "required": ["description"],
+        "properties": { "description": { "type": "string", "minLength": 1 } },
+        "example": { "description": "Pedal makes noise" }
+      },
+      "Fault": {
+        "type": "object", "additionalProperties": false, "required": ["faultId", "machineId", "description", "status"],
+        "properties": {
+          "faultId": { "type": "string", "minLength": 1 },
+          "machineId": { "type": "string", "minLength": 1 },
+          "description": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["open", "closed"], "description": "Informational fault state only; not safety authorization." }
+        },
+        "example": { "faultId": "f-01", "machineId": "m-01", "description": "Pedal makes noise", "status": "open" }
+      },
+      "MaintenanceInput": {
+        "type": "object", "additionalProperties": false, "required": ["description", "performedOn"],
+        "properties": {
+          "description": { "type": "string", "minLength": 1 },
+          "performedOn": { "type": "string", "format": "date", "description": "Required valid America/Lima calendar date of performed maintenance; no default." }
+        },
+        "example": { "description": "Adjusted pedal", "performedOn": "2026-12-07" }
+      },
+      "Maintenance": {
+        "type": "object", "additionalProperties": false, "required": ["maintenanceId", "machineId", "description", "performedOn"],
+        "properties": {
+          "maintenanceId": { "type": "string", "minLength": 1 },
+          "machineId": { "type": "string", "minLength": 1 },
+          "description": { "type": "string", "minLength": 1 },
+          "performedOn": { "type": "string", "format": "date", "description": "America/Lima calendar date of performed maintenance." }
+        },
+        "example": { "maintenanceId": "mt-01", "machineId": "m-01", "description": "Adjusted pedal", "performedOn": "2026-12-07" }
+      },
+      "UnauthorizedError": {
+        "type": "object", "additionalProperties": false, "required": ["code", "message"],
+        "properties": { "code": { "const": "unauthorized" }, "message": { "const": "Authentication required." } }
+      },
+      "ForbiddenError": {
+        "oneOf": [
+          { "type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": { "code": { "const": "forbidden" }, "message": { "const": "Access denied." } } },
+          { "type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": { "code": { "const": "password_change_required" }, "message": { "const": "Password change required." } } },
+          { "type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": { "code": { "const": "cross_origin" }, "message": { "const": "Cross-origin request denied." } } }
+        ]
+      }
+    }
+  }
+}
