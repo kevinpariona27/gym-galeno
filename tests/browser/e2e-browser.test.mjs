@@ -170,7 +170,14 @@ async function registerAndIssueCode(page, member) {
   await page.click({ role: 'button', name: 'Registrar socio' });
   await page.waitForText(member.name);
 
-  await page.click({ tag: 'label', text: 'Comparé el DNI original con la persona y estos datos.' });
+  const originalDni = 'Comparé el DNI original con la persona y estos datos.';
+  await page.waitForLocator({ label: originalDni }, { mustBeEnabled: true });
+  await page.evaluate(label => {
+    const control = [...document.querySelectorAll('label')]
+      .find(element => element.textContent.trim() === label)?.control;
+    if (!control || control.disabled) throw new Error('Original DNI confirmation is unavailable');
+    control.click();
+  }, originalDni);
   await page.click({ role: 'button', name: 'Crear código de acceso' });
   await page.waitForText(`Dale este código a ${member.name}:`);
   const code = await page.evaluate(() => {

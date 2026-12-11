@@ -114,11 +114,15 @@ test('A105 staff and members manage sessions and change a password from their ow
       await signIn(stale, memberFirst ? 'DNI' : 'Correo', memberFirst ? member.dni : admin.email,
         memberFirst ? nextPassword : password);
       await stale.waitForLocator(accountButton);
+      // Let the Admin dashboard finish its initial request before replacing its staff cookie.
+      if (!memberFirst) await stale.waitForText('Última consulta exitosa');
       if (action !== 'list') {
         await stale.click(accountButton);
         await stale.waitForText('Sesión actual');
-        if (action === 'revoke') await stale.click({ role: 'button', name: 'Cerrar esta sesión' });
-        else {
+        if (action === 'revoke') {
+          await stale.click({ role: 'button', name: 'Cerrar esta sesión' });
+          await stale.waitForLocator({ role: 'button', name: 'Confirmar cierre' }, { mustBeEnabled: true });
+        } else {
           // Use the replacement account's valid current password to exercise the account guard.
           await stale.fill({ label: 'Contraseña actual' }, password);
           await stale.fill({ label: 'Contraseña nueva' }, 'synthetic-unwanted-password');
