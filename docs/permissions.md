@@ -52,6 +52,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Start or resume own workout | N | N | N | C: own; start eligible and today's entry; resume existing live session | B21, B65, B85, B87; `startOrResumeWorkout` |
 | Record sets or finish running workout | N | N | N | C: own, before 4 h; bound membership not administratively cancelled | B37, B65, B88; `replaceRunningSets`, `finishWorkout` |
 | Read workout history and detail | C | N | C: currently assigned | C: own, including blocked | B15, B21, B36, B64; `listWorkoutHistory`, `getWorkout` |
+| Read personal exercise records | N | N | N | C: own, including blocked | B21, B115; `listPersonalExerciseRecords` |
 | Edit recorded workout history | C: any age | N | C: currently assigned, any age | C: own, eligible, today and prior 6 Lima dates | B36, B63, B64; `editWorkoutHistory` |
 | Author or delete another member's running session; delete workouts | N | N | N | N | No confirmed permission; no such operation |
 | View own balance while blocked | N | N | N | C | B21 |

@@ -108,6 +108,7 @@ test('member progress reads own saved kilos over time, including older pages and
       { exerciseId: 'run', type: 'duration', durationSeconds: 30 }
     ])),
     workout('old', 'own', '2026-11-29T15:00:00Z', [weight('squat', 0)]),
+    workout('older-than-range', 'own', '2026-10-15T15:00:00Z', [weight('squat', 60005)]),
     workout('other-only', 'other', '2026-12-02T16:00:00Z', [weight('squat', 999000)])
   ]);
   const web = await createServer({ root: resolve('apps/web'), server: { host: '127.0.0.1', port: 0,
@@ -137,6 +138,13 @@ test('member progress reads own saved kilos over time, including older pages and
     await waitFor('enabled history form', () => !!document.querySelector('input[type="date"]:enabled'));
   };
   await signIn('00000002');
+  const recordsText = () => browser(() => document.querySelector('[aria-labelledby=personal-records-title]')?.textContent);
+  await waitFor('all-time records before loading history', () =>
+    document.querySelector('[aria-labelledby=personal-records-title]')?.textContent.includes('60.005 kg'));
+  assert.match(await recordsText(), /Press.*40 kg.*Sentadilla.*60\.005 kg/s);
+  assert.doesNotMatch(await recordsText(), /999 kg|Carrera/);
+  assert.deepEqual(await browser(() => [...document.querySelectorAll('[aria-labelledby=personal-records-title] time')]
+    .map(time => time.dateTime)), ['2026-12-02', '2026-10-15']);
   const search = range => browser(([from, to]) => {
     const fields = [...document.querySelectorAll('input[type="date"]')];
     for (const [index, value] of [from, to].entries()) {
@@ -179,6 +187,13 @@ test('member progress reads own saved kilos over time, including older pages and
   await waitFor('empty history', () => document.body.textContent.includes('No hay entrenamientos en esas fechas.'));
   assert.equal(await browser(() => document.querySelector('[aria-label="Peso por fecha"]')), null);
 
+  assert.match(await recordsText(), /60\.005 kg/);
+  await browser(() => window.dispatchEvent(new Event('offline')));
+  await waitFor('offline records cleared', () => !document.querySelector('[aria-labelledby=personal-records-title]')?.textContent.includes('60.005 kg'));
+  await browser(() => [...document.querySelectorAll('button')].find(el => el.textContent === 'Comprobar conexión').click());
+  await waitFor('records restored after reconnecting', () =>
+    document.querySelector('[aria-labelledby=personal-records-title]')?.textContent.includes('60.005 kg'));
+
   for (const detection of ['QR', 'workout']) {
     await search(['2026-12-02', '2026-12-02']);
     await waitFor('first member’s chart and routine', () => !!document.querySelector('[aria-label="Peso por fecha"]') &&
@@ -212,6 +227,9 @@ test('member progress reads own saved kilos over time, including older pages and
     assert.equal(await browser(async () => (await fetch('/api/v1/sessions/current', { method: 'DELETE' })).status), 204);
     await click(detection === 'QR' ? 'Mostrar mi QR' : 'Volver a cargar');
     await signIn('00000003');
+    await waitFor('second member’s records', () =>
+      document.querySelector('[aria-labelledby=personal-records-title]')?.textContent.includes('999 kg'));
+    assert.doesNotMatch(await recordsText(), /60\.005 kg|Press/);
     await waitFor('second member’s routine', () => document.body.textContent.includes('Rutina B'));
     assert.equal(await browser(() => document.querySelector('[aria-label="Peso por fecha"]') !== null), false, `${detection}: prior chart`);
     assert.equal(await browser(() => document.querySelector('[aria-labelledby="workout-title"]') !== null), false, `${detection}: prior workout editor`);

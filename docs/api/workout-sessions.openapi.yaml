@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gym Workout Sessions API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
     U7 contract only. All business dates are server-derived America/Lima dates. Session IDs are opaque;
     never expose unrelated personal or medical data. All private responses, including errors, are no-store.
@@ -125,6 +125,34 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /me/workouts/records:
+    get:
+      operationId: listPersonalExerciseRecords
+      x-authorization: { roles: [Member], scope: 'own, including blocked' }
+      x-traceability: { rules: [B21, B36, B64, B103, B115], acceptance: [A106] }
+      description: >-
+        Return one record per exercise ID from the signed-in member's current saved sets across all
+        retained workouts, independent of history pages, filters, membership eligibility or workout
+        status. Ignore sets without weight. Select the greatest weight in grams, then the most recent
+        Lima workout date. If both tie, prefer the latest workout start, then the descending workout ID,
+        for deterministic snapshot naming. Sort the result by exercise ID. No query parameters.
+      responses:
+        '200':
+          description: Own personal exercise records; empty when no qualifying sets exist.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items: { $ref: '#/components/schemas/PersonalExerciseRecord' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /workouts/{workoutId}/history:
     parameters: [{ $ref: '#/components/parameters/WorkoutId' }]
     patch:
@@ -196,6 +224,15 @@ components:
   headers:
     NoStore: { description: Private response must not be cached., schema: { type: string, const: no-store } }
   schemas:
+    PersonalExerciseRecord:
+      type: object
+      additionalProperties: false
+      required: [exerciseId, exerciseName, weightGrams, localDate]
+      properties:
+        exerciseId: { type: string, minLength: 1 }
+        exerciseName: { type: string, description: Exercise name in the winning workout snapshot. }
+        weightGrams: { type: integer, minimum: 0, maximum: 10000000 }
+        localDate: { type: string, format: date }
     Set:
       description: Ordered set; exerciseId must identify a pinned exercise. Weight is exact integer grams, not floating-point kilograms. Numeric and collection bounds are technical limits.
       oneOf:

@@ -10,6 +10,7 @@ import { statusNames, validSets, type History, type PlanDay, type SetEntry, type
 import { EntryQr, UseAccessCode } from './member-entry.js';
 import { MemberAttendance } from './member-attendance.js';
 import { WorkoutProgress } from './workout-progress.js';
+import { PersonalRecords } from './personal-records.js';
 import './theme.css';
 
 type Routine = { name: string; days: PlanDay[] };
@@ -37,6 +38,7 @@ export default function MemberApp() {
   const [routineState, setRoutineState] = useState('');
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [sets, setSets] = useState<SetEntry[]>([]);
+  const [savedSetsVersion, setSavedSetsVersion] = useState(0);
   const [notes, setNotes] = useState('');
   const [conflict, setConflict] = useState(false);
   const [from, setFrom] = useState(() => earlier(dateLima(), 30));
@@ -167,6 +169,7 @@ export default function MemberApp() {
       const loaded = await request<Workout>(path, options);
       if (!isCurrent()) return;
       selectWorkout(loaded);
+      if (options?.method === 'PUT' || options?.method === 'PATCH') setSavedSetsVersion(n => n + 1);
       if (message) setNotice(message);
     });
   }
@@ -283,6 +286,8 @@ export default function MemberApp() {
           </div>
           <p className="text-sm text-muted-foreground">No alarga el tiempo límite del entrenamiento.</p>
         </Panel>
+
+        {!offline && <PersonalRecords key={`${sessionId}:${member}:${savedSetsVersion}`} onSignedOut={endSession} />}
 
         <Panel>
           <h2 className="text-3xl">Historial</h2>
