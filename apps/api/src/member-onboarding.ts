@@ -109,10 +109,10 @@ export function registerMemberRoutes(app: Hono<AppEnv>, authenticate: Middleware
     const tokenHash = await sha256(token);
     const now = clock();
     const result = await db.batch([
-      db.prepare(`INSERT INTO member_sessions (token_hash, member_id, expires_at)
-        SELECT ?, id, ? FROM members WHERE id = ? AND dni = ? AND password_salt = ? AND password_hash = ?
+      db.prepare(`INSERT INTO member_sessions (token_hash, member_id, expires_at, started_at)
+        SELECT ?, id, ?, ? FROM members WHERE id = ? AND dni = ? AND password_salt = ? AND password_hash = ?
         AND NOT EXISTS (SELECT 1 FROM member_login_attempts WHERE selector_hash = ? AND locked_until > ?)`)
-        .bind(tokenHash, now + 28800000, account.id, parsed.data.dni, account.password_salt, account.password_hash, selector, now),
+        .bind(tokenHash, now + 28800000, now, account.id, parsed.data.dni, account.password_salt, account.password_hash, selector, now),
       db.prepare('DELETE FROM member_login_attempts WHERE selector_hash = ? AND changes() = 1').bind(selector)
     ]);
     if (result[0].meta.changes !== 1) {

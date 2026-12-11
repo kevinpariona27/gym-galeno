@@ -728,6 +728,244 @@
         ]
       }
     },
+    "/me/sessions": {
+      "get": {
+        "operationId": "listOwnSessions",
+        "summary": "List own active sessions",
+        "description": "Includes the presented session exactly once and only active sessions of the same account. Order is current first, then most recent known start time first and unknown times last. The response contains only management IDs, start times and current flags.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account; temporary staff sessions denied"
+        },
+        "x-traceability": {
+          "rules": [
+            "B114",
+            "B40"
+          ],
+          "acceptance": [
+            "A105"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Active sessions for the authenticated account.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sessions"
+                  ],
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "startedAt",
+                          "current"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$",
+                            "description": "Opaque non-secret identifier for session management. It cannot authenticate a request."
+                          },
+                          "startedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "UTC sign-in time, or null if it was never recorded."
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session (unauthorized).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Temporary staff password must be changed first (password_change_required).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "revokeOwnSession",
+        "summary": "Revoke another active session of the signed-in account",
+        "description": "The presented session remains active and its cookie is unchanged. A current, missing, expired, revoked or foreign ID yields the same response. Cookie-authenticated writes reject mismatched Origin; absent Origin is allowed for local clients.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-authorization": {
+          "roles": [
+            "Admin",
+            "Reception",
+            "Trainer",
+            "Member"
+          ],
+          "scope": "own account; temporary staff sessions denied"
+        },
+        "x-traceability": {
+          "rules": [
+            "B114",
+            "B40"
+          ],
+          "acceptance": [
+            "A105"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Opaque non-secret identifier for session management. It cannot authenticate a request."
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The other session has ended.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session (unauthorized).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Temporary staff password must be changed first (password_change_required), or cross-origin write denied (cross_origin).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching other active session of this account (session_not_found).",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/password": {
       "patch": {
         "operationId": "changePassword",
@@ -754,7 +992,8 @@
           ],
           "acceptance": [
             "A22",
-            "A36"
+            "A36",
+            "A105"
           ]
         },
         "responses": {

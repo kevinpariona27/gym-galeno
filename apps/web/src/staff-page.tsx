@@ -3,6 +3,7 @@ import { AppBar, Field, Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, failureOf, useTask } from './api.js';
+import { AccountSettings } from './account-settings.js';
 import './theme.css';
 
 const narrow = 'mx-auto my-6 w-full max-w-md';
@@ -98,6 +99,7 @@ export function StaffPage({ children, routes }: {
           aria-current={href === window.location.pathname ? 'page' : undefined}
           className="py-2 underline-offset-8 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>)}
         {identity && <span className="text-sm text-muted-foreground">{identity.name} · {roleNames[identity.role]}</span>}
+        {identity && <AccountSettings offline={offline} onSessionEnded={message => message ? signedOut(message) : expired()} />}
         <Button type="button" variant="ghost" className="max-sm:px-3" disabled={leave.busy} onClick={() => void leave.run(async () => {
           await api('DELETE', '/sessions/current');
           signedOut('Cerraste sesión.');

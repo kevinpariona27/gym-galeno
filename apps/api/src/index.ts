@@ -23,6 +23,7 @@ import { registerWorkoutRecords } from './workout-records.js';
 import { registerStaffDashboards } from './staff-dashboards.js';
 import { registerFrontDesk } from './front-desk.js';
 import { notDeactivated, registerStaffDeactivation } from './staff-deactivation.js';
+import { registerOwnSessions } from './own-sessions.js';
 import { apiResponseHeaders } from './response-headers.js';
 
 type Bindings = { DB: D1Database; MEDICAL_KEY_HEX?: string; QR_SIGNING_KEY_HEX?: string; ENTRY_PHOTOS?: R2Bucket };
@@ -231,7 +232,11 @@ app.post('/api/v1/sessions/staff', async c => {
   // Verify the exact credentials and lock state again inside the same atomic
   // batch that grants the session; a losing grant cannot clear any failures.
   const result = await db.batch([
-    db.prepare('INSERT INTO staff_sessions (token_hash,staff_id,expires_at) SELECT ?,id,? FROM staff WHERE id = ? AND email = ? AND password_salt = ? AND password_hash = ? AND NOT EXISTS (SELECT 1 FROM login_attempts WHERE selector_hash = ? AND locked_until > ?)').bind(tokenHash, grantTime + 28800000, account.id, parsed.data.email.trim().toLowerCase(), account.password_salt, account.password_hash, selector, grantTime),
+    db.prepare(`INSERT INTO staff_sessions (token_hash,staff_id,expires_at,started_at)
+      SELECT ?,id,?,? FROM staff
+      WHERE id = ? AND email = ? AND password_salt = ? AND password_hash = ?
+        AND NOT EXISTS (SELECT 1 FROM login_attempts WHERE selector_hash = ? AND locked_until > ?)`)
+      .bind(tokenHash, grantTime + 28800000, grantTime, account.id, parsed.data.email.trim().toLowerCase(), account.password_salt, account.password_hash, selector, grantTime),
     db.prepare('DELETE FROM login_attempts WHERE selector_hash = ? AND changes() = 1').bind(selector)
   ]);
   if (result[0].meta.changes !== 1) {
@@ -243,6 +248,7 @@ app.post('/api/v1/sessions/staff', async c => {
   return c.body(null, 204);
 });
 registerMemberRoutes(app, authenticate, clock);
+registerOwnSessions(app, clock, digest);
 registerMemberProfileRoute(app, authenticate, clock);
 registerEmailVerification(app, clock, sendLocalMail);
 registerMemberMedical(app, clock);
