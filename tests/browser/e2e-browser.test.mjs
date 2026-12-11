@@ -139,7 +139,13 @@ async function createAndIssueStaff(page, account) {
 async function activateAndSignInMember(page, baseUrl, dni, code, password) {
   await page.goto(`${baseUrl}/socios`);
   await page.waitForText('Inicia sesión');
-  await page.click({ role: 'button', name: '¿Primera vez? Usa tu código de acceso' });
+  const openActivation = '¿Primera vez? Usa tu código de acceso';
+  await page.waitForLocator({ role: 'button', name: openActivation }, { mustBeEnabled: true });
+  await page.evaluate(label => {
+    const button = [...document.querySelectorAll('button')].find(element => element.textContent.trim() === label);
+    if (!button || button.disabled) throw new Error('Member activation control is unavailable');
+    button.click();
+  }, openActivation);
   await page.waitForText('Crea tu contraseña');
   await page.fill({ label: 'DNI' }, dni);
   await page.fill({ label: 'Código de acceso' }, code);
@@ -164,8 +170,25 @@ async function registerAndIssueCode(page, member) {
   await page.click({ role: 'button', name: 'Registrar socio' });
   await page.waitForText(member.name);
 
-  await page.click({ tag: 'label', text: 'Comparé el DNI original con la persona y estos datos.' });
-  await page.click({ role: 'button', name: 'Crear código de acceso' });
+  const originalDni = 'Comparé el DNI original con la persona y estos datos.';
+  await page.waitForLocator({ label: originalDni }, { mustBeEnabled: true });
+  await page.evaluate(label => {
+    const control = [...document.querySelectorAll('label')]
+      .find(element => element.textContent.trim() === label)?.control;
+    if (!control || control.disabled) throw new Error('Original DNI confirmation is unavailable');
+    control.click();
+  }, originalDni);
+  const issueCode = 'Crear código de acceso';
+  await page.waitForLocator({ role: 'button', name: issueCode }, { mustBeEnabled: true });
+  await page.evaluate(({ label, submit }) => {
+    const control = [...document.querySelectorAll('label')]
+      .find(element => element.textContent.trim() === label)?.control;
+    if (control?.getAttribute('aria-checked') !== 'true') throw new Error('Original DNI was not confirmed');
+    const button = [...(control.form?.querySelectorAll('button[type="submit"], button:not([type])') ?? [])]
+      .find(element => element.textContent.trim() === submit);
+    if (!button || button.disabled) throw new Error('Access code submission is unavailable');
+    control.form.requestSubmit(button);
+  }, { label: originalDni, submit: issueCode });
   await page.waitForText(`Dale este código a ${member.name}:`);
   const code = await page.evaluate(() => {
     const el = [...document.querySelectorAll('strong')].find(node => /^[\w-]{8}$/.test(node.textContent?.trim() || ''));

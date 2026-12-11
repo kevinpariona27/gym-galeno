@@ -14,6 +14,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Deactivate or reactivate a staff account | C: never their own | N | N | N | B106, B109, P11, A98; `deactivateStaff`, `reactivateStaff` |
 | Change own password / use self-service recovery | C: own | C: own | C: own | C: own | B23, B24, B26 |
 | End the presented session | C: own | C: own | C: own | C: own | B23, B26, B94; `signOut` |
+| List active sessions and revoke another session | C: own | C: own | C: own | C: own | B114, A105; `listOwnSessions`, `revokeOwnSession`; temporary staff sessions denied; no cross-account access |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
 | Look up a member by exact DNI | C | C | N | N | B22, B53, B79, B94; `lookupMember` |
 | Set or replace a member's entry photo | C | C | N | N | B35, B46, B53, B94; `replaceMemberPhoto`; no viewing outside an entry check |

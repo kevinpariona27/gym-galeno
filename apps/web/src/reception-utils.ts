@@ -124,7 +124,8 @@ export function explain(task: Task, failure: Failure | null): string {
   if (task === 'useCode' && status === 401) return 'DNI o código incorrecto. Revisa las mayúsculas o pide un código nuevo en recepción.';
   if (task === 'useCode' && status === 429) return 'Demasiados intentos fallidos. Pide un código nuevo en recepción.';
   if (status === 401 && task === 'signIn') return 'Correo o contraseña incorrectos.';
-  if (status === 401 && code === 'invalid_credentials') return 'La contraseña temporal no es correcta.';
+  if (status === 401 && code === 'invalid_credentials') return task === 'changePassword'
+    ? 'La contraseña temporal no es correcta.' : 'La contraseña actual no es correcta.';
   if (status === 401) return 'Tu sesión terminó. Inicia sesión otra vez.';
   if (status === 429) return 'Demasiados intentos fallidos. Espera 15 minutos.';
   if (status === 403 && training.includes(task)) return 'Este socio ya no está asignado a ti. Recarga tu lista de socios.';

@@ -3,8 +3,8 @@ import { posix as path } from 'node:path';
 
 const domains = {
   Identity: [
-    'email-verification.ts', 'member-medical.ts', 'member-onboarding.ts',
-    'member-profile.ts', 'member-recovery.ts', 'staff-deactivation.ts',
+    'email-verification.ts', 'expected-account.ts', 'member-medical.ts', 'member-onboarding.ts',
+    'member-profile.ts', 'member-recovery.ts', 'own-sessions.ts', 'staff-deactivation.ts',
   ],
   Membership: ['memberships.ts', 'promotions.ts'],
   Finance: ['payments-cash.ts'],

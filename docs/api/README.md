@@ -49,12 +49,13 @@ Local loopback QR signing requires the optional `QR_SIGNING_KEY_HEX` environment
 
 ## Scope
 
-The 18 operations cover member registration, administrator-created staff, member activation, member/staff login, recovery, own password changes, own-current-email verification, profiles, administrator-only DNI correction and protected medical reads/writes.
+Identity operations cover member registration, administrator-created staff, member activation, member/staff login, recovery, own password changes, own-current-email verification, profiles, administrator-only DNI correction and protected medical reads/writes.
 
 - No public member/staff signup, HTTP bootstrap or sole-administrator recovery route.
 - Member login uses DNI; staff login uses email.
 - Emergency contact requires name and phone; relationship is optional.
 - Member medical writes are own-record only; administrator may correct them; both require separate consent and audit. Trainer read access remains assigned-member only; reception has no medical access (B55/B76/A57).
+- Under B114/A105, `GET /me/sessions` lists only the signed-in account’s active sessions. It gives the start time or `null` for a legacy session, a current flag, and a non-secret ID for use by `DELETE /me/sessions/{sessionId}`. That operation can revoke another active session of the same account only. The temporary staff password gate applies to both operations.
 - Cookie transport and session invalidation are explicitly labeled technical design choices, not newly confirmed business policy.
 - The local API mounts all 18 identity operations. The [local staff guide](staff-local.md) covers operator bootstrap, sole-Admin recovery and server instructions. Sole-Admin recovery is operator-only; real email delivery is not configured.
 
