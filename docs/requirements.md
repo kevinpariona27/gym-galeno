@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.35 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.38 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -119,9 +119,13 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B109 | Confirmed | Staff screens retain the editorial theme with white cards and subtle borders. Administration creates accounts in a dialog and marks the signed-in account as its own without a deactivate action. Deactivating another account or submitting a cash close requires explicit confirmation. Existing staff permissions and blind-close rules apply. | "Mover el formulario `Crear una cuenta` a un **Modal o Drawer** disparado por un botón primario `+ Nueva cuenta`."; "Bloquear autodesactivación del admin logueado, agregar confirmación en acciones destructivas (Desactivar, Cerrar caja) y validar permisos por rol (Admin, Recepción, Entrenador)."; "listo aprobado" |
 | B111 | Confirmed | The public API portal documents only the existing public plans and prices catalog operation and its response. Other operations and schemas outside that response are withheld from the portal and its assets. | "Solo el catálogo público de planes y precios" |
 | B112 | Confirmed | Only Admin maintains weekly opening hours and explicitly closed dates in America/Lima. Staff checking entry see an advisory warning outside configured hours or on a closed date. It never denies an otherwise eligible entry or overrides an existing denial. No real schedule or public disclosure is authorized. | “Avisar sin bloquear” |
+| B113 | Confirmed | An authenticated member can read their own confirmed entry dates by Lima month, including while their membership is blocked, and see their current streak of consecutive Lima calendar days. | “Sus ingresos confirmados, aunque esté bloqueado, y una racha de días Lima consecutivos” |
+| B115 | Confirmed | A member can see their own all-time personal record per exercise: the heaviest saved set, using the most recent Lima workout date when weights tie. Records reflect the current saved sets after a correction. | “El mayor peso guardado en una serie, con la fecha más reciente si hay empate” |
 
 ## Revision history
 
+- v0.38 adds B115/A106 for [member personal exercise records](https://github.com/kevinpariona27/gym-galeno/issues/28#issuecomment-7623097734).
+- v0.36 adds B113/A104 for the [member attendance calendar](https://github.com/kevinpariona27/gym-galeno/issues/31#issuecomment-7623098347).
 - v0.35 adds B112/A103 for verified staff opening hours and non-blocking entry warnings.
 - v0.34 adds B111/A102 for the [public catalog API portal](https://github.com/kevinpariona27/gym-galeno/issues/89#issuecomment-7610159514).
 - v0.32 adds B109/A98 for staff appearance and confirmation dialogs.
@@ -312,6 +316,8 @@ All amounts below are illustrative, not configured plan prices.
 | A98 | B109, B34, B60, B105, B106 | Open and dismiss New account with the keyboard. Creating an account updates the list and opens the access handover. The current account displays the own-account badge and offers no deactivation. Cancel a deactivation or cash close and verify the record is unchanged. Explicit confirmation submits the selected action once. Closing cash reveals no expected amount or totals until the complete close succeeds. |
 | A102 | B111, B81, A60 | From the public home, open `/api-docs` without signing in. The Spanish reference shows only `GET /api/v1/plans` and its response schema as defined by the [memberships contract](api/memberships.openapi.yaml). Verify that the production route and its assets expose no other operation or schema and that changing the URL cannot select another contract. The catalog API and its permissions behave as before. |
 | A103 | B02, B16, B17, B38, B112 | Admin saves and reads back weekly hours and a closed date. Reception sees no warning during an opening interval and a warning outside it and on the closed date. Eligible DNI or QR entry still records attendance. An existing denial records no attendance. Unauthorized edits leave the schedule unchanged. Test both opening and closing boundaries in Lima. |
+| A104 | B113 | As a blocked member, open the [attendance calendar](api/entry-attendance.openapi.yaml) and confirm that it shows only your confirmed Lima dates in the selected month. Check February to March and December to January at Lima midnight. The current streak counts back from today if you entered today, or from yesterday if you have yet to enter today. It counts zero if neither date has an entry, stops at the first gap and crosses months and years regardless of the displayed month. Each calendar day counts equally, including weekends and holidays. An empty month shows no dates. Another member's entries and staff and rejection metadata are absent. Public and staff sessions are denied. A request with a target member, duplicate month or invalid month is rejected. Reads and denials change no attendance records. |
+| A106 | B115, B21, B36, B64, B103 | In the private member app, show one heaviest saved weight and its Lima workout date per exercise, in kilos. Equal weights pick the most recent workout date, not the latest edit. An older best outside the selected history range and page still counts. An authorized correction to the winning set can lower or remove the record. Ignore sets without weight and workouts belonging to other members. An authenticated member with no qualifying sets sees an empty state. Missing or expired sessions and staff cannot read records. |
 
 ## Verification contract
 

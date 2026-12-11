@@ -8,10 +8,10 @@ const domains = {
   ],
   Membership: ['memberships.ts', 'promotions.ts'],
   Finance: ['payments-cash.ts'],
-  Access: ['entry-confirmation.ts', 'entry-preflight.ts', 'entry-qr.ts'],
+  Access: ['entry-confirmation.ts', 'entry-preflight.ts', 'entry-qr.ts', 'member-attendance.ts'],
   Training: [
     'training-assignment.ts', 'training-catalog.ts', 'training-routines.ts',
-    'workout-history.ts', 'workout-sessions.ts',
+    'workout-history.ts', 'workout-records.ts', 'workout-sessions.ts',
   ],
   'Front desk': ['front-desk.ts'],
   'Staff dashboards': ['staff-dashboards.ts'],

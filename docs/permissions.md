@@ -42,6 +42,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Read and replace the private weekly schedule and closed dates | C | N | N | N | B112, A103; no public disclosure |
 | Read the current entry opening-hours advisory | C | C | N | N | B112, A103; advice cannot confirm or deny attendance |
 | Read entry rejection audit | C | N | N | N | B69, B70, A06; rejection records are distinct from attendance |
+| Read confirmed entry dates and current streak | N | N | N | C: own, including while blocked | B113, A104; `listOwnAttendance` accepts a month only. Public access is denied. |
 | Read, set, change or clear a member's Trainer-role assignment | C | C | N | N | B68; at most one, null allowed |
 | List own assigned members | N | N | C: currently assigned | N | B15, B104; `listAssignedMembers`; identifier, name and active routine name only |
 | List and manage exercise catalog | C | N | C | N | B66, B67 |
@@ -53,6 +54,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Start or resume own workout | N | N | N | C: own; start eligible and today's entry; resume existing live session | B21, B65, B85, B87; `startOrResumeWorkout` |
 | Record sets or finish running workout | N | N | N | C: own, before 4 h; bound membership not administratively cancelled | B37, B65, B88; `replaceRunningSets`, `finishWorkout` |
 | Read workout history and detail | C | N | C: currently assigned | C: own, including blocked | B15, B21, B36, B64; `listWorkoutHistory`, `getWorkout` |
+| Read personal exercise records | N | N | N | C: own, including blocked | B21, B115; `listPersonalExerciseRecords` |
 | Edit recorded workout history | C: any age | N | C: currently assigned, any age | C: own, eligible, today and prior 6 Lima dates | B36, B63, B64; `editWorkoutHistory` |
 | Author or delete another member's running session; delete workouts | N | N | N | N | No confirmed permission; no such operation |
 | View own balance while blocked | N | N | N | C | B21 |
