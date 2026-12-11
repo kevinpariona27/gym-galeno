@@ -3,13 +3,11 @@ import { Field } from '@/components/app';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { day, moment } from './dates.js';
 import type { Workout } from './training-utils.js';
-import { kilosFromGrams } from './weight.js';
+import { formatWeight } from './weight.js';
 
 type Session = Pick<Workout, 'id' | 'localDate' | 'startedAt'> & { grams: number[] };
 type Series = { id: string; name: string; sessions: Session[] };
 
-const kiloLabel = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 });
-const formatWeight = (grams: number) => kiloLabel.format(kilosFromGrams(grams));
 const datePosition = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 function exerciseSeries(workouts: Workout[]) {
