@@ -105,7 +105,20 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
       await page.waitFor(() => !!document.querySelector('#planes li'), [], 'catalog ready without a fragment');
       assert.deepEqual(await page.evaluate(() => [location.hash, scrollY]), ['', 0]);
 
+      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        const request = window.fetch.bind(window);
+        window.fetch = (input, options) => {
+          const response = request(input, options);
+          if (new URL(input, location.href).pathname !== '/api/v1/plans') return response;
+          return Promise.all([response, new Promise(resolve => { window.releaseCatalog = resolve; })])
+            .then(([result]) => result);
+        };
+      ` });
       await page.goto(`${webUrl}${route}?entry=direct#gym`);
+      await page.waitFor(() => typeof window.releaseCatalog === 'function', [], 'catalog response is held');
+      assert.equal(await page.evaluate(() => scrollY), 0, 'wait for the catalog before scrolling');
+      await page.evaluate(() => window.releaseCatalog());
       await page.waitFor(() => !!document.querySelector('#planes li'), [], 'catalog ready on direct entry');
       await page.waitFor(() => {
         const heading = document.querySelector('#gym-titulo')?.getBoundingClientRect();

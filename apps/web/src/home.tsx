@@ -147,11 +147,13 @@ export default function Home() {
     setFailed(false);
     api<{ plans: CatalogPlan[] }>('GET', '/plans').then(answer => setPlans(answer.plans), () => setFailed(true));
   };
+  const pendingGymAnchor = useRef(window.location.hash === '#gym');
+  useEffect(() => { document.title = 'Gym Galeno, en Ayacucho'; load(); }, []);
   useEffect(() => {
-    document.title = 'Gym Galeno, en Ayacucho';
-    load();
+    if (!pendingGymAnchor.current || (!plans && !failed)) return;
+    pendingGymAnchor.current = false;
     if (window.location.hash === '#gym') document.getElementById('gym')?.scrollIntoView();
-  }, []);
+  }, [plans, failed]);
 
   return <>
     <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring">Saltar al contenido</a>
