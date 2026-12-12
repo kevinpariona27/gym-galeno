@@ -64,6 +64,10 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93, B108; A54, A68–A72, A97 |
 | GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
 | GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
+| Consult or register an equipment machine | C | N | N | N | B116, A107; public denied; draft `listEquipmentMachines`, `createEquipmentMachine` |
+| Consult or register dated performed equipment maintenance | C | N | N | N | B116, A107; public denied; draft `listEquipmentMaintenance`, `createEquipmentMaintenance` |
+| Consult, register or explicitly close an equipment fault | C | N | N | N | B116, A107; public denied; draft `listEquipmentFaults`, `createEquipmentFault`, `closeEquipmentFault` |
+| Edit or delete equipment records, or reopen a fault in v1 | N | N | N | N | B116, A107; public denied; no such action is offered in v1 |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
 

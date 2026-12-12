@@ -3,7 +3,7 @@
   "info": {
     "title": "Proposed local equipment log contract",
     "version": "0.1.0-draft",
-    "description": "Review-only draft; not an implemented API, approved policy, or permission grant. All paths, fields, response codes, and representations are proposed technical choices. Only Admin staff may consult or register machines, faults, and dated performed maintenance, or explicitly close a fault. The log is informative only: fault state neither automatically blocks any operation nor grants an otherwise denied operation, and is not an operational safety authorization. Recording maintenance does not implicitly close a fault. Admin may explicitly close a fault without recorded or linked maintenance. Optional maintenance linkage remains open. Editing, reopening, retention, date-range policy, and retry or repeated-closure semantics remain open. Dates are valid America/Lima calendar dates, not UTC instants. Authentication and authorization precede input and target checks, subject to the existing cross-origin guard on writes. Responses are no-store. This contract does not authorize implementation."
+    "description": "Review-only, non-final draft; not an implemented API or an implementation authorization. B116 and A107 confirm that only Admin may consult and register machines and performed maintenance, and consult, register and explicitly close faults. The required registration inputs and performed-date bounds are confirmed; paths, wire names, response codes and representations remain proposed. Fault state is informational: it neither automatically blocks an operation nor grants an otherwise denied one, and is not a safety authorization. Recording maintenance does not close a fault; closure requires no associated maintenance. V1 offers no edit, delete or reopen actions and retains machines, open and closed faults, and performed maintenance without automatic expiry or purge. After an uncertain creation response, consult before registering again; do not automatically retry, and no deduplication guarantee is implied. Repeated closure returns the same closed fault without another closure; authorized concurrent callers receive the same closed fault with exactly one persisted closure. Fault-to-maintenance linkage and additional closure evidence are excluded in v1; maintenance remains scoped to its machine. Future retention, other optional details and other contract choices remain open. Registration requires only the machine name, fault description, and maintenance description and performed date; no additional mandatory registration inputs or input defaults. The performed date must be a valid America/Lima calendar date no later than today, with no retrospective limit; invalid and future dates are rejected. The proposed YYYY-MM-DD wire format is a calendar date, not a UTC instant. Authentication and authorization precede input and target checks, subject to the existing cross-origin guard on writes. Responses are proposed as no-store."
   },
   "servers": [{ "url": "/api/v1" }],
   "security": [{ "sessionCookie": [] }],
@@ -12,8 +12,8 @@
       "get": {
         "operationId": "listEquipmentMachines",
         "summary": "List machines",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment machines", "status": "confirmed machine scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S3", "S4", "S6", "S8", "S9", "S12"] },
         "responses": {
           "200": { "$ref": "#/components/responses/MachineList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -23,8 +23,9 @@
       "post": {
         "operationId": "createEquipmentMachine",
         "summary": "Register a machine",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "description": "The registration body requires only the machine name; there are no additional mandatory registration fields or input defaults.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment machines", "status": "confirmed machine scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S3", "S4", "S6", "S8", "S9", "S12", "S13"] },
         "requestBody": { "$ref": "#/components/requestBodies/MachineInput" },
         "responses": {
           "201": { "$ref": "#/components/responses/MachineCreated" },
@@ -39,8 +40,8 @@
       "get": {
         "operationId": "listEquipmentFaults",
         "summary": "List a machine's faults",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment faults", "status": "confirmed fault scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S2", "S3", "S4", "S6", "S8", "S9"] },
         "responses": {
           "200": { "$ref": "#/components/responses/FaultList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -51,9 +52,9 @@
       "post": {
         "operationId": "createEquipmentFault",
         "summary": "Register a machine's fault",
-        "description": "The proposed representation starts the newly recorded fault as open. Its status is informational, not a safety determination.",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "description": "The registration body requires only the fault description; the path selects the machine. There are no additional mandatory registration fields or input defaults. The proposed representation starts the newly recorded fault as open. Its status is informational, not a safety determination. After an uncertain response, consult the faults before registering again; do not automatically retry. No creation deduplication guarantee is implied.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment faults", "status": "confirmed fault scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S2", "S3", "S4", "S6", "S8", "S9", "S13"] },
         "requestBody": { "$ref": "#/components/requestBodies/FaultInput" },
         "responses": {
           "201": { "$ref": "#/components/responses/FaultCreated" },
@@ -69,8 +70,9 @@
       "get": {
         "operationId": "listEquipmentMaintenance",
         "summary": "List a machine's performed maintenance",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "description": "Lists performed maintenance scoped to the selected machine; v1 includes no fault-to-maintenance linkage.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment maintenance", "status": "confirmed maintenance scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S3", "S4", "S6", "S8", "S9", "S12", "S15"] },
         "responses": {
           "200": { "$ref": "#/components/responses/MaintenanceList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -81,9 +83,9 @@
       "post": {
         "operationId": "createEquipmentMaintenance",
         "summary": "Register performed maintenance and its date",
-        "description": "Recording maintenance does not implicitly close a fault. Optional linkage to a fault is not specified.",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4"] },
+        "description": "The registration body requires only the maintenance description and performed date; the path selects the machine. There are no additional mandatory registration fields or input defaults. The date must be valid and no later than today in America/Lima; any earlier valid date is allowed. Invalid, missing or future dates are rejected without changes. Recording maintenance does not implicitly close a fault. Fault-to-maintenance linkage is not offered or recorded in v1.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment maintenance", "status": "confirmed maintenance scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S3", "S4", "S5", "S6", "S8", "S9", "S12", "S13", "S14", "S15"] },
         "requestBody": { "$ref": "#/components/requestBodies/MaintenanceInput" },
         "responses": {
           "201": { "$ref": "#/components/responses/MaintenanceCreated" },
@@ -102,9 +104,9 @@
       "post": {
         "operationId": "closeEquipmentFault",
         "summary": "Explicitly close a fault",
-        "description": "A successful explicit action changes the represented fault from open to closed without requiring recorded or linked maintenance. Closure is not an operational safety authorization. Optional linkage, other supporting information, and repeated-closure semantics remain open.",
-        "x-authorization": { "roles": ["Admin"], "scope": "equipment log" },
-        "x-traceability": { "specs": ["S1", "S2", "S3", "S4", "S5"] },
+        "description": "A successful explicit action changes the represented fault from open to closed without requiring recorded or linked maintenance. An already-closed fault returns the same closed fault without another closure; concurrent authorized callers receive the same closed fault and exactly one closure is persisted. Closure is not an operational safety authorization. Additional closure evidence is not offered or recorded in v1; fault-to-maintenance linkage is also excluded.",
+        "x-authorization": { "roles": ["Admin"], "scope": "equipment faults", "status": "confirmed fault scope; contract remains draft" },
+        "x-traceability": { "requirements": ["B116"], "acceptance": ["A107"], "specs": ["S1", "S2", "S3", "S4", "S5", "S6", "S8", "S10", "S11", "S15"] },
         "responses": {
           "200": { "$ref": "#/components/responses/FaultClosed" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -152,9 +154,9 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Fault" } } }
       },
       "FaultClosed": {
-        "description": "Explicitly closed fault; not a safety certification.",
+        "description": "The same closed fault after an initial, repeated or concurrent closure; not a safety certification.",
         "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Fault" } } }
+        "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Fault" }, { "properties": { "status": { "const": "closed" } } }] } } }
       },
       "MaintenanceList": {
         "description": "Performed maintenance records for the requested machine.",
@@ -167,7 +169,7 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Maintenance" } } }
       },
       "Invalid": {
-        "description": "Invalid input, including an absent or invalid performed date; no log state changes.",
+        "description": "Invalid input, including a missing required registration input or an invalid or future performed date; no log state changes.",
         "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
       },
       "Unauthorized": {
@@ -215,7 +217,7 @@
         "type": "object", "additionalProperties": false, "required": ["description", "performedOn"],
         "properties": {
           "description": { "type": "string", "minLength": 1 },
-          "performedOn": { "type": "string", "format": "date", "description": "Required valid America/Lima calendar date of performed maintenance; no default." }
+          "performedOn": { "type": "string", "format": "date", "description": "Required valid America/Lima calendar date of performed maintenance, no later than today in Lima; any earlier valid date is allowed. Invalid or future dates are rejected; no default." }
         },
         "example": { "description": "Adjusted pedal", "performedOn": "2026-12-07" }
       },
