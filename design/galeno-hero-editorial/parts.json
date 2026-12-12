@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "d517619a15bf",
+      "file": "01-editorial.html",
+      "selector": "body > header > nav",
+      "excerpt": "GYM GALENO Planes El gym Cómo empezar Ubicación Soy socio",
+      "instruction": "el soy socio esta abajo y no se ve bien quiero que no se vea de esa maner",
+      "status": "implemented",
+      "queued": true,
+      "sentAt": "2026-12-12T00:11:07.455Z",
+      "startedAt": "2026-12-12T00:13:20.156Z",
+      "implementedAt": "2026-12-12T00:19:27.693Z",
+      "note": "Bar en apps/web/src/home.tsx: Soy socio visible junto al menú móvil, con destino /socios; el hero no cambió."
+    }
+  ]
+}

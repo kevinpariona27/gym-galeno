@@ -1,0 +1,13 @@
+{
+  "title": "Gym Galeno · Hero editorial",
+  "brief": "Hero cinematográfico a pantalla completa y navegación de vidrio. Una dirección adaptable con metraje ilustrativo, reproducción silenciosa y movimiento reducido.",
+  "artboards": [
+    {
+      "file": "01-editorial.html",
+      "title": "Hoy toca entrenar",
+      "tradeoff": "El video ocupa toda la apertura; la viñeta mantiene legible el texto y el póster conserva la composición cuando no hay movimiento.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

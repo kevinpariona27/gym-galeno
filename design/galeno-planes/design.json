@@ -1,0 +1,27 @@
+{
+  "title": "Gym Galeno · Planes",
+  "brief": "Tres formas de comparar precios totales, duración, condiciones y ahorro del catálogo local sin cambiar las tarifas.",
+  "artboards": [
+    {
+      "file": "01-comparador.html",
+      "title": "Comparador editorial",
+      "tradeoff": "Alinea precio y duración para comparar rápido; da el mismo peso a todos los planes.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "02-tarjetas.html",
+      "title": "Cinco planes, cinco tarjetas",
+      "tradeoff": "Destaca el precio de cada opción y se apila bien en móvil; comparar duraciones requiere más recorrido visual.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "03-por-frecuencia.html",
+      "title": "Elige según tu frecuencia",
+      "tradeoff": "Separa las visitas ocasionales de los planes de un mes o más; comparar entre grupos exige recorrer dos bloques.",
+      "width": 1280,
+      "height": 900
+    }
+  ]
+}

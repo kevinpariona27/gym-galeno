@@ -1,0 +1,27 @@
+{
+  "title": "Gym Galeno · El gym",
+  "brief": "Tres composiciones editoriales con fotos ilustrativas del proyecto, sin prometer equipamiento ni mostrar estas imágenes como instalaciones reales.",
+  "artboards": [
+    {
+      "file": "01-reportaje.html",
+      "title": "Reportaje visual",
+      "tradeoff": "Una foto abre la sección; las demás amplían la historia.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "02-galeria.html",
+      "title": "Galería equilibrada",
+      "tradeoff": "Las cuatro fotos tienen el mismo peso y se recorren en cualquier orden.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "03-recorrido.html",
+      "title": "Recorrido por ejercicios",
+      "tradeoff": "Las fotos y sus rótulos se leen como capítulos; ocupa más altura.",
+      "width": 1280,
+      "height": 900
+    }
+  ]
+}

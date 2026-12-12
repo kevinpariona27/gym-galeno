@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-secuencia.html",
+  "handoffs": {
+    "01-secuencia.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-12T03:23:19.604Z",
+      "startedAt": "2026-12-12T03:23:24.752Z",
+      "implementedAt": "2026-12-12T03:23:57.390Z",
+      "note": "Secuencia editorial en apps/web/src/home.tsx; conserva el ancla y los tres pasos de recepción.",
+      "previewUrl": "http://127.0.0.1:4173/#empezar"
+    }
+  }
+}

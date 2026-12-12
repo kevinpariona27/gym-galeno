@@ -1,0 +1,27 @@
+{
+  "title": "Gym Galeno · Cómo empezar",
+  "brief": "Tres composiciones para explicar el recorrido existente de recepción a activación, sin cambiar el proceso.",
+  "artboards": [
+    {
+      "file": "01-secuencia.html",
+      "title": "Secuencia editorial",
+      "tradeoff": "Tres pasos visibles de un vistazo en escritorio; en móvil se apilan.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "02-recorrido.html",
+      "title": "Recorrido vertical",
+      "tradeoff": "La numeración guía la lectura; ocupa más altura.",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "03-recepcion-app.html",
+      "title": "De recepción a la app",
+      "tradeoff": "Distingue lo que ocurre en recepción de la activación en el celular.",
+      "width": 1280,
+      "height": 900
+    }
+  ]
+}
