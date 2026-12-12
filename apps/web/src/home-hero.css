@@ -1,0 +1,316 @@
+#inicio.hero-section {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  overflow: hidden;
+  min-height: max(36rem, 100svh);
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+#inicio :focus-visible {
+  outline: 2px solid var(--background);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--foreground);
+}
+
+#inicio .hero-poster,
+#inicio .hero-video,
+#inicio::before,
+#inicio::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#inicio .hero-poster {
+  z-index: -3;
+  object-fit: cover;
+  object-position: 62% center;
+}
+
+#inicio .hero-video {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 62% center;
+}
+
+#inicio::before,
+#inicio::after {
+  z-index: -1;
+  content: "";
+}
+
+#inicio::before {
+  background: linear-gradient(
+    0deg,
+    rgb(32 35 36 / 0.92) 2%,
+    rgb(32 35 36 / 0.28) 54%,
+    rgb(32 35 36 / 0.56)
+  );
+}
+
+#inicio::after {
+  background: linear-gradient(90deg, rgb(32 35 36 / 0.68), transparent 72%);
+}
+
+#inicio .hero-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-top: clamp(4.5rem, 10vh, 7rem);
+  padding-bottom: clamp(2rem, 6vh, 4.25rem);
+}
+
+#inicio .hero-copy {
+  min-width: 0;
+}
+
+#inicio .hero-eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--sand);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+#inicio #inicio-titulo {
+  margin: 0;
+  color: var(--background);
+  font-size: clamp(2.75rem, 6vw, 4.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+#inicio .hero-intro {
+  margin: 1rem 0 0;
+  max-width: 31ch;
+  color: rgb(255 251 245 / 0.84);
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  text-wrap: pretty;
+}
+
+#inicio .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.75rem;
+}
+
+#inicio .hero-cta-primary {
+  background-color: var(--background);
+  color: var(--foreground);
+  border: 1px solid transparent;
+}
+
+#inicio .hero-cta-primary:hover {
+  background-color: var(--sand);
+  color: var(--foreground);
+}
+
+#inicio .hero-cta-secondary {
+  background-color: rgb(32 35 36 / 0.42);
+  color: var(--background);
+  border-color: rgb(255 251 245 / 0.28);
+  backdrop-filter: blur(16px);
+}
+
+#inicio .hero-cta-secondary:hover {
+  background-color: rgb(255 251 245 / 0.14);
+  border-color: rgb(255 251 245 / 0.45);
+  color: var(--background);
+}
+
+#inicio .hero-price {
+  margin: 1rem 0 0;
+  color: rgb(255 251 245 / 0.74);
+  font-size: 0.875rem;
+}
+
+#inicio .hero-price strong {
+  color: var(--background);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Override home-motion.css div:has(> a[href="#planes"]) rise animation on the utilities bar. */
+#inicio div.hero-utilities.hero-utilities,
+#inicio div.hero-utilities.hero-utilities:focus-within {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 0.05rem;
+  animation: none;
+}
+
+#inicio .hero-media-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem 0.875rem 0.125rem 0.25rem;
+  border-radius: 9999px;
+  background-color: rgb(32 35 36 / 0.48);
+  border: 1px solid rgb(255 251 245 / 0.18);
+  backdrop-filter: blur(16px);
+  color: var(--background);
+}
+
+#inicio .hero-icon-button {
+  color: var(--background);
+  background-color: transparent;
+}
+
+#inicio .hero-icon-button:hover:not(:disabled) {
+  background-color: rgb(255 251 245 / 0.14);
+  color: var(--background);
+}
+
+#inicio .hero-media-label {
+  margin-left: 0.5rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.15em;
+  color: rgb(255 251 245 / 0.82);
+  white-space: nowrap;
+}
+
+#inicio .hero-meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  margin-left: 0.25rem;
+}
+
+#inicio .hero-meter i {
+  width: 2px;
+  background-color: currentColor;
+  border-radius: 3px;
+  transform-origin: bottom;
+  animation: hero-meter-gain 0.78s alternate infinite ease-in-out;
+  animation-play-state: paused;
+}
+
+#inicio .hero-meter i:nth-child(1) {
+  height: 4px;
+}
+
+#inicio .hero-meter i:nth-child(2) {
+  height: 7px;
+  animation-delay: -0.27s;
+}
+
+#inicio .hero-meter i:nth-child(3) {
+  height: 10px;
+  animation-delay: -0.53s;
+}
+
+#inicio .hero-media-controls[data-playing] .hero-meter i {
+  animation-play-state: running;
+}
+
+@keyframes hero-meter-gain {
+  to {
+    transform: scaleY(0.42);
+  }
+}
+
+/* Override home-motion.css right-arrow ::after and hover translate on the Descubre anchor. */
+#inicio a.hero-discover[href="#planes"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--control);
+  padding-left: 1rem;
+  border-left: 1px solid rgb(255 251 245 / 0.22);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: rgb(255 251 245 / 0.84);
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+#inicio a.hero-discover[href="#planes"]:hover {
+  color: var(--background);
+  translate: none;
+}
+
+#inicio a.hero-discover[href="#planes"]::after {
+  content: none;
+  display: none;
+}
+
+#inicio a.hero-discover[href="#planes"]:hover::after {
+  translate: none;
+}
+
+@media (max-width: 63.99rem) {
+  #inicio .hero-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  #inicio .hero-poster,
+  #inicio .hero-video {
+    object-position: 55% center;
+  }
+
+  #inicio::before {
+    background: linear-gradient(
+      0deg,
+      rgb(32 35 36 / 0.96) 4%,
+      rgb(32 35 36 / 0.74) 38%,
+      rgb(32 35 36 / 0.2) 70%,
+      rgb(32 35 36 / 0.5)
+    );
+  }
+
+  #inicio .hero-inner {
+    gap: 1.125rem;
+    padding-bottom: 1.5rem;
+  }
+
+  #inicio .hero-actions {
+    margin-top: 1.25rem;
+    gap: 0.625rem;
+  }
+
+  #inicio .hero-price {
+    font-size: 0.75rem;
+  }
+
+  #inicio div.hero-utilities.hero-utilities {
+    gap: 0.875rem;
+  }
+
+  #inicio .hero-media-controls {
+    padding: 0.125rem 0.25rem;
+  }
+
+  #inicio .hero-meter,
+  #inicio .hero-media-label {
+    display: none;
+  }
+
+  #inicio a.hero-discover[href="#planes"] {
+    padding-left: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #inicio .hero-meter i {
+    animation: none;
+  }
+}

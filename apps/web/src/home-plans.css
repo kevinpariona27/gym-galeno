@@ -1,0 +1,101 @@
+@font-face {
+  font-family: Outfit;
+  src: url('./assets/fonts/outfit-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('./assets/fonts/inter-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+#planes.pricing {
+  --pricing-ink: #0a0a0a;
+  --pricing-paper: #faf8f5;
+  --pricing-champagne: #d6c7b2;
+  --pricing-line: rgb(255 255 255 / 0.10);
+  --pricing-secondary: rgb(250 248 245 / 0.65);
+  background: radial-gradient(ellipse at 23% 0, rgb(214 199 178 / 0.09), transparent 54%), var(--pricing-ink);
+  color: var(--pricing-paper);
+  font-family: Inter, var(--font-sans);
+}
+
+#planes :is(h2, h4, .pricing-price) { font-family: Outfit, var(--font-sans); }
+#planes .pricing-price { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+#planes .pricing-muted { color: var(--pricing-secondary); }
+
+#planes .pricing-label {
+  color: var(--pricing-champagne);
+  font: 500 0.75rem/1.4 Inter, var(--font-sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+#planes .pricing-divider { display: flex; align-items: center; gap: 1rem; }
+#planes .pricing-divider::after { content: ''; flex: 1; height: 1px; background: var(--pricing-line); }
+
+#planes :is(.pricing-method, .pricing-saving) {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+#planes .pricing-method { color: rgb(250 248 245 / 0.75); background: rgb(255 255 255 / 0.04); border: 1px solid var(--pricing-line); }
+#planes .pricing-saving { color: var(--card-saving-ink); background: var(--card-saving-surface); font-weight: 500; }
+
+#planes .pricing-card {
+  --card-ink: var(--pricing-paper);
+  --card-surface: #121214;
+  --card-shadow: none;
+  --card-saving-ink: var(--pricing-ink);
+  --card-saving-surface: var(--pricing-champagne);
+  --card-benefits: rgb(250 248 245 / 0.75);
+  --card-cta-surface: transparent;
+  --card-cta-hover: rgb(255 255 255 / 0.05);
+  --card-cta-border: rgb(255 255 255 / 0.22);
+  --card-cta-hover-border: rgb(255 255 255 / 0.42);
+  color: var(--card-ink);
+  background: var(--card-surface);
+  border: 1px solid var(--pricing-line);
+  box-shadow: var(--card-shadow);
+}
+
+/* Crossing gaps between cards must not restore the annual highlight. */
+#planes:not(:hover) .pricing-featured,
+#planes .pricing-card:hover {
+  --pricing-secondary: rgb(10 10 10 / 0.60);
+  --card-ink: var(--pricing-ink);
+  --card-surface: var(--pricing-paper);
+  --card-shadow: 0 1.25rem 2.75rem rgb(0 0 0 / 0.28);
+  --card-saving-ink: var(--pricing-paper);
+  --card-saving-surface: var(--pricing-ink);
+  --card-benefits: rgb(10 10 10 / 0.80);
+  --card-cta-surface: var(--pricing-ink);
+  --card-cta-hover: rgb(10 10 10 / 0.85);
+  --card-cta-border: var(--pricing-ink);
+  --card-cta-hover-border: var(--pricing-ink);
+}
+
+#planes .pricing-recommendation { font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
+#planes .pricing-benefits { color: var(--card-benefits); }
+#planes .pricing-benefits > li { animation: none; }
+
+#planes .pricing-cta { color: var(--pricing-paper); background: var(--card-cta-surface); border-color: var(--card-cta-border); white-space: normal; text-align: center; }
+#planes .pricing-cta:hover { border-color: var(--card-cta-hover-border); background: var(--card-cta-hover); }
+#planes .pricing-cta:focus-visible { outline: 2px solid var(--card-ink); outline-offset: 3px; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Animate only the incoming highlight; the previous card resets immediately. */
+  #planes:not(:hover) .pricing-featured,
+  #planes .pricing-card:hover {
+    transition: background-color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

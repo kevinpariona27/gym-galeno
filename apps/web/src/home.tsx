@@ -1,144 +1,376 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlertIcon, MenuIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CircleAlertIcon, MenuIcon, PauseIcon, PlayIcon, Volume2Icon, VolumeXIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api } from './api.js';
 import { planFacts, publicNames, shortPrice, type CatalogPlan } from './home-utils.js';
-import { coachPhoto, gymPhotos, heroPhoto } from './photos.js';
+import { gymPhotos } from './photos.js';
+import { Routine } from './home-routine.js';
+import { Steps } from './home-steps.js';
+import { Location } from './home-location.js';
 import './theme.css';
 import './home-motion.css';
+import './home-hero.css';
+import './home-plans.css';
+import './home-gym.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 
 const links = [['#planes', 'Planes'], ['#gym', 'El gym'], ['#empezar', 'Cómo empezar'], ['#ubicacion', 'Ubicación']];
-const steps = [
-  ['Ven con tu DNI', 'En recepción registramos tus datos.'],
-  ['Elige tu plan', 'Pagas ahí mismo y puedes entrenar ese día.'],
-  ['Activa la app', 'Te damos un código para crear tu contraseña.']
-];
-const missing = [
-  ['Dirección', 'Calle, número y una referencia'],
-  ['Horario', 'De lunes a viernes, sábados y domingos'],
-  ['WhatsApp', 'Número del gym']
-];
 const wrap = 'mx-auto w-full max-w-[1240px] px-5 md:px-8';
 const title = 'text-5xl font-bold md:text-6xl';
 
 function Bar() {
   const menu = useRef<HTMLButtonElement>(null);
-  return <header className="sticky top-0 z-40 border-b bg-background">
-    <div className={`${wrap} flex h-16 items-center justify-between gap-6`}>
-      <a href="#inicio" className="font-display text-3xl leading-none font-semibold">Gym Galeno</a>
-      <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">
-        {links.map(([href, text]) => <a key={href} href={href} className="underline-offset-8 hover:underline">{text}</a>)}
-        <Button asChild variant="outline"><a href="/socios">Soy socio</a></Button>
-      </nav>
-      <Sheet>
-        <SheetTrigger asChild><Button ref={menu} variant="ghost" size="icon" className="-mr-2.5 md:hidden" aria-label="Abrir el menú"><MenuIcon /></Button></SheetTrigger>
-        {/* A plain focus() would scroll the page away from the section just chosen. */}
-        <SheetContent onCloseAutoFocus={event => { event.preventDefault(); menu.current?.focus({ preventScroll: true }); }}>
-          <SheetHeader className="p-5">
-            <SheetTitle>Gym Galeno</SheetTitle>
-            <SheetDescription className="sr-only">Secciones de la página</SheetDescription>
-          </SheetHeader>
-          <nav aria-label="Menú" className="grid px-5">
-            {links.map(([href, text]) => <SheetClose key={href} asChild>
-              <a href={href} className="border-b border-divider py-4 text-lg">{text}</a></SheetClose>)}
-            <Button asChild size="lg" className="mt-8"><a href="/socios">Soy socio</a></Button>
-          </nav>
-        </SheetContent>
-      </Sheet>
+  const [section, setSection] = useState(() => window.location.hash);
+
+  useEffect(() => {
+    const updateSection = () => setSection(window.location.hash);
+    window.addEventListener('hashchange', updateSection);
+    return () => window.removeEventListener('hashchange', updateSection);
+  }, []);
+
+  return <header className="fixed inset-x-0 top-0 z-40 pt-3 sm:pt-5">
+    <div className={wrap}>
+      <div className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/35 px-2 text-[#faf8f5] backdrop-blur-md sm:px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <a href="#inicio" className="shrink-0 justify-self-start text-sm leading-none font-semibold tracking-[0.16em] whitespace-nowrap uppercase">Gym Galeno</a>
+        <nav aria-label="Principal" className="hidden items-center gap-4 text-sm md:flex lg:gap-8">
+          {links.map(([href, text]) => <a key={href} href={href} aria-current={section === href ? 'location' : undefined} className="py-2 text-white/75 underline-offset-8 hover:text-white hover:underline aria-[current=location]:text-white aria-[current=location]:underline">{text}</a>)}
+        </nav>
+        <div className="flex shrink-0 items-center gap-1 justify-self-end">
+          <Button asChild variant="outline" shape="pill" className="h-[var(--control)] border-white/20 bg-white/15 px-3 text-white hover:bg-white/25 hover:text-white sm:px-4"><a href="/socios">Soy socio</a></Button>
+          <Sheet>
+            <SheetTrigger asChild><Button ref={menu} variant="ghost" size="icon" className="size-[var(--control)] text-white hover:bg-white/10 hover:text-white md:hidden" aria-label="Abrir el menú"><MenuIcon /></Button></SheetTrigger>
+            {/* A plain focus() would scroll the page away from the section just chosen. */}
+            <SheetContent onCloseAutoFocus={event => { event.preventDefault(); menu.current?.focus({ preventScroll: true }); }}>
+              <SheetHeader className="p-5">
+                <SheetTitle>Gym Galeno</SheetTitle>
+                <SheetDescription className="sr-only">Secciones de la página</SheetDescription>
+              </SheetHeader>
+              <nav aria-label="Menú" className="grid px-5">
+                {links.map(([href, text]) => <SheetClose key={href} asChild>
+                  <a href={href} aria-current={section === href ? 'location' : undefined} className="border-b border-divider py-4 text-lg">{text}</a></SheetClose>)}
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
     </div>
   </header>;
 }
 
 export function Hero({ daily }: { daily: CatalogPlan | undefined }) {
-  return <section id="inicio" aria-labelledby="inicio-titulo" className="bg-sand">
-    <div className={`${wrap} grid items-center gap-8 pt-9 pb-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10 md:py-12 lg:gap-16`}>
-      <div className="min-w-0">
-        <h1 id="inicio-titulo" className="text-[clamp(3.75rem,10vw,5.25rem)] leading-[.88] font-bold lg:text-[clamp(5.25rem,8vw,7.5rem)]">
-          Hoy toca<br /> entrenar
-        </h1>
-        <p className="mt-5 max-w-[31ch] text-lg text-muted-foreground md:mt-7 lg:text-xl">Entrena en Ayacucho con una rutina que puedes seguir desde tu celular.</p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 md:mt-8">
-          <Button asChild size="lg" shape="pill"><a href="#planes">Ver planes</a></Button>
-          <Button asChild variant="editorial-link"><a href="#gym">Conoce el gym</a></Button>
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const wantsSound = useRef(false);
+  const chosenByUser = useRef(false);
+  const heroVisible = useRef(true);
+  const [playing, setPlaying] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const syncMedia = () => {
+      setPlaying(!video.paused && !video.ended);
+    };
+
+    const handleError = () => {
+      setMediaError(true);
+      setPlaying(false);
+    };
+
+    const handleMotionChange = () => {
+      if (motion.matches) {
+        video.autoplay = false;
+        video.pause();
+        syncMedia();
+      }
+    };
+
+    video.defaultMuted = true;
+    video.muted = true;
+
+    const mediaEvents = ['play', 'pause', 'ended', 'volumechange'] as const;
+    for (const eventName of mediaEvents) {
+      video.addEventListener(eventName, syncMedia);
+    }
+    video.addEventListener('error', handleError);
+    motion.addEventListener('change', handleMotionChange);
+
+    if (video.error) {
+      handleError();
+    } else if (!motion.matches) {
+      video.autoplay = true;
+      video.play().catch(syncMedia);
+    } else {
+      video.autoplay = false;
+      video.pause();
+    }
+    syncMedia();
+
+    return () => {
+      for (const eventName of mediaEvents) {
+        video.removeEventListener(eventName, syncMedia);
+      }
+      video.removeEventListener('error', handleError);
+      motion.removeEventListener('change', handleMotionChange);
+    };
+  }, []);
+
+  const handleTogglePlay = () => {
+    const video = videoRef.current;
+    if (!video || mediaError) return;
+    if (video.paused || video.ended) {
+      video.play().catch(() => {
+        setPlaying(!video.paused && !video.ended);
+      });
+    } else {
+      video.pause();
+    }
+  };
+
+  const setSound = (on: boolean) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    wantsSound.current = on;
+    setSoundOn(on);
+    if (!on) { audio.pause(); return; }
+    audio.play().catch(() => { wantsSound.current = false; setSoundOn(false); });
+  };
+
+  const handleToggleMute = () => {
+    chosenByUser.current = true;
+    setSound(!wantsSound.current);
+  };
+
+  // Browsers only allow sound after a gesture: the first click or Enter/Space starts the music,
+  // unless the person already chose, prefers reduced motion, or has scrolled past the hero.
+  useEffect(() => {
+    const audio = audioRef.current;
+    const section = sectionRef.current;
+    if (!audio || !section) return;
+    audio.volume = 0.35;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const resume = () => { if (wantsSound.current && heroVisible.current && !document.hidden) audio.play().catch(() => undefined); };
+    const pause = () => audio.pause();
+    const onGesture = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.code !== 'Enter' && event.code !== 'Space') return;
+      if (chosenByUser.current || motion.matches || !heroVisible.current) return;
+      if (event.target instanceof Element && event.target.closest('.hero-media-controls')) return;
+      setSound(true);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      heroVisible.current = entry.isIntersecting;
+      if (entry.isIntersecting) resume(); else pause();
+    }, { threshold: 0.25 });
+    const onVisibility = () => { if (document.hidden) pause(); else resume(); };
+    observer.observe(section);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', onGesture);
+    window.addEventListener('keydown', onGesture);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('keydown', onGesture);
+      audio.pause();
+    };
+  }, []);
+
+  return <section id="inicio" ref={sectionRef} aria-labelledby="inicio-titulo" className="hero-section">
+    <img src="/videos/hero-gym-poster.jpg" alt="" aria-hidden="true" className="hero-poster" />
+    <video
+      id="hero-video"
+      ref={videoRef}
+      src="/videos/hero-gym.mp4"
+      poster="/videos/hero-gym-poster.jpg"
+      playsInline
+      loop
+      preload="metadata"
+      aria-hidden="true"
+      hidden={mediaError}
+      className="hero-video"
+    />
+    {/* Music: "Deep Urban" by Eugenio Mininni, Mixkit Stock Music Free License (no attribution required). Replace with the gym's own track if there is one. */}
+    <audio id="hero-audio" ref={audioRef} src="/audio/hero-ambient.mp3" loop preload="none" />
+    <div className={`${wrap} hero-inner`}>
+      <div className="hero-copy">
+        <p className="hero-eyebrow">Ayacucho · Entrenamiento &amp; app</p>
+        <h1 id="inicio-titulo">Hoy toca entrenar.</h1>
+        <p className="hero-intro">Entrena en Ayacucho con una rutina que puedes seguir desde tu celular.</p>
+        <div className="hero-actions">
+          <Button asChild size="lg" shape="pill" className="hero-cta-primary"><a href="#planes">Ver planes</a></Button>
+          <Button asChild variant="outline" size="lg" shape="pill" className="hero-cta-secondary"><a href="#gym">Conoce el gym</a></Button>
         </div>
-        {daily && <p className="mt-3 text-sm text-muted-foreground">Desde <strong className="font-semibold text-foreground">{shortPrice(daily.priceCentimos)}</strong> por día</p>}
+        {daily && <p className="hero-price">Desde <strong>{shortPrice(daily.priceCentimos)}</strong> por día · Sin permanencia</p>}
       </div>
-      <figure className="min-w-0">
-        <picture className="block aspect-[5/4] overflow-hidden rounded-xl bg-foreground">
-          <source media="(max-width: 767px)" srcSet={heroPhoto.narrow} />
-          <img src={heroPhoto.wide} alt="Una mujer entrena con una barra de pesas" fetchPriority="high" className="size-full object-cover object-center" />
-        </picture>
-        <figcaption className="mt-2 text-right text-sm text-muted-foreground">Foto de muestra</figcaption>
-      </figure>
+      <div className="hero-utilities">
+        <div className="hero-media-controls" role="group" aria-label="Controles de video" data-playing={playing ? '' : undefined}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            shape="pill"
+            className="hero-icon-button"
+            aria-controls="hero-video"
+            aria-label={playing ? 'Pausar video' : 'Reproducir video'}
+            disabled={mediaError}
+            onClick={handleTogglePlay}
+          >
+            {playing ? <PauseIcon aria-hidden="true" className="size-[1.125rem]" /> : <PlayIcon aria-hidden="true" className="size-[1.125rem]" />}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            shape="pill"
+            className="hero-icon-button"
+            aria-controls="hero-audio"
+            aria-label={soundOn ? 'Silenciar música' : 'Activar música'}
+            onClick={handleToggleMute}
+          >
+            {soundOn ? <Volume2Icon aria-hidden="true" className="size-[1.125rem]" /> : <VolumeXIcon aria-hidden="true" className="size-[1.125rem]" />}
+          </Button>
+          <span className="hero-meter" aria-hidden="true"><i /><i /><i /></span>
+          <span className="hero-media-label" aria-hidden="true">AMBIENT VIDEO</span>
+        </div>
+        <a className="hero-discover" href="#planes">
+          DESCUBRE
+          <ArrowDownIcon aria-hidden="true" className="size-[1.125rem]" />
+        </a>
+      </div>
     </div>
   </section>;
 }
 
 export function Plans({ plans, failed, retry }: { plans: CatalogPlan[] | null; failed: boolean; retry: () => void }) {
-  return <section id="planes" aria-labelledby="planes-titulo" className={`${wrap} py-20 md:py-28`}>
-    <h2 id="planes-titulo" className={title}>Elige tu plan</h2>
-    <p className="mt-4 text-lg text-muted-foreground">Todos se pagan en recepción, con efectivo, Yape o Plin.</p>
-    <div className="mt-10">
+  return <section id="planes" aria-labelledby="planes-titulo" className="pricing px-6 py-16 md:py-24">
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-10 flex flex-col gap-5 md:mb-14 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="pricing-label mb-2">Gym Galeno · Planes</p>
+          <h2 id="planes-titulo" className="text-4xl font-bold tracking-[-0.03em] md:text-5xl">Elige tu plan.</h2>
+        </div>
+        <div className="pricing-muted text-sm md:text-right">
+          <p>Todos se pagan en recepción, con efectivo, Yape o Plin.</p>
+          <div aria-hidden="true" className="mt-3 flex flex-wrap gap-2 md:justify-end">
+            {['Efectivo', 'Yape', 'Plin'].map(method => <span className="pricing-method" key={method}>{method}</span>)}
+          </div>
+        </div>
+      </header>
       {failed && <Alert variant="destructive" className="max-w-xl">
         <CircleAlertIcon aria-hidden="true" />
         <AlertTitle>No se cargaron los precios</AlertTitle>
         <AlertDescription><p>Revisa tu conexión a internet.</p><Button variant="outline" className="mt-3" onClick={retry}>Cargar otra vez</Button></AlertDescription>
       </Alert>}
-      {!plans && !failed && <p role="status">Cargando precios…</p>}
-      {plans && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{plans.map(plan => {
-        const facts = planFacts(plan);
-        return <li key={plan.code}><Card className="h-full gap-0 p-6 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-center max-sm:gap-x-4 max-sm:p-5">
-          <h3 className="text-2xl">{publicNames[plan.code]}</h3>
-          <strong className="font-display text-5xl leading-none font-bold whitespace-nowrap tabular-nums max-sm:row-span-2 sm:mt-8">{shortPrice(plan.priceCentimos)}</strong>
-          <p className="text-muted-foreground max-sm:mt-1 sm:mt-4">{facts.map(fact =>
-            <span key={fact} className={`block ${fact.startsWith('Ahorras') ? 'font-medium text-brand' : ''}`}>{fact}</span>)}</p>
-        </Card></li>;
-      })}</ul>}
+      {!plans && !failed && <p role="status" className="pricing-muted">Cargando precios…</p>}
+      {plans && <>
+        <section aria-labelledby="planes-continuos">
+          <div className="pricing-divider mb-6"><h3 id="planes-continuos" className="pricing-label">Rutina continua</h3></div>
+          <ul className="grid gap-6 lg:grid-cols-3">{plans.filter(plan => plan.code !== 'daily' && plan.code !== 'traveler').map(plan => {
+            const annual = plan.code === 'annual';
+            const saving = plan.listPriceCentimos - plan.priceCentimos;
+            const benefits = ['Acceso completo al gym', 'Rutina en tu celular'];
+            if (saving > 0) benefits.push(annual ? 'Máximo ahorro anual' : 'Descuento incluido');
+            return <li key={plan.code}>
+              <Card className={`pricing-card flex h-full flex-col gap-0 rounded-2xl p-6 sm:p-8${annual ? ' pricing-featured' : ''}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-base font-semibold">{publicNames[plan.code]}</h4>
+                  {saving > 0 && <span className="pricing-saving">Ahorras {shortPrice(saving)}</span>}
+                </div>
+                {annual && saving > 0 && <p className="pricing-recommendation mt-1">Más conveniente</p>}
+                <p className="pricing-price mt-4 text-4xl font-bold">{shortPrice(plan.priceCentimos)}</p>
+                <p className="pricing-muted mt-1 text-sm">{planFacts(plan)[0]}</p>
+                <ul className="pricing-benefits mt-7 space-y-2.5 text-sm">
+                  {benefits.map(benefit => <li key={benefit} className="flex items-start gap-2"><CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />{benefit}</li>)}
+                </ul>
+                <div className="mt-auto pt-8">
+                  <Button asChild variant="outline" shape="pill" className="pricing-cta min-h-11 w-full px-3 text-sm">
+                    <a href="#empezar">{annual ? <>Elegir plan anual <ArrowRightIcon aria-hidden="true" strokeWidth={1.75} /></> : 'Consultar en recepción'}</a>
+                  </Button>
+                </div>
+              </Card>
+            </li>;
+          })}</ul>
+        </section>
+        <section aria-labelledby="planes-ocasionales" className="mt-12">
+          <div className="pricing-divider mb-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h3 id="planes-ocasionales" className="pricing-label">Visitas ocasionales</h3>
+              <p className="pricing-muted text-xs">Para entrenar un día o algunos días de la semana</p>
+            </div>
+          </div>
+          <ul className="grid gap-4 md:grid-cols-2">{plans.filter(plan => plan.code === 'daily' || plan.code === 'traveler').map(plan => (
+            <li key={plan.code}>
+              <Card className="pricing-card flex h-full flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl p-5 sm:px-6">
+                <div className="min-w-0">
+                  <h4 className="text-base font-semibold">{publicNames[plan.code]}</h4>
+                  <p className="pricing-muted mt-1 text-sm">{planFacts(plan).join(' · ')}</p>
+                </div>
+                <p className="pricing-price text-2xl font-bold">{shortPrice(plan.priceCentimos)}</p>
+              </Card>
+            </li>
+          ))}</ul>
+        </section>
+      </>}
     </div>
   </section>;
 }
+
+const gymCaptions = [
+  ['Entrenamiento con barra', 'Peso libre y trabajo de fuerza'],
+  ['Trabajo en polea', 'Ejercicios con máquinas guiadas y poleas'],
+  ['Acondicionamiento', 'Fuerza funcional y trabajo cardiovascular'],
+  ['Entrenamiento con mancuernas', 'Ejercicios con mancuernas y bancos']
+];
 
 export function Gym() {
-  return <section id="gym" aria-labelledby="gym-titulo" className="overflow-hidden bg-sand py-20 md:py-28">
-    <Carousel opts={{ align: 'start' }} aria-labelledby="gym-titulo" className={wrap}>
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h2 id="gym-titulo" className={title}>Conoce el gym</h2>
-          <p className="mt-4 text-lg">Fotos de muestra: aquí irán las del gym.</p>
-        </div>
-        <div className="flex gap-2"><CarouselPrevious /><CarouselNext /></div>
-      </div>
-      <div className="mt-10 [&_[data-slot=carousel-content]]:overflow-visible">
-        <CarouselContent>{gymPhotos.map(photo => <CarouselItem key={photo.src} className="basis-[88%] md:basis-[46%]">
-          <img src={photo.src} alt={photo.alt} width="1100" height="825" loading="lazy" className="aspect-4/3 w-full rounded-xl object-cover" />
-        </CarouselItem>)}</CarouselContent>
-      </div>
-    </Carousel>
-  </section>;
-}
+  const [current, setCurrent] = useState(0);
+  const total = gymPhotos.length;
+  const move = (step: number) => setCurrent(index => (index + step + total) % total);
+  const indexLabel = (index: number) => String(index).padStart(2, '0');
 
-function Routine() {
-  return <section aria-labelledby="rutina-titulo" className={`${wrap} grid items-center gap-10 py-20 md:grid-cols-2 md:gap-16 md:py-28`}>
-    <img src={coachPhoto.src} alt={coachPhoto.alt} width="1100" height="825" loading="lazy" className="aspect-4/3 w-full rounded-xl object-cover md:aspect-4/5" />
-    <div>
-      <h2 id="rutina-titulo" className={title}>Tu rutina, en tu celular</h2>
-      <p className="mt-6 max-w-[52ch] text-lg">Tu entrenador te asigna una rutina. Tú anotas el peso y las repeticiones de cada serie, y después ves cuánto avanzaste.</p>
-      <p className="mt-4 max-w-[52ch] text-lg">Para entrar al gym, muestras el QR de la app en recepción.</p>
-      <div className="mt-10"><Table>
-        <TableCaption className="text-left">Ejemplo de un día anotado: press de banca</TableCaption>
-        <TableHeader><TableRow><TableHead scope="col">Serie</TableHead><TableHead scope="col">Peso</TableHead><TableHead scope="col">Repeticiones</TableHead></TableRow></TableHeader>
-        <TableBody>{[['1', '40 kg', '12'], ['2', '50 kg', '10'], ['3', '55 kg', '8']].map(([set, weight, count]) =>
-          <TableRow key={set}><TableCell>{set}</TableCell><TableCell>{weight}</TableCell><TableCell>{count}</TableCell></TableRow>)}</TableBody>
-      </Table></div>
+  return <section id="gym" aria-labelledby="gym-titulo" className="gym-gallery px-6 py-16 md:py-24">
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="gym-label mb-2">Gym Galeno · El gym</p>
+          <h2 id="gym-titulo" className="text-4xl font-bold tracking-[-0.03em] md:text-5xl">Conoce el gym.</h2>
+          <p className="gym-muted mt-3 max-w-xl text-sm sm:text-base">Una mirada a distintas formas de entrenar: pesas, poleas y acondicionamiento.</p>
+        </div>
+        <div role="group" aria-label="Navegación de la galería" className="flex items-center gap-3">
+          <Button type="button" variant="outline" shape="pill" size="icon" className="gym-arrow" aria-label="Foto anterior" aria-controls="gym-fotos" onClick={() => move(-1)}><ArrowLeftIcon aria-hidden="true" strokeWidth={1.75} /></Button>
+          <Button type="button" variant="outline" shape="pill" size="icon" className="gym-arrow" aria-label="Foto siguiente" aria-controls="gym-fotos" onClick={() => move(1)}><ArrowRightIcon aria-hidden="true" strokeWidth={1.75} /></Button>
+          <span role="status" className="gym-muted ml-2 whitespace-nowrap text-xs font-medium tracking-[0.15em] tabular-nums">{indexLabel(current + 1)} / {indexLabel(total)}</span>
+        </div>
+      </header>
+      <div id="gym-fotos" className="grid gap-5 lg:h-[540px] lg:grid-cols-12 lg:grid-rows-2">
+        {[0, 1, 2].map(offset => {
+          const index = (current + offset) % total;
+          const photo = gymPhotos[index];
+          const [name, caption] = gymCaptions[index];
+          return <figure key={`${current}-${index}`} className={`gym-frame relative overflow-hidden rounded-2xl ${offset === 0 ? 'h-[340px] lg:col-span-7 lg:row-span-2 lg:h-full' : 'h-[240px] lg:col-span-5 lg:h-full'}`}>
+            <img src={photo.src} alt={photo.alt} width="1100" height="825" loading="lazy" />
+            <figcaption className="absolute inset-x-0 bottom-0 p-6">
+              <p className="gym-label mb-1 tabular-nums">{indexLabel(index + 1)}</p>
+              <h3 className="text-lg font-bold">{name}</h3>
+              <p className="gym-muted mt-1 text-sm">{caption}</p>
+            </figcaption>
+          </figure>;
+        })}
+      </div>
+      <p className="gym-muted mt-4 text-xs">Imágenes ilustrativas.</p>
     </div>
   </section>;
 }
+
 
 export default function Home() {
   const [plans, setPlans] = useState<CatalogPlan[] | null>(null);
@@ -156,27 +388,16 @@ export default function Home() {
       <Plans plans={plans} failed={failed} retry={load} />
       <Gym />
       <Routine />
-      <section id="empezar" aria-labelledby="empezar-titulo" className={`${wrap} pb-20 md:pb-28`}>
-        <h2 id="empezar-titulo" className={title}>Cómo empezar</h2>
-        <ol className="mt-10 grid gap-8 md:grid-cols-3">{steps.map(([name, text], index) => <li key={name} className="border-t pt-5">
-          <h3 className="text-3xl">{index + 1}. {name}</h3><p className="mt-3 text-lg text-muted-foreground">{text}</p></li>)}</ol>
-      </section>
-      <section id="ubicacion" aria-labelledby="ubicacion-titulo" className="bg-sand py-20 md:py-28">
-        <div className={wrap}>
-          <h2 id="ubicacion-titulo" className={title}>Estamos en Ayacucho</h2>
-          <dl className="mt-10 grid gap-4 md:grid-cols-3">{missing.map(([name, hint]) =>
-            <div key={name} className="rounded-lg border border-dashed p-6">
-              <dt className="font-display text-2xl leading-none font-semibold">{name}</dt>
-              <dd className="mt-4"><strong className="block font-medium">Falta este dato</strong>{hint}</dd>
-            </div>)}</dl>
-        </div>
-      </section>
+      <Steps />
+      <Location />
     </main>
-    <footer className="border-t">
-      <div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-4 py-10`}>
-        <strong className="mr-auto font-display text-3xl leading-none font-semibold">Gym Galeno</strong>
-        <Button asChild variant="editorial-link"><a href="/socios">Soy socio</a></Button>
-        <Button asChild variant="editorial-link"><a href="/staff">Soy del personal</a></Button>
+    <footer className="bg-[#0a0a0a] px-6 pb-10 text-[#faf8f5]">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row">
+        <p className="text-center sm:text-left"><strong className="text-sm">Gym Galeno</strong><span className="block text-xs text-white/45">© 2026 Gym Galeno · Ayacucho, Perú</span></p>
+        <nav aria-label="Enlaces del sitio" className="flex gap-5 text-xs text-white/65">
+          <a href="/socios" className="inline-flex min-h-11 items-center underline hover:text-white">Soy socio</a>
+          <a href="/staff" className="inline-flex min-h-11 items-center underline hover:text-white">Soy del personal</a>
+        </nav>
       </div>
     </footer>
   </>;
