@@ -1,0 +1,127 @@
+openapi: 3.1.0
+info:
+  title: Proposed Admin aggregate export
+  version: 0.1.0-draft
+  description: >-
+    Local review-only draft, not an active contract, implemented API or authorization to
+    implement. All technical choices in this document, including route, method, transport,
+    parameters, media type, headers, status codes and representations, are provisional.
+    The confirmed issue-specific decisions are S1 “Cierre y control interno de Administración”,
+    S2 “Solo Administración” and S3 “Solo totales ya visibles en el resumen”. The delegated
+    scope uses the existing Admin summary date filters and excludes member-level rows and
+    personal fields. No authoritative export rule, permission or acceptance scenario is
+    assigned here. This standalone draft has no external references.
+servers:
+  - url: /api/v1
+    description: Provisional relative API prefix.
+security:
+  - sessionCookie: []
+paths:
+  /dashboards/admin/export:
+    get:
+      operationId: exportAdminDashboardTotals
+      summary: Provisional download of existing Admin summary totals
+      description: >-
+        Provisional read-only operation. Only an authenticated Admin with access to the
+        existing summary may download; public, Member, Trainer and Reception are denied,
+        and the existing password-change gate applies. No export grants access beyond the
+        summary. Reuse its aggregate definitions and date filters, not individual records.
+        Eligible visible counts are authorized entries, rejected entries, completed workouts
+        and distinct active members today; the last count is independent of the selected
+        range. Where finance is available, eligible sales are count, booked gross, cancelled
+        count and cancelled subtotal; eligible collections are gross, reversals and signed net
+        by the existing cash, Yape and Plin methods. Cancelled sales are separate from booked
+        gross; reversals use the reversal date. No new totals, dimensions, member-level rows,
+        personal fields, raw audit records or drawer figures are allowed. Labels identifying
+        eligible totals are not additional data dimensions. Which totals and what layout appear
+        in the file remain unresolved.
+
+        Apply the existing Admin dashboard's authorization and consistent cash-state snapshot
+        at export time. While any cash session is open, including a retained count, no sales or
+        collection values may be disclosed or inferred, even from an earlier visible snapshot;
+        do not replace unavailable finance with zeroes. Whether this produces an operational-only
+        file or no file is undecided. Fail closed without totals if a safe snapshot cannot be
+        established. CSV serialization, spreadsheet-formula escaping, filename, download and
+        retention policy remain open. The provisional no-store header does not delete a downloaded
+        file. The chosen route does not imply that the operation currently exists.
+      x-authorization:
+        roles: [Admin]
+        scope: Existing visible Admin summary aggregates only
+        status: Review only; separate export permission required
+      x-traceability:
+        specs: [S1, S2, S3]
+        status: No new requirement or acceptance identifiers assigned
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: >-
+            Provisional reuse of the summary's inclusive America/Lima start date. Supply with
+            to, or omit both for today. Dates must be valid, ordered, not future, and span at
+            most 31 calendar days inclusive, as in the existing dashboard's technical bound.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: >-
+            Provisional reuse of the summary's inclusive America/Lima end date. Supply with
+            from, or omit both for today. Unknown, repeated, incomplete or invalid query
+            parameters are rejected as on the existing summary.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: >-
+            Provisional CSV of permitted visible totals only. If a future decision allows a
+            download when finance is unavailable, it contains no finance figures. The CSV
+            grammar, columns, values' textual representation and filename are not yet fixed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: >-
+                  Provisional CSV text; this generic string schema does not define the CSV
+                  layout or waive the content and privacy restrictions described above.
+        '400':
+          description: Provisional invalid or unsupported query response; no totals disclosed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '401':
+          description: Provisional response for an unauthenticated session; no totals disclosed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '403':
+          description: >-
+            Provisional response for a denied role or the existing password-change gate; no
+            totals disclosed. Authentication and authorization precede query validation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '503':
+          description: >-
+            Provisional response when a consistent authorized snapshot cannot be established;
+            no totals disclosed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Provisional reuse of the existing staff-session transport.
+  headers:
+    NoStore:
+      description: Provisional response cache restriction; downloaded-file retention remains open.
+      schema:
+        type: string
+        const: no-store
