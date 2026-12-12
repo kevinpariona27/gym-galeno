@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { api, useTask } from './api.js';
+import { AdminMemberFile } from './admin-member-file.js';
 import { AdminPrices } from './admin-prices.js';
 import AdminPromotions from './admin-promotions.js';
 import { moment } from './dates.js';
@@ -204,7 +205,7 @@ export default function Admin({ currentStaffId, onSignedOut }: { currentStaffId:
     <h1 className="text-5xl">Administración</h1>
     <Tabs.Root defaultValue="prices" activationMode="manual" className="grid gap-5">
       <Tabs.List aria-label="Administración" className="flex flex-wrap gap-2">
-        {[['prices', 'Planes y precios'], ['promotions', 'Promociones'], ['staff', 'Personal'], ['hours', 'Horario']].map(([value, label]) =>
+        {[['prices', 'Planes y precios'], ['promotions', 'Promociones'], ['staff', 'Personal'], ['hours', 'Horario'], ['member-file', 'Ficha del socio']].map(([value, label]) =>
           <Button key={value} asChild variant="ghost" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:hover:bg-primary/85 data-[state=active]:hover:text-primary-foreground">
             <Tabs.Trigger value={value}>{label}</Tabs.Trigger>
           </Button>)}
@@ -213,6 +214,7 @@ export default function Admin({ currentStaffId, onSignedOut }: { currentStaffId:
       <Tabs.Content value="promotions"><AdminPromotions onSignedOut={onSignedOut} /></Tabs.Content>
       <Tabs.Content value="hours"><OpeningHoursEditor /></Tabs.Content>
       <Tabs.Content value="staff"><Accounts currentStaffId={currentStaffId} onSignedOut={onSignedOut} /></Tabs.Content>
+      <Tabs.Content value="member-file"><AdminMemberFile onSignedOut={onSignedOut} /></Tabs.Content>
     </Tabs.Root>
   </>;
 }
