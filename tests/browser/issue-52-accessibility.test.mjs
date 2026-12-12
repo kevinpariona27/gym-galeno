@@ -154,6 +154,21 @@ async function seedStack(stack) {
   await call(memJar, 'POST', `/me/workouts/${workout.id}/finish`, { expectedRevision: workout.revision + 1 });
 }
 
+async function tabActivate(page, selector, name = null) {
+  for (let i = 0; i < 100; i++) {
+    await page.pressKey('Tab');
+    const active = await page.evaluate((selector, name) => {
+      const element = document.activeElement;
+      return element?.matches(selector) && (name === null || element.textContent.trim() === name) && element.matches(':focus-visible');
+    }, selector, name);
+    if (active) {
+      await page.pressKey('Enter');
+      return;
+    }
+  }
+  assert.fail(`No visible keyboard focus for ${name ?? selector}`);
+}
+
 test('public, member and staff screens satisfy keyboard, heading, landmark and label-in-name invariants', { timeout: 90_000 }, async t => {
   const webOutDir = mkdtempSync(join(tmpdir(), 'gym-a11y-web-'));
   t.after(() => rmSync(webOutDir, { recursive: true, force: true }));
@@ -182,11 +197,19 @@ test('public, member and staff screens satisfy keyboard, heading, landmark and l
   await page.pressKey('Enter');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'contenido-principal');
 
-  await page.evaluate(() => document.querySelector('button[aria-label="Abrir el menú"]').click());
+  await tabActivate(page, 'button[aria-label="Abrir el menú"]');
   await page.waitFor(() => !!document.querySelector('[role="dialog"]'), [], 'mobile sheet');
   await page.pressKey('Escape');
   await page.waitFor(() => !document.querySelector('[role="dialog"]'), [], 'sheet closed');
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Abrir el menú');
+
+  await tabActivate(page, 'a[href="/api-docs"]');
+  await page.waitFor(() => location.pathname === '/api-docs' && document.querySelector('h1')?.innerText.includes('Catálogo de planes y precios'), [], 'public API reference');
+  await tabActivate(page, 'summary', 'Esquema de respuesta');
+  await page.waitFor(() => !!document.querySelector('details[open] pre'), [], 'expanded schema');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Esquema de respuesta');
+  await page.pressKey('Enter');
+  await page.waitFor(() => !document.querySelector('details[open]'), [], 'collapsed schema');
 
   // 2. Member app: signed-in title, rest timer aria-live, exercise/history accessible names
   await page.goto(`${stack.webUrl}/socios`);
@@ -234,7 +257,7 @@ test('public, member and staff screens satisfy keyboard, heading, landmark and l
   await page.waitFor(() => document.body.innerText.includes('Panel de Administración'), [], 'admin summary');
   await assertScreenAccessibility(page, 'admin-summary');
 
-  await page.evaluate(() => document.querySelector('a[href="/admin"]').click());
+  await tabActivate(page, 'a[href="/admin"]');
   await page.waitFor(() => document.body.innerText.includes('Precios de planes'), [], 'admin prices');
   await assertScreenAccessibility(page, 'admin-prices');
 
@@ -252,7 +275,7 @@ test('public, member and staff screens satisfy keyboard, heading, landmark and l
   await page.waitFor(() => document.body.innerText.includes('Cuentas del personal'), [], 'admin staff via keyboard');
   await assertScreenAccessibility(page, 'admin-staff');
 
-  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Nueva cuenta')).click());
+  await tabActivate(page, 'button', '+ Nueva cuenta');
   await page.waitFor(() => !!document.querySelector('[role="dialog"]'), [], 'new staff dialog');
   await page.pressKey('Escape');
   await page.waitFor(() => !document.querySelector('[role="dialog"]'), [], 'new staff dialog closed');
@@ -291,8 +314,8 @@ test('public, member and staff screens satisfy keyboard, heading, landmark and l
   await page.evaluate(() => document.querySelector('details summary').click());
   await assertScreenAccessibility(page, 'trainer-home-with-dashboard');
 
-  await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Secciones"] button')].find(b => b.textContent.trim() === 'Plantillas').click());
+  await tabActivate(page, 'nav[aria-label="Secciones"] button', 'Plantillas');
   await assertScreenAccessibility(page, 'trainer-templates');
-  await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Secciones"] button')].find(b => b.textContent.trim() === 'Ejercicios').click());
+  await tabActivate(page, 'nav[aria-label="Secciones"] button', 'Ejercicios');
   await assertScreenAccessibility(page, 'trainer-exercises');
 });

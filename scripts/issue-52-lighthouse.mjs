@@ -19,6 +19,7 @@ const seed = { name: 'Synthetic admin', dni: '00000001', email: 'lighthouse@exam
 const password = 'Lighthouse-Permanent-2026';
 let browser, stack, memberWorkout;
 const measurements = [];
+const publicStates = [];
 try {
   await buildWebApp(buildDir);
   stack = await startE2eStack(buildDir, seed);
@@ -32,7 +33,7 @@ try {
     if (!response.ok) throw new Error(path + ' returned ' + response.status + ': ' + await response.text());
     return response.status === 204 ? null : response.json();
   }, { path, body, method });
-  async function audit(page, route, label, marker) {
+  async function audit(page, route, label, marker, rows = measurements) {
     const url = new URL(route, stack.webUrl).href;
     const result = await lighthouse(url, {
       disableStorageReset: true, onlyCategories: ['performance', 'accessibility'],
@@ -43,20 +44,21 @@ try {
     await page.waitForFunction(text => document.body?.innerText.includes(text), { timeout: 7000 }, marker);
     const { categories, audits } = result.lhr;
     const row = {
-      route, label, displayed: new URL(result.lhr.finalDisplayedUrl).pathname,
+      route: new URL(url).pathname, label, displayed: new URL(result.lhr.finalDisplayedUrl).pathname,
       performance: Math.round(categories.performance.score * 100),
       accessibility: Math.round(categories.accessibility.score * 100),
       lcpMs: Math.round(audits['largest-contentful-paint'].numericValue),
       cls: audits['cumulative-layout-shift'].numericValue
     };
     console.log(JSON.stringify(row));
-    measurements.push(row);
+    rows.push(row);
   }
   await audit(publicPage, '/', 'Public catalog', 'Gym Galeno');
   await audit(publicPage, '/inicio', 'Public catalog alias', 'Gym Galeno');
   await audit(publicPage, '/socios', 'Member sign-in', 'Inicia sesión');
   await audit(publicPage, '/staff', 'Staff sign-in', 'Inicia sesión');
   await audit(publicPage, '/clave', 'Recovery without token', 'Falta el enlace');
+  await audit(publicPage, '/api-docs', 'Public API reference', 'Catálogo de planes y precios', publicStates);
 
   async function fresh() { return (await browser.createBrowserContext()).newPage(); }
   const admin = await fresh();
@@ -72,6 +74,12 @@ try {
   ]) {
     const { staffId } = await request(admin, '/staff', { role, dni, email, name: 'Synthetic ' + role });
     const { token } = await request(admin, '/staff/' + staffId + '/assisted-recovery', { observedDni: dni, originalDocumentChecked: true });
+    if (role === 'Reception') {
+      const recovery = await fresh();
+      await audit(recovery, '/clave#' + token, 'Synthetic token recovery', 'Crea tu contraseña', publicStates);
+      assert.ok(await recovery.evaluate(() => location.hash === ''), 'The recovery form must remove its token from the URL');
+      await recovery.close();
+    }
     const page = await fresh();
     await page.goto(stack.webUrl + '/staff');
     await request(page, '/recovery/completions', { token, newPassword: password });
@@ -163,3 +171,4 @@ try {
   await rm(buildDir, { recursive: true, force: true });
 }
 await writeFile(`${output}.member-workout.json`, JSON.stringify(memberWorkout, null, 2) + '\n');
+await writeFile(`${output}.public-states.json`, JSON.stringify(publicStates, null, 2) + '\n');

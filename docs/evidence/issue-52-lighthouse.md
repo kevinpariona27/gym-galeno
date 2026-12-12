@@ -39,6 +39,39 @@ To reproduce from the checkout root, run `npm ci`, `npm run build`, and install 
 
 After the nine navigation audits, the runner uses the same isolated stack to create one synthetic member with an assigned routine, paid membership and confirmed attendance. It signs the member in through the existing form in a separate browser context. A Lighthouse timespan starts immediately before the workout button interaction and ends when the workout heading and editor control are visible; an accessibility snapshot follows in the same editor state. This is a same-document interaction, not a navigation Performance score or LCP. On a successful run, the unchanged invocation writes the separate `.gym-local/lighthouse-observations.json.member-workout.json` summary: the snapshot accessibility score and, only when Lighthouse emits numeric values, timespan CLS and/or total blocking time in milliseconds. It does not store the full reports, raw snapshot, cookies, credentials or account identifiers. On the verified local run, the open workout editor scored 100/100 in the accessibility snapshot. The workout-opening timespan reported CLS 0.202 and total blocking time 0 ms. These are single-run lab observations, not field results, an accessibility conformance audit, or a navigation Performance score. All nine original navigation rows were preserved. A failed run does not overwrite the sidecar, so check the command exit code before using its contents.
 
+## Focused closeout checks at `956d237`
+
+A temporary copy of the same Lighthouse runner executed only the two missing navigation states on the local synthetic stack. The API reference was anonymous; recovery used a dedicated synthetic Reception account and a one-time token in a fresh context. The check verified that the token was removed from the URL and saved only route paths and scores. These are Lighthouse mobile lab observations, not field measurements.
+
+| Route and state | Performance | Accessibility | LCP | CLS |
+| --- | ---: | ---: | ---: | ---: |
+| `/api-docs`, public reference | 100 | 100 | 652 ms | 0.0010 |
+| `/clave`, one-time token form | 100 | 100 | 633 ms | 0 |
+
+Focused keyboard checks on the same revision:
+
+- At 390 px and 1280 px, Tab reached the public API reference link with visible focus; Enter opened it. Space expanded and collapsed the response schema while focus remained on its summary.
+- A temporary copy of the existing accessibility test opened the mobile menu, followed the Administration link, opened `+ Nueva cuenta`, and activated the Trainer's `Plantillas` and `Ejercicios` controls using Tab and Enter. Its assertions for Escape, focus return and screen invariants passed. Synthetic sign-in and other actions in that fixture were still scripted; this is not a claim that the entire fixture ran without a pointer or script.
+
+## Reproducible coverage on the `956d237` application
+
+The checked-in Lighthouse invocation now also writes `lighthouse-observations.json.public-states.json` beside the original nine-row navigation report and the workout sidecar. It records the public API reference and the one-time token form. Only pathnames and summarized measurements are emitted. Use results from a successful command, not an older sidecar. `npm run test:browser` passed 17/17 with real Tab/Enter activation of the audited controls.
+
+| Screen or state | Lighthouse Performance / Accessibility; LCP | Keyboard evidence |
+| --- | --- | --- |
+| `/` catalog | 79 / 100; 5.41 s | Skip link, menu opening and Escape focus return, API-reference link. |
+| `/inicio` catalog alias | 79 / 100; 5.48 s | Same Home component; direct `#gym` regression, not a second full keyboard journey. |
+| `/api-docs` | 100 / 100; 645 ms | Enter opens the reference and toggles the response schema; the temporary probe also used Space at both widths. |
+| `/socios` sign-in | 100 / 100; 644 ms | Sign in by keyboard in the member workout journey. |
+| `/socios` authenticated workout editor | Accessibility snapshot 100; interaction CLS 0, TBT 0 ms | Start, save a set and finish by keyboard. No navigation LCP for this same-document interaction. |
+| `/staff` sign-in | 100 / 100; 792 ms | Sign in by keyboard in the Reception cash journey. |
+| `/clave` without token | 100 / 100; 622 ms | Missing-link state has no password form; do not conflate it with token recovery. |
+| `/clave` with synthetic token | 100 / 100; 629 ms | Complete setup by keyboard, observe heading focus and use the sign-in link. |
+| `/resumen` Admin summary | 89 / 100; 3.76 s | Temporary probe activated `Actualizar datos` and observed the successful Lima-time result. |
+| `/admin` default section | 86 / 100; 4.21 s | Enter on the Administration link, ArrowRight/Enter between tabs, and open/close the staff dialog by keyboard. |
+| `/reception` | 85 / 100; 4.36 s | Open cash, collect a payment and close cash by keyboard in the synthetic journey. |
+| `/trainer` default section | 87 / 100; 4.06 s | Enter activates templates and exercises; a temporary probe also submitted `Ver panel` by keyboard and observed the panel results. |
+
 ## Remaining acceptance
 
-The navigation audit above covers member sign-in and tokenless recovery, not an authenticated workout or one-time token recovery. The runner now provides the separate workout method described above; one-time token recovery still needs a separate audit method. Complete keyboard journeys for every screen and verification of performance fixes remain necessary. Earlier keyboard, [accessibility](../proposals/issue-52-accessibility.md) and [interaction timing](../proposals/issue-52-performance-evidence.md) results are separate runs.
+Navigation evidence covers the production paths and states above, not every authenticated subview or every interaction. The additional staff dashboard actions were observed in a temporary probe and are not asserted by `npm run test:browser`. Keep the outstanding catalog LCP visible; the measurements do not establish field performance or accessibility conformance. See the [keyboard journeys](issue-52-keyboard-journeys.md), prior [accessibility](../proposals/issue-52-accessibility.md) and [interaction timing](../proposals/issue-52-performance-evidence.md) evidence for the individual checks.
