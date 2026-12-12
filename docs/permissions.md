@@ -64,6 +64,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
 | GET /sessions/current | C: own | C: own | C: own | N | B107, B26, B94, A96 |
 | GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93, B108; A54, A68–A72, A97 |
+| Download aggregate Admin summary export | C: existing summary totals only | N | N | N | B119, A110; public denied; same authorization, password-change gate and cash-blindness as the Admin summary; no individual rows, personal data or additional access; format and contract open |
 | GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
 | GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
 | Consult or register an equipment machine | C | N | N | N | B116, A107; public denied; draft `listEquipmentMachines`, `createEquipmentMachine` |
