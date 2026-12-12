@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: Group class register and public calendar — review draft
+  version: 0.1.0-review
+  description: >-
+    Local proposal only; not an approved or implemented contract. Paths, JSON shapes,
+    status codes, session transport and calendar serialization are provisional technical
+    choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. Lifecycle,
+    validation, management-read access and the permissions for roles other than Admin
+    remain open as described in the companion proposal. Unlisted permissions in the
+    active matrix are denied. No extra user-entered fields are required.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /group-class-occurrences:
+    post:
+      operationId: createGroupClassDraft
+      summary: Save a new group-class occurrence as a draft
+      description: >-
+        Admin is an identified actor. Admin-only access is a provisional fail-closed
+        choice for this operation, not a confirmed exclusion of other roles. A new draft
+        is not present in the public feed. Request fields are limited to the name and
+        start/end identified in the source notes; detailed validation is unresolved.
+      x-authorization: { roles: [Admin], status: provisional }
+      x-source-specs: ['#44 S1', '#44 S2', '#44 S4', '#90 S3', '#90 S5']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OccurrenceInput' }
+      responses:
+        '201':
+          description: Draft saved; the server returns its provisional identifier and state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Occurrence' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /group-class-occurrences/{occurrenceId}/publication:
+    parameters:
+      - { $ref: '#/components/parameters/OccurrenceId' }
+    post:
+      operationId: publishGroupClassOccurrence
+      summary: Explicitly publish an occurrence
+      description: >-
+        Admin only. Explicit publication of a new draft makes it eligible for the
+        public calendar. Whether and how an already published or cancelled occurrence
+        may be published again is unresolved. No publication request body is proposed.
+      x-authorization: { roles: [Admin], status: confirmed-for-publication }
+      x-source-specs: ['#44 S2', '#44 S3', '#44 S4', '#90 S1', '#90 S3']
+      responses:
+        '200':
+          description: Publication accepted; the occurrence representation is returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Occurrence' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /group-class-occurrences/{occurrenceId}/schedule:
+    parameters:
+      - { $ref: '#/components/parameters/OccurrenceId' }
+    patch:
+      operationId: rescheduleGroupClassOccurrence
+      summary: Reschedule an occurrence
+      description: >-
+        Admin is an identified actor. Admin-only access is provisional and fail-closed;
+        other role permissions remain open. Supplying both times together is a
+        provisional interface choice. Whether a published reschedule takes effect in
+        the feed immediately or requires another publication is unresolved. Whenever
+        the updated slot is published, the public event retains its identity.
+      x-authorization: { roles: [Admin], status: provisional }
+      x-source-specs: ['#44 S2', '#44 log', '#90 S4']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleInput' }
+      responses:
+        '200':
+          description: Reschedule accepted under the eventual lifecycle rules; the occurrence representation is returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Occurrence' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /group-class-occurrences/{occurrenceId}/cancellation:
+    parameters:
+      - { $ref: '#/components/parameters/OccurrenceId' }
+    post:
+      operationId: cancelGroupClassOccurrence
+      summary: Cancel an occurrence
+      description: >-
+        Admin only. A previously published occurrence remains the same public event,
+        using its most recently published slot rather than an unpublished edit and
+        marked cancelled until that slot ends. A draft that was never published must
+        not become public through cancellation. Whether draft, ended or already-cancelled
+        occurrences can be cancelled is unresolved. No cancellation request body or
+        reason is proposed.
+      x-authorization: { roles: [Admin], status: confirmed-for-cancellation }
+      x-source-specs: ['#44 S3', '#90 S4', '#90 log']
+      responses:
+        '200':
+          description: Cancellation accepted under the eventual lifecycle rules; the occurrence representation is returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Occurrence' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /calendar/group-classes.ics:
+    get:
+      operationId: getGroupClassCalendar
+      summary: Fetch the public group-class calendar
+      security: []
+      x-authorization: { roles: [Public], status: confirmed-anyone-with-link }
+      x-source-specs: ['#44 S4', '#90 S1', '#90 S2', '#90 S3', '#90 S4', '#90 S5']
+      description: >-
+        Accessible to anyone with the link, with no session required. The feed is a
+        representation of the #44 register, not a separate source. It contains only
+        published group-class events, including previously published cancellations
+        marked through the end of their most recently published slot. It never exposes
+        drafts, personal appointments or private records. Event identity is stable
+        across published reschedules and cancellation. The end-instant boundary,
+        subsequent retention, other event windows and client refresh timing are open.
+        A provisional RFC 5545 representation uses stable UID, DTSTAMP, SUMMARY,
+        DTSTART and DTEND, STATUS:CANCELLED for cancellations, and an advancing
+        SEQUENCE for published changes; calendar metadata is server-generated.
+      responses:
+        '200':
+          description: Calendar representation; clients synchronize on their own schedule.
+          content:
+            text/calendar:
+              schema: { type: string }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Provisional reuse of the existing staff session transport; protected access needs an approved permission row.
+  parameters:
+    OccurrenceId:
+      name: occurrenceId
+      in: path
+      required: true
+      description: Server-generated identifier for the same occurrence across its lifecycle.
+      schema: { type: string }
+  responses:
+    Invalid:
+      description: Invalid input; the occurrence and feed are unchanged. Detailed validation and error bodies are unresolved.
+    Unauthenticated:
+      description: No valid staff session; the occurrence and feed are unchanged.
+    Forbidden:
+      description: Access denied; the occurrence and feed are unchanged. Role and session edge cases need review.
+    NotFound:
+      description: Occurrence not found; the register and feed are unchanged.
+    Conflict:
+      description: State or concurrent-change conflict; the occurrence and feed are unchanged. Applicable cases are unresolved.
+  schemas:
+    OccurrenceInput:
+      type: object
+      additionalProperties: false
+      required: [name, startsAt, endsAt]
+      properties:
+        name: { type: string }
+        startsAt: { $ref: '#/components/schemas/LimaInstant' }
+        endsAt: { $ref: '#/components/schemas/LimaInstant' }
+    ScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { $ref: '#/components/schemas/LimaInstant' }
+        endsAt: { $ref: '#/components/schemas/LimaInstant' }
+    LimaInstant:
+      type: string
+      format: date-time
+      description: >-
+        Provisional RFC 3339 instant for a schedule interpreted in America/Lima.
+        Accepted offsets, normalization and detailed validation are unresolved.
+      example: '2027-05-10T18:00:00-05:00'
+    Occurrence:
+      type: object
+      description: >-
+        Provisional server response. Identifier and status are server-generated
+        metadata, not extra user-entered fields. How current register values and a
+        pending change relate to the last published slot remains open.
+      required: [id, name, startsAt, endsAt, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        startsAt: { $ref: '#/components/schemas/LimaInstant' }
+        endsAt: { $ref: '#/components/schemas/LimaInstant' }
+        status: { type: string, enum: [draft, published, cancelled] }
