@@ -97,6 +97,24 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
   const { webUrl, stop } = await startE2eStack(webOutDir, admin);
   t.after(stop);
 
+  await t.test('the catalog brings the Gym heading into view on a direct link', async t => {
+    for (const [route, width] of [['/', 390], ['/inicio', 1280]]) {
+      const page = await openCdpBrowser(t);
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
+      await page.goto(webUrl + route);
+      await page.waitFor(() => !!document.querySelector('#planes li'), [], 'catalog ready without a fragment');
+      assert.deepEqual(await page.evaluate(() => [location.hash, scrollY]), ['', 0]);
+
+      await page.goto(`${webUrl}${route}?entry=direct#gym`);
+      await page.waitFor(() => !!document.querySelector('#planes li'), [], 'catalog ready on direct entry');
+      await page.waitFor(() => {
+        const heading = document.querySelector('#gym-titulo')?.getBoundingClientRect();
+        return scrollY > 0 && !!heading && heading.top >= 0 && heading.bottom <= innerHeight;
+      }, [], `Gym heading is in view on ${route}#gym`);
+      assert.equal(await page.evaluate(() => location.hash), '#gym');
+    }
+  });
+
   const adminApi = apiClient(webUrl);
   const adminPassword = 'Admin-Keyboard-01';
   await adminApi('POST', '/sessions/staff', { email: admin.email, password: admin.password });
