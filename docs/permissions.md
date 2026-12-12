@@ -70,6 +70,8 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Consult or register dated performed equipment maintenance | C | N | N | N | B116, A107; public denied; draft `listEquipmentMaintenance`, `createEquipmentMaintenance` |
 | Consult, register or explicitly close an equipment fault | C | N | N | N | B116, A107; public denied; draft `listEquipmentFaults`, `createEquipmentFault`, `closeEquipmentFault` |
 | Edit or delete equipment records, or reopen a fault in v1 | N | N | N | N | B116, A107; public denied; no such action is offered in v1 |
+| Publish an announcement | C | N | N | N | B118, A109; publisher chooses the end date; public denied |
+| Read announcements in the private member app | N | N | N | C: authenticated member app | B118, A109; public denied; staff reads remain unconfirmed and denied pending decision |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
 
