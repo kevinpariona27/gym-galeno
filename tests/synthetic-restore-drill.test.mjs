@@ -17,6 +17,31 @@ test('help describes operator-only synthetic scope', () => {
   assert.deepEqual([result.status, result.stderr, result.stdout], [0, '', 'Usage: node scripts/synthetic-restore-drill.mjs [--help]\nSynthetic fixed-fixture operator drill only; accepts no state paths or real data.\nNot a production or generic backup/restore tool.\n']);
 });
 
+test('rejects a corrupted synthetic archive without a success report', () => {
+  // Run the unmodified CLI with a child-only filesystem fault on its fixed fixture.
+  const corruptFixture = `
+    import fs from 'node:fs/promises';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { basename } from 'node:path';
+    const writeFile = fs.writeFile;
+    fs.writeFile = (path, data, ...options) => {
+      if (typeof path === 'string' && basename(path) === 'archive.json') {
+        const archive = JSON.parse(data);
+        archive.payload.rows.members[0].name = 'Corrupted synthetic member';
+        data = JSON.stringify(archive);
+      }
+      return writeFile(path, data, ...options);
+    };
+    syncBuiltinESMExports();
+  `;
+  const result = spawnSync(process.execPath, [
+    '--import', `data:text/javascript,${encodeURIComponent(corruptFixture)}`,
+    'scripts/synthetic-restore-drill.mjs'
+  ], { encoding: 'utf8', timeout: 120000 });
+  assert.deepEqual([result.status, result.stdout, result.stderr],
+    [1, '', 'Synthetic drill failed: Archive integrity failed\n']);
+});
+
 test('all arguments other than help reject before accessing state', t => {
   const dir = mkdtempSync(join(tmpdir(), 'gym-drill-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
