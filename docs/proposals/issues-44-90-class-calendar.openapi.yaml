@@ -8,9 +8,11 @@ info:
     choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. B117
     confirms Admin-only draft creation, rescheduling and draft consultation. In v1 a
     published-and-cancelled class cannot be reopened or deleted; to offer it again,
-    Admin creates another class as a draft. General management-read access, other
-    lifecycle details and validation remain open as described in the companion proposal.
-    Unlisted permissions are denied. No extra user-entered fields are required.
+    Admin creates another class as a draft. Classes may overlap; the register neither
+    assigns rooms nor controls capacity. This does not relax separate end/start ordering
+    validation. General management-read access, other lifecycle details and validation
+    remain open as described in the companion proposal. Unlisted permissions are denied.
+    No extra user-entered fields are required.
 servers:
   - url: /api/v1
 security:
@@ -23,7 +25,8 @@ paths:
       description: >-
         Only Admin may create a draft. A new draft is not present in the public feed.
         Request fields are limited to the name and start/end identified in the source
-        notes; detailed validation is unresolved.
+        notes. Overlap with another class is allowed without assigning rooms or controlling
+        capacity; separate end/start ordering and other detailed validation are unresolved.
       x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S1', '#44 S2', '#44 S4', '#90 S3', '#90 S5']
       requestBody:
@@ -73,8 +76,10 @@ paths:
       summary: Reschedule an occurrence
       description: >-
         Only Admin may reschedule. Supplying both times together is a provisional
-        interface choice. A rescheduled published occurrence keeps its last published
-        slot on the public feed until republication; the event retains its identity.
+        interface choice. Overlap with another class is allowed without assigning rooms or
+        controlling capacity; this does not relax separate end/start ordering validation.
+        A rescheduled published occurrence keeps its last published slot on the public
+        feed until republication; the event retains its identity.
       x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S2', '#44 log', '#90 S4']
       requestBody:

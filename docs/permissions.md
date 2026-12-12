@@ -28,7 +28,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | List one membership's payments | C | N | N | N | B12, B60, B94; `listMembershipPayments`; no totals |
 | Read current plan catalog and prices | C | C | C | C | B81, B99, A85: public, including on the home page; no session or personal data |
 | Read the public catalog API reference | C | C | C | C | B111, A102: public; the reference exposes only the catalog operation and its response schema for every visitor |
-| Create a group-class draft or reschedule an occurrence | C | N | N | N | B117, A108: Admin only; public denied |
+| Create a group-class draft or reschedule an occurrence | C | N | N | N | B117, A108: Admin only; public denied; overlapping classes are allowed without room assignment or capacity control |
 | Consult group-class drafts, including listing drafts | C | N | N | N | B117, A108: Admin only; public denied; no general management-listing grant |
 | Publish or cancel a group-class occurrence | C | N | N | N | B117, A108: Admin only; public denied; other unlisted register actions remain denied |
 | Reopen or delete a published-and-cancelled group-class occurrence in v1 | N | N | N | N | B117, A108: public denied; to offer it again, Admin creates another class as a draft |
@@ -67,7 +67,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
 | GET /sessions/current | C: own | C: own | C: own | N | B107, B26, B94, A96 |
 | GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93, B108; A54, A68–A72, A97 |
-| Download aggregate Admin summary export | C: existing summary totals only, cash closed | N | N | N | B119, A110; public denied; query a fresh summary at download with the same filters; same authorization and password-change gate as the Admin summary; recheck current state; open cash or a retained count yields no file and an explanation; no individual rows, personal data or additional access; format and contract open |
+| Download aggregate Admin summary export | C: all eligible visible summary totals, cash closed | N | N | N | B119, A110; public denied; query a fresh summary at download with the same filters; same authorization and password-change gate as the Admin summary; recheck current state; open cash or a retained count yields no file and an explanation; no individual rows, personal data or additional access; generate at download with no system copy; downloaded-file custody, retention, format and contract remain open |
 | GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
 | GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
 | Consult or register an equipment machine | C | N | N | N | B116, A107; public denied; draft `listEquipmentMachines`, `createEquipmentMachine` |
@@ -75,9 +75,10 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Consult, register or explicitly close an equipment fault | C | N | N | N | B116, A107; public denied; draft `listEquipmentFaults`, `createEquipmentFault`, `closeEquipmentFault` |
 | Edit or delete equipment records, or reopen a fault in v1 | N | N | N | N | B116, A107; public denied; no such action is offered in v1 |
 | Publish an announcement | C | N | N | N | B118, A109; required plain-text title and body, no attachments; publisher chooses the end date; public denied |
-| Withdraw a published announcement | C | N | N | N | B118, A109; public denied; Admin may publish another; no staff-read grant is implied |
+| Withdraw a published announcement | C | N | N | N | B118, A109; public denied; Admin may publish another |
+| List current announcements privately to locate them for withdrawal | C: current only | N | N | N | B118, A109; public denied; separate from the member app read; no expired or withdrawn history grant |
 | Edit a published announcement | N | N | N | N | B118, A109; public denied; Admin may withdraw and publish another instead |
-| Read announcements in the private member app | N | N | N | C: authenticated member app | B118, A109; public denied; withdrawn announcements are not shown; staff reads remain unconfirmed and denied pending decision |
+| Read announcements in the private member app | N | N | N | C: authenticated member app | B118, A109; public denied; withdrawn and expired announcements are not shown; no staff access to this member read |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
 

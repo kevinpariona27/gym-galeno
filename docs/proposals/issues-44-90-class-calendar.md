@@ -1,6 +1,6 @@
 # Joint review draft: group class register and public calendar
 
-**Local proposal only — not approved, implemented or published.** The companion [standalone OpenAPI draft](issues-44-90-class-calendar.openapi.yaml) is an illustration for review, not an active contract. The source notes are [#44](../../odd/tasks/issue-44-class-register-scope.md) and [#90](../../odd/tasks/issue-90-calendar-scope.md). This proposal does not modify the active requirements, permission matrix, delivery plan or API index.
+**Local proposal only — not approved, implemented or published.** The companion [standalone OpenAPI draft](issues-44-90-class-calendar.openapi.yaml) is an illustration for review, not an active contract. Related issues: [#44](https://github.com/kevinpariona27/gym-galeno/issues/44) and [#90](https://github.com/kevinpariona27/gym-galeno/issues/90). This proposal does not modify the active requirements, permission matrix, delivery plan or API index.
 
 ## Evidence and scope
 
@@ -12,11 +12,12 @@
 | Refinement S1 | “Solo Administración para las tres acciones (recomendado)” confirms Admin-only draft creation, rescheduling and draft consultation. |
 | Refinement S2 | “Al volver a publicar; hasta entonces se ve el último horario publicado (recomendado)” keeps the last published slot public until republication. |
 | Refinement S5 | “No en la primera versión; si vuelve a ofrecerse, crear otra clase como borrador” excludes reopening or deleting a published-and-cancelled class in v1. |
+| Refinement S9 | “Permitirlo; el registro no asigna salas ni controla capacidad” permits overlapping classes without room assignment or capacity control. |
 | #44 S4 | A new occurrence is saved as a draft and explicitly published; it is not public before publication. |
 | #90 S1–S2 | The feed is for published group classes only and is accessible to anyone with the link, without requiring a session. |
 | #90 S4 | Updates preserve the published occurrence's identity; cancellation marks that same event. The notes retain a cancelled event until the end of its most recently published time slot. |
 
-The slice excludes bookings, capacity, payments and class attendance. Personal appointments and private member records are not feed content. The confirmed decisions are recorded in B117/A108; other choices remain open.
+The slice excludes bookings, room assignment, capacity control, payments and class attendance. Classes may overlap; this does not relax separate validation of each class's end relative to its start. Personal appointments and private member records are not feed content. The confirmed decisions are recorded in B117/A108; other choices remain open.
 
 ## Occurrence and publication
 
@@ -50,13 +51,14 @@ For interoperability, a **provisional** RFC 5545 representation would serialize 
 3. If an earlier slot is published *after* a later slot, cancellation retention uses that newly published slot, not the later of their end times. An unpublished edit must not silently replace the last published slot used for cancellation.
 4. No role can reopen or delete a published-and-cancelled occurrence in v1; attempts leave the register, counts and feed unchanged. To offer it again, Admin creates another class as a draft, absent from the feed until published.
 5. Reception, Trainer, Member and public requests to create drafts, reschedule, consult drafts, publish or cancel are denied; rejected writes leave the register and feed unchanged and draft content is not disclosed.
+6. With one class at 18:00–19:00 Lima, Admin creates another for 18:30–19:30 and reschedules it to 18:45–19:30. Both overlaps are permitted without assigning a room or controlling capacity; separate end/start ordering validation is not relaxed.
 
 ## Decisions needed before implementation
 
 - Resolve general management listing and consultation of other register records. Confirm protected-session, password-change and cross-origin handling in the active contract.
 - Decide other lifecycle transitions and their responses: editing a draft, correcting a name, publishing again apart from a pending reschedule, cancelling or undoing cancellation of an unpublished draft, deleting other occurrences, and other actions on cancelled or already-ended occurrences. Reopening or deleting a published-and-cancelled class is excluded in v1. Decide repeated-request and concurrent-update behavior. None is implied by a route existing in this draft.
 - Decide how pending changes coexist with the last published slot in the register. A published reschedule and later cancellation preserve the same public event identity.
-- Confirm name and time validation, including empty names, end ordering, past times, overlaps, input offsets and timezone conversion. Decide whether any additional data is optional or required; no such requirement is assumed here.
+- Confirm name and time validation, including empty names, end ordering, past times, input offsets and timezone conversion. The confirmed permission to overlap different classes does not decide or relax end/start ordering for an individual class. Decide whether any additional data is optional or required; no such requirement is assumed here.
 - Decide the exact end-instant boundary, retention after cancellation, visibility of previously ended published events and any feed time window. Ensure no window removes a required cancellation before its latest published slot ends.
 - Review the public URL and operational exposure, feed caching, abuse controls, client compatibility and calendar serialization; a shareable link is not a private access control. Decide identity generation and synchronization/concurrency mechanics without promising client refresh timing.
 - Resolve the remaining applicable business rules and permissions and review an active OpenAPI contract before runtime work, as required by the project's [requirements](../requirements.md) and architecture. Local review of these files alone does not authorize implementation or publication.

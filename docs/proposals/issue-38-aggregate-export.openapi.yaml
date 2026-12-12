@@ -8,10 +8,12 @@ info:
     parameters, media type, headers, status codes and representations, are provisional.
     The confirmed issue-specific decisions are S1 “Cierre y control interno de Administración”,
     S2 “Solo Administración”, S3 “Solo totales ya visibles en el resumen”, refinement S4
-    “Ningún archivo; informar por qué (recomendado)” and refinement S8 “Consultar un resumen
-    nuevo al descargar, con los mismos filtros (recomendado)”. B119/A110 record the rule and scenario.
-    The scope uses the existing Admin summary date filters and excludes member-level rows and
-    personal fields. This standalone draft has no external references.
+    “Ningún archivo; informar por qué (recomendado)”, refinement S8 “Consultar un resumen
+    nuevo al descargar, con los mismos filtros (recomendado)”, refinement S11 “Todos los totales
+    visibles para los filtros elegidos; sin agregar datos nuevos (recomendado)” and refinement S12
+    “No, se genera al descargar y no queda copia en el sistema (recomendado)”. B119/A110 record
+    the rule and scenario. The scope uses the existing Admin summary date filters and excludes
+    member-level rows and personal fields. This standalone draft has no external references.
 servers:
   - url: /api/v1
     description: Provisional relative API prefix.
@@ -34,24 +36,25 @@ paths:
         by the existing cash, Yape and Plin methods. Cancelled sales are separate from booked
         gross; reversals use the reversal date. No new totals, dimensions, member-level rows,
         personal fields, raw audit records or drawer figures are allowed. Labels identifying
-        eligible totals are not additional data dimensions. Which totals and what layout appear
-        in the file remain unresolved.
+        eligible totals are not additional data dimensions. All eligible totals already visible
+        for the selected filters must appear; the file layout remains unresolved.
 
         At download, query a fresh Admin summary with the same filters and recheck current
-        authorization and cash state. Do not use an earlier displayed summary as the export
+        authorization and cash state. Generate the file at download without retaining a copy
+        in the system or on the server. Do not use an earlier displayed summary as the export
         snapshot. While any cash session is open, including a retained count awaiting
         justification, produce no file and explain why.
         No sales or collection values may be disclosed or inferred, even from an earlier visible
         snapshot; do not replace unavailable finance with zeroes. Produce no file or totals if
         a safe snapshot cannot be established. CSV serialization, spreadsheet-formula escaping,
-        filename, download and retention policy remain open. The provisional no-store header
-        does not delete a downloaded file. The chosen route does not imply that the operation
+        filename, download, downloaded-file custody and retention, and legal review remain open.
+        The provisional no-store header does not delete a downloaded file. The chosen route does not imply that the operation
         currently exists.
       x-authorization:
         roles: [Admin]
-        scope: Existing visible Admin summary aggregates only
+        scope: All eligible visible Admin summary aggregates under the selected filters only
       x-traceability:
-        specs: [S1, S2, S3, S4]
+        specs: [S1, S2, S3, S4, S8, S11, S12]
       parameters:
         - name: from
           in: query
@@ -76,7 +79,8 @@ paths:
       responses:
         '200':
           description: >-
-            Provisional CSV of permitted summary totals only when cash is closed.
+            Provisional CSV of all eligible visible summary totals only when cash is closed;
+            no file copy remains in the system or on the server.
             The CSV grammar, columns, values' textual representation and filename are not yet fixed.
           headers:
             Cache-Control:

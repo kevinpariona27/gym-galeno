@@ -3,7 +3,7 @@
   "info": {
     "title": "Proposed local member-app announcements contract",
     "version": "0.1.0-draft",
-    "description": "Review-only, non-final sketch, not an active API or authorization to implement. The quoted scope decisions are S1: Solo Administración; S2: En la app privada del socio; and S3: En una fecha de fin que elige quien publica. B118/A109 record these decisions: Admin alone publishes, authenticated members read in the private app, and the publisher chooses an end date without a default. Visibility lasts through that America/Lima date unless Admin withdraws the announcement; today is allowed and past dates are rejected. A plain-text title and body are required, without attachments. Admin may withdraw a published announcement and publish another, not edit the original; this sketch defines no withdrawal route. Public access, member publication and unconfirmed staff reads are denied; no public-page display or new notification channel is proposed. Technical details remain provisional, including paths, authentication transport, field names, formats, other validation, responses and headers. Staff reading, deletion and other contract choices remain unresolved. This incomplete draft cannot authorize implementation."
+    "description": "Review-only, non-final sketch, not an active API or authorization to implement. The quoted scope decisions are S1: Solo Administración; S2: En la app privada del socio; and S3: En una fecha de fin que elige quien publica. B118/A109 record these decisions: Admin alone publishes, authenticated members read in the private app, and the publisher chooses an end date without a default. Visibility lasts through that America/Lima date unless Admin withdraws the announcement; today is allowed and past dates are rejected. A plain-text title and body are required, without attachments. Admin may withdraw a published announcement and publish another, not edit the original. Admin has a separate private list of only current announcements to locate them for withdrawal, with no expired or withdrawn history grant; this sketch defines neither a list nor a withdrawal route. Public access, member publication and other unconfirmed staff reads are denied; no public-page display or new notification channel is proposed. Technical details remain provisional, including paths, authentication transport, field names, formats, other validation, responses and headers. Other staff reading, history access, deletion and other contract choices remain unresolved. This incomplete draft cannot authorize implementation."
   },
   "servers": [{ "url": "/api/v1" }],
   "security": [{ "sessionCookie": [] }],
@@ -21,7 +21,7 @@
         },
         "responses": {
           "201": {
-            "description": "Provisional: announcement published; no response body or separate Admin read permission.",
+            "description": "Provisional: announcement published; no response body. The confirmed separate Admin current-announcement list is not sketched here.",
             "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
           },
           "400": { "$ref": "#/components/responses/Invalid" },
@@ -34,8 +34,8 @@
       "get": {
         "operationId": "listMemberAnnouncements",
         "summary": "Read announcements in the authenticated member app",
-        "description": "Provisional member-only list. Public callers and all staff roles, including Admin, are denied while staff read permission is unconfirmed. Announcements remain visible through the chosen America/Lima end date unless withdrawn, and are not returned after withdrawal or from the start of the following Lima date. This does not grant members a publication or management action.",
-        "x-authorization": { "roles": ["Member"], "scope": "authenticated member app; public and staff denied pending confirmation" },
+        "description": "Provisional member-only list, distinct from Admin's confirmed private list of current announcements. Public callers and all staff roles, including Admin, are denied this member operation. Announcements remain visible through the chosen America/Lima end date unless withdrawn, and are not returned after withdrawal or from the start of the following Lima date. This does not grant members a publication or management action.",
+        "x-authorization": { "roles": ["Member"], "scope": "authenticated member app; public and staff denied" },
         "x-traceability": { "specs": ["S2", "S3"] },
         "responses": {
           "200": {
@@ -95,7 +95,7 @@
       },
       "Announcement": {
         "type": "object",
-        "description": "Provisional member-visible representation with a plain-text title and body and no attachments; no staff-read grant is implied.",
+        "description": "Provisional member-visible representation with a plain-text title and body and no attachments; the separate Admin current-announcement list is not defined here.",
         "additionalProperties": false,
         "required": ["id", "title", "body", "endDate"],
         "properties": {
