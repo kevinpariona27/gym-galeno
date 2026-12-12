@@ -1,0 +1,110 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Proposed local member-app announcements contract",
+    "version": "0.1.0-draft",
+    "description": "Review-only, non-final sketch, not an active API or authorization to implement. The quoted scope decisions are S1: Solo Administración; S2: En la app privada del socio; and S3: En una fecha de fin que elige quien publica. Admin alone publishes, authenticated members read in the private app, and the publisher chooses the end date. Public access, member publication and unconfirmed staff reads are denied; no public-page display or new notification channel is proposed. All technical details in this document are provisional, including paths, authentication transport, field names, formats, validation, responses and headers; required fields other than the publisher-chosen end date are illustrative. Time zone, expiry boundary, date bounds, content requirements, staff reading, editing and withdrawal remain unresolved. This incomplete draft cannot authorize implementation."
+  },
+  "servers": [{ "url": "/api/v1" }],
+  "security": [{ "sessionCookie": [] }],
+  "paths": {
+    "/announcements": {
+      "post": {
+        "operationId": "publishAnnouncement",
+        "summary": "Publish an announcement as Admin",
+        "description": "Provisional direct-publication sketch. Only an authenticated Admin may publish. The publisher supplies endDate; it is never defaulted. Existing staff password-change and cross-origin protections must not be bypassed. Denied or invalid requests leave stored announcements unchanged. No notification channel or workflow is added. Retry and deduplication behavior are unresolved.",
+        "x-authorization": { "roles": ["Admin"], "scope": "publish only; all other roles and public denied" },
+        "x-traceability": { "specs": ["S1", "S3"], "status": "scope only; authoritative rules and acceptance not assigned" },
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnnouncementInput" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Provisional: announcement published; no response body or separate Admin read permission.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+          },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/me/announcements": {
+      "get": {
+        "operationId": "listMemberAnnouncements",
+        "summary": "Read announcements in the authenticated member app",
+        "description": "Provisional member-only list. Public callers and all staff roles, including Admin, are denied while staff read permission is unconfirmed. Expired announcements are not returned; the time zone and exact inclusive or exclusive expiry boundary are unresolved. This does not grant members a publication or management action.",
+        "x-authorization": { "roles": ["Member"], "scope": "authenticated member app; public and staff denied pending confirmation" },
+        "x-traceability": { "specs": ["S2", "S3"], "status": "scope only; authoritative rules and acceptance not assigned" },
+        "responses": {
+          "200": {
+            "description": "Provisional list of announcements visible to the member.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["announcements"],
+                  "properties": {
+                    "announcements": { "type": "array", "items": { "$ref": "#/components/schemas/Announcement" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "session", "description": "Provisional use of the existing session-cookie convention; the required principal differs by operation." }
+    },
+    "headers": {
+      "NoStore": { "description": "Provisional private-response cache policy.", "schema": { "type": "string", "const": "no-store" } }
+    },
+    "responses": {
+      "Invalid": {
+        "description": "Provisional invalid or missing publication input; no announcement is written.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+      },
+      "Unauthorized": {
+        "description": "Provisional denial: no valid session recognized for this operation; no data is disclosed or written.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+      },
+      "Forbidden": {
+        "description": "Provisional denial: recognized principal is not authorized, or an existing staff password-change or cross-origin guard applies; no data is disclosed or written.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+      }
+    },
+    "schemas": {
+      "AnnouncementInput": {
+        "type": "object",
+        "description": "Provisional fields. Title and body are illustrative required inputs, not confirmed content requirements; date bounds and content rules are unresolved.",
+        "additionalProperties": false,
+        "required": ["title", "body", "endDate"],
+        "properties": {
+          "title": { "type": "string", "description": "Provisional content field; requirements and limits are open." },
+          "body": { "type": "string", "description": "Provisional content field; requirements and limits are open." },
+          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen end date; proposed YYYY-MM-DD wire format. No default. Time zone, cutoff and accepted date range are unresolved." }
+        }
+      },
+      "Announcement": {
+        "type": "object",
+        "description": "Provisional member-visible representation; no staff-read grant is implied.",
+        "additionalProperties": false,
+        "required": ["id", "title", "body", "endDate"],
+        "properties": {
+          "id": { "type": "string", "description": "Provisional identifier." },
+          "title": { "type": "string", "description": "Provisional content field." },
+          "body": { "type": "string", "description": "Provisional content field." },
+          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen end date; exact expiry interpretation remains open." }
+        }
+      }
+    }
+  }
+}
