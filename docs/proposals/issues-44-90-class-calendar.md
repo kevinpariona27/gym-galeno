@@ -11,6 +11,7 @@
 | #44 S3 | “Solo Administración” applies to publishing and cancellation. The #44 notes also identify Admin for registration and rescheduling. |
 | Refinement S1 | “Solo Administración para las tres acciones (recomendado)” confirms Admin-only draft creation, rescheduling and draft consultation. |
 | Refinement S2 | “Al volver a publicar; hasta entonces se ve el último horario publicado (recomendado)” keeps the last published slot public until republication. |
+| Refinement S5 | “No en la primera versión; si vuelve a ofrecerse, crear otra clase como borrador” excludes reopening or deleting a published-and-cancelled class in v1. |
 | #44 S4 | A new occurrence is saved as a draft and explicitly published; it is not public before publication. |
 | #90 S1–S2 | The feed is for published group classes only and is accessible to anyone with the link, without requiring a session. |
 | #90 S4 | Updates preserve the published occurrence's identity; cancellation marks that same event. The notes retain a cancelled event until the end of its most recently published time slot. |
@@ -23,7 +24,7 @@ One occurrence is one scheduled class, with its name and start/end in `America/L
 
 The source register remains authoritative. The feed is a representation of that register, not independently maintained calendar data. Its published event identity stays the same when the occurrence is rescheduled or cancelled. A pending reschedule leaves the last published slot on the public feed until Admin republishes. A cancelled, previously published event is represented as cancelled until the end of the **most recently published** slot, even if a different slot had been published earlier or an unpublished change exists. “Most recently published” refers to publication order, not the maximum of old end times. The register must retain or derive the last published slot well enough to apply this rule; this does not add a field the user must supply.
 
-The exact boundary at the end instant, any retention after it, and the treatment of an occurrence cancelled after its published slot has ended are open. No feed horizon for other published events has been selected. A calendar client refreshes on its own schedule; a changed feed cannot guarantee when a subscriber sees an update or cancellation.
+In v1, a published-and-cancelled class cannot be reopened or deleted. To offer it again, Admin creates another class as a draft, which is not public until explicitly published. The exact boundary at the end instant, any retention after it, and the treatment of an occurrence cancelled after its published slot has ended are open. No feed horizon for other published events has been selected. A calendar client refreshes on its own schedule; a changed feed cannot guarantee when a subscriber sees an update or cancellation.
 
 ## Access and provisional interface
 
@@ -32,7 +33,7 @@ The existing [permission matrix](../permissions.md) records the confirmed action
 | Action | Evidence and draft treatment |
 | --- | --- |
 | Create draft; reschedule | Admin only, per B117 and refinement S1. Other roles are denied. |
-| Publish; cancel | Admin only, per #44 S3. Other roles must not change the register through these actions. |
+| Publish; cancel | Admin only, per #44 S3. Other roles must not change the register through these actions. A published-and-cancelled occurrence cannot be reopened or deleted in v1. |
 | Consult drafts, including listing drafts | Admin only, per B117 and refinement S1. General management listing and consultation of other register records remain unresolved; the draft does not invent a management-read endpoint or grant. |
 | Fetch the calendar | Anyone with the link, including a person without a session. Only eligible published group-class events and their marked cancellations are exposed, never drafts or private records. |
 
@@ -47,12 +48,13 @@ For interoperability, a **provisional** RFC 5545 representation would serialize 
 1. Admin creates a draft with a name and Lima start/end. Its identifier is returned, but the public feed contains neither an event nor a cancellation for it. After Admin explicitly publishes it, the feed can expose the event. A person without a session can fetch the feed; private appointments and records do not appear.
 2. A published class initially has a 10 May 2027 18:00–19:00 Lima slot. After rescheduling to 20:00–21:00 but before republication, a direct feed fetch still shows 18:00–19:00. After republication, the event retains its identity and shows 20:00–21:00. If Admin cancels it before that slot ends, the feed marks that same event cancelled at 20:30 Lima, using the 20:00–21:00 slot. What happens at/after 21:00 remains open.
 3. If an earlier slot is published *after* a later slot, cancellation retention uses that newly published slot, not the later of their end times. An unpublished edit must not silently replace the last published slot used for cancellation.
-4. Reception, Trainer, Member and public requests to create drafts, reschedule, consult drafts, publish or cancel are denied; rejected writes leave the register and feed unchanged and draft content is not disclosed.
+4. No role can reopen or delete a published-and-cancelled occurrence in v1; attempts leave the register, counts and feed unchanged. To offer it again, Admin creates another class as a draft, absent from the feed until published.
+5. Reception, Trainer, Member and public requests to create drafts, reschedule, consult drafts, publish or cancel are denied; rejected writes leave the register and feed unchanged and draft content is not disclosed.
 
 ## Decisions needed before implementation
 
 - Resolve general management listing and consultation of other register records. Confirm protected-session, password-change and cross-origin handling in the active contract.
-- Decide other lifecycle transitions and their responses: editing a draft, correcting a name, publishing again apart from a pending reschedule, cancelling an unpublished draft, undoing a cancellation, deleting, and actions on cancelled or already-ended occurrences. Decide repeated-request and concurrent-update behavior. None is implied by a route existing in this draft.
+- Decide other lifecycle transitions and their responses: editing a draft, correcting a name, publishing again apart from a pending reschedule, cancelling or undoing cancellation of an unpublished draft, deleting other occurrences, and other actions on cancelled or already-ended occurrences. Reopening or deleting a published-and-cancelled class is excluded in v1. Decide repeated-request and concurrent-update behavior. None is implied by a route existing in this draft.
 - Decide how pending changes coexist with the last published slot in the register. A published reschedule and later cancellation preserve the same public event identity.
 - Confirm name and time validation, including empty names, end ordering, past times, overlaps, input offsets and timezone conversion. Decide whether any additional data is optional or required; no such requirement is assumed here.
 - Decide the exact end-instant boundary, retention after cancellation, visibility of previously ended published events and any feed time window. Ensure no window removes a required cancellation before its latest published slot ends.

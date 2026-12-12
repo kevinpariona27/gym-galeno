@@ -6,10 +6,11 @@ info:
     Local proposal only; not an approved or implemented contract. Paths, JSON shapes,
     status codes, session transport and calendar serialization are provisional technical
     choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. B117
-    confirms Admin-only draft creation, rescheduling and draft consultation; general
-    management-read access, other lifecycle details and validation remain open as
-    described in the companion proposal. Unlisted permissions are denied. No extra
-    user-entered fields are required.
+    confirms Admin-only draft creation, rescheduling and draft consultation. In v1 a
+    published-and-cancelled class cannot be reopened or deleted; to offer it again,
+    Admin creates another class as a draft. General management-read access, other
+    lifecycle details and validation remain open as described in the companion proposal.
+    Unlisted permissions are denied. No extra user-entered fields are required.
 servers:
   - url: /api/v1
 security:
@@ -47,8 +48,10 @@ paths:
       summary: Explicitly publish an occurrence
       description: >-
         Admin only. Explicit publication of a new draft makes it eligible for the
-        public calendar. Republication makes a pending reschedule public. Other repeat
-        publication and publication of a cancelled occurrence remain unresolved. No
+        public calendar. Republication makes a pending reschedule public. In v1 a
+        published-and-cancelled occurrence cannot be reopened; to offer it again, Admin
+        creates another class as a draft. Other repeat publication and publication of
+        an occurrence cancelled without prior publication remain unresolved. No
         publication request body is proposed.
       x-authorization: { roles: [Admin], status: confirmed-for-publication }
       x-source-specs: ['#44 S2', '#44 S3', '#44 S4', '#90 S1', '#90 S3']

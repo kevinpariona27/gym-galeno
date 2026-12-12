@@ -7,8 +7,9 @@ info:
     implement. All technical choices in this document, including route, method, transport,
     parameters, media type, headers, status codes and representations, are provisional.
     The confirmed issue-specific decisions are S1 “Cierre y control interno de Administración”,
-    S2 “Solo Administración”, S3 “Solo totales ya visibles en el resumen” and refinement S4
-    “Ningún archivo; informar por qué (recomendado)”. B119/A110 record the rule and scenario.
+    S2 “Solo Administración”, S3 “Solo totales ya visibles en el resumen”, refinement S4
+    “Ningún archivo; informar por qué (recomendado)” and refinement S8 “Consultar un resumen
+    nuevo al descargar, con los mismos filtros (recomendado)”. B119/A110 record the rule and scenario.
     The scope uses the existing Admin summary date filters and excludes member-level rows and
     personal fields. This standalone draft has no external references.
 servers:
@@ -36,9 +37,10 @@ paths:
         eligible totals are not additional data dimensions. Which totals and what layout appear
         in the file remain unresolved.
 
-        Recheck current authorization and cash state at export time. The snapshot source when
-        cash is closed remains open. While any cash session is open,
-        including a retained count awaiting justification, produce no file and explain why.
+        At download, query a fresh Admin summary with the same filters and recheck current
+        authorization and cash state. Do not use an earlier displayed summary as the export
+        snapshot. While any cash session is open, including a retained count awaiting
+        justification, produce no file and explain why.
         No sales or collection values may be disclosed or inferred, even from an earlier visible
         snapshot; do not replace unavailable finance with zeroes. Produce no file or totals if
         a safe snapshot cannot be established. CSV serialization, spreadsheet-formula escaping,
