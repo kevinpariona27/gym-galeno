@@ -24,7 +24,7 @@ A successful drill exits 0, prints one JSON object to stdout and leaves stderr e
 | R2 data and metadata | One synthetic PNG, with matching key, bytes, content type and `memberId` ownership metadata; the restored member points to that object |
 | Cleanup | The command disposes of both runtimes and removes its own temporary workspace; it does not retain a backup file |
 
-SHA-256 detects accidental alteration in the drill. It is not encryption or authenticated proof of provenance. The archive is plaintext synthetic data and is deliberately not suitable for real member records. D1 imports atomically within its batch; the drill does not imply cross-store atomicity with R2. The public tests exercise successful restore and argument rejection, not an injected corruption failure.
+SHA-256 detects accidental alteration in the drill. It is not encryption or authenticated proof of provenance. The archive is plaintext synthetic data and is deliberately not suitable for real member records. D1 imports atomically within its batch; the drill does not imply cross-store atomicity with R2. The public tests exercise successful restore, argument rejection, and a synthetic payload altered without updating its digest. The corrupted archive is rejected with a nonzero exit and no success report.
 
 ## Still required before production
 
