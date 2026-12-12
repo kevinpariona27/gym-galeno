@@ -28,6 +28,8 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | List one membership's payments | C | N | N | N | B12, B60, B94; `listMembershipPayments`; no totals |
 | Read current plan catalog and prices | C | C | C | C | B81, B99, A85: public, including on the home page; no session or personal data |
 | Read the public catalog API reference | C | C | C | C | B111, A102: public; the reference exposes only the catalog operation and its response schema for every visitor |
+| Publish or cancel a group-class occurrence | C | N | N | N | B117, A108: Admin only; public denied; other register actions remain unlisted and denied |
+| Read the public group-class calendar | C | C | C | C | B117, A108: anyone with the link, including without a session; no drafts or private records |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
@@ -62,12 +64,15 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Start training after expiry / overdue block | N | N | N | N | B21, B17; live-session resume is not a new start |
 | GET /sessions/current | C: own | C: own | C: own | N | B107, B26, B94, A96 |
 | GET /dashboards/admin | C: aggregates; finance unavailable while any cash session open | N | N | N | B60, B69, B70, B89–B93, B108; A54, A68–A72, A97 |
+| Download aggregate Admin summary export | C: existing summary totals only | N | N | N | B119, A110; public denied; same authorization, password-change gate and cash-blindness as the Admin summary; no individual rows, personal data or additional access; format and contract open |
 | GET /dashboards/reception | N | C: today's attendance only | N | N | B69, B89; A54, A68 |
 | GET /dashboards/trainer | N | N | C: current assignment aggregate only | N | B68, B69, B89, B90, B93; A54, A68, A69, A72 |
 | Consult or register an equipment machine | C | N | N | N | B116, A107; public denied; draft `listEquipmentMachines`, `createEquipmentMachine` |
 | Consult or register dated performed equipment maintenance | C | N | N | N | B116, A107; public denied; draft `listEquipmentMaintenance`, `createEquipmentMaintenance` |
 | Consult, register or explicitly close an equipment fault | C | N | N | N | B116, A107; public denied; draft `listEquipmentFaults`, `createEquipmentFault`, `closeEquipmentFault` |
 | Edit or delete equipment records, or reopen a fault in v1 | N | N | N | N | B116, A107; public denied; no such action is offered in v1 |
+| Publish an announcement | C | N | N | N | B118, A109; publisher chooses the end date; public denied |
+| Read announcements in the private member app | N | N | N | C: authenticated member app | B118, A109; public denied; staff reads remain unconfirmed and denied pending decision |
 | View audit history | C | N | N | N | B70 |
 | Real refunds / membership freezing / offline financial approval | N | N | N | N | B14, B42 |
 
