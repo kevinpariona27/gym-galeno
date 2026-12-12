@@ -8,30 +8,32 @@
 | --- | --- |
 | #44 S1; #90 S5 | The gym already runs group classes: “Sí, ya dicta clases grupales”. |
 | #44 S2; #90 S3 | The minimum register supports publishing schedules; the calendar reads that register, not a second source. The #44 notes identify a name and start/end in `America/Lima` for each occurrence. |
-| #44 S3 | “Solo Administración” applies to publishing and cancellation. The #44 notes also say Admin registers and reschedules; they do not establish whether another role may do either. |
+| #44 S3 | “Solo Administración” applies to publishing and cancellation. The #44 notes also identify Admin for registration and rescheduling. |
+| Refinement S1 | “Solo Administración para las tres acciones (recomendado)” confirms Admin-only draft creation, rescheduling and draft consultation. |
+| Refinement S2 | “Al volver a publicar; hasta entonces se ve el último horario publicado (recomendado)” keeps the last published slot public until republication. |
 | #44 S4 | A new occurrence is saved as a draft and explicitly published; it is not public before publication. |
 | #90 S1–S2 | The feed is for published group classes only and is accessible to anyone with the link, without requiring a session. |
 | #90 S4 | Updates preserve the published occurrence's identity; cancellation marks that same event. The notes retain a cancelled event until the end of its most recently published time slot. |
 
-The slice excludes bookings, capacity, payments and class attendance. Personal appointments and private member records are not feed content. These notes are input for a decision, not new `B`, `P` or `A` entries.
+The slice excludes bookings, capacity, payments and class attendance. Personal appointments and private member records are not feed content. The confirmed decisions are recorded in B117/A108; other choices remain open.
 
 ## Occurrence and publication
 
 One occurrence is one scheduled class, with its name and start/end in `America/Lima`. A new occurrence starts as a draft. Explicit publication makes it eligible for the public feed. Saving a draft alone must not reveal it, including if it is later cancelled without ever being published.
 
-The source register remains authoritative. The feed is a representation of that register, not independently maintained calendar data. Its published event identity stays the same when the occurrence is rescheduled or cancelled. A cancelled, previously published event is represented as cancelled until the end of the **most recently published** slot, even if a different slot had been published earlier or an unpublished change exists. “Most recently published” refers to publication order, not the maximum of old end times. The register must retain or derive the last published slot well enough to apply this rule; this does not add a field the user must supply.
+The source register remains authoritative. The feed is a representation of that register, not independently maintained calendar data. Its published event identity stays the same when the occurrence is rescheduled or cancelled. A pending reschedule leaves the last published slot on the public feed until Admin republishes. A cancelled, previously published event is represented as cancelled until the end of the **most recently published** slot, even if a different slot had been published earlier or an unpublished change exists. “Most recently published” refers to publication order, not the maximum of old end times. The register must retain or derive the last published slot well enough to apply this rule; this does not add a field the user must supply.
 
 The exact boundary at the end instant, any retention after it, and the treatment of an occurrence cancelled after its published slot has ended are open. No feed horizon for other published events has been selected. A calendar client refreshes on its own schedule; a changed feed cannot guarantee when a subscriber sees an update or cancellation.
 
 ## Access and provisional interface
 
-The existing [permission matrix](../permissions.md) has no rows for these operations; unlisted actions are denied until their authority is recorded there. This review draft is not permission to implement them.
+The existing [permission matrix](../permissions.md) records the confirmed actions below; unlisted actions are denied until their authority is recorded there. This review draft is not permission to implement them.
 
 | Action | Evidence and draft treatment |
 | --- | --- |
-| Create draft; reschedule | The notes identify Admin as an actor. The draft limits these operations to Admin as a **provisional fail-closed choice**; whether any other role may perform them is unresolved. |
+| Create draft; reschedule | Admin only, per B117 and refinement S1. Other roles are denied. |
 | Publish; cancel | Admin only, per #44 S3. Other roles must not change the register through these actions. |
-| Read drafts or manage/list register records | The roles and access rules are unresolved. The draft does not invent a management-read endpoint or grant. |
+| Consult drafts, including listing drafts | Admin only, per B117 and refinement S1. General management listing and consultation of other register records remain unresolved; the draft does not invent a management-read endpoint or grant. |
 | Fetch the calendar | Anyone with the link, including a person without a session. Only eligible published group-class events and their marked cancellations are exposed, never drafts or private records. |
 
 The [OpenAPI draft](issues-44-90-class-calendar.openapi.yaml) proposes `/api/v1` routes, an existing-style `session` cookie for protected operations, JSON request/response shapes, status codes and a `text/calendar` feed. All of those are **provisional technical choices**, not confirmed policy. The draft uses `draft`, `published` and `cancelled` as provisional response states and a server-generated occurrence identifier; the identifier and state are response metadata, not extra input fields. Creation asks only for the name and start/end already identified in #44. Rescheduling proposes supplying the same pair of times together. No instructor, location, reason, capacity or other extra field is required.
@@ -43,16 +45,16 @@ For interoperability, a **provisional** RFC 5545 representation would serialize 
 ## Review scenarios, not approved acceptance IDs
 
 1. Admin creates a draft with a name and Lima start/end. Its identifier is returned, but the public feed contains neither an event nor a cancellation for it. After Admin explicitly publishes it, the feed can expose the event. A person without a session can fetch the feed; private appointments and records do not appear.
-2. A published class initially has a 10 May 2027 18:00–19:00 Lima slot. Once its reschedule to 20:00–21:00 has been published under the eventual workflow, its event retains the same identity and shows the new slot. If Admin cancels it before that slot ends, the feed still marks that same event cancelled at 20:30 Lima, using the 20:00–21:00 slot. This does not decide how a reschedule becomes published or what happens at/after 21:00.
+2. A published class initially has a 10 May 2027 18:00–19:00 Lima slot. After rescheduling to 20:00–21:00 but before republication, a direct feed fetch still shows 18:00–19:00. After republication, the event retains its identity and shows 20:00–21:00. If Admin cancels it before that slot ends, the feed marks that same event cancelled at 20:30 Lima, using the 20:00–21:00 slot. What happens at/after 21:00 remains open.
 3. If an earlier slot is published *after* a later slot, cancellation retention uses that newly published slot, not the later of their end times. An unpublished edit must not silently replace the last published slot used for cancellation.
-4. Non-Admin publication and cancellation requests are denied without a register or feed change. Whether non-Admin staff can create, reschedule or read drafts remains open; the provisional draft denies those writes until resolved.
+4. Reception, Trainer, Member and public requests to create drafts, reschedule, consult drafts, publish or cancel are denied; rejected writes leave the register and feed unchanged and draft content is not disclosed.
 
 ## Decisions needed before implementation
 
-- Confirm the permission rows for creating, rescheduling and reading/listing drafts and the register; resolve whether any staff role besides Admin may perform each action. Confirm protected-session, password-change and cross-origin handling in the active contract.
-- Decide valid lifecycle transitions and their responses: editing a draft, correcting a name, publishing again, cancelling an unpublished draft, undoing a cancellation, deleting, and actions on cancelled or already-ended occurrences. Decide repeated-request and concurrent-update behavior. None is implied by a route existing in this draft.
-- Decide whether a reschedule of an already published occurrence is immediately public or requires another explicit publication, and how pending changes coexist with the last published slot. In either workflow, a published update and later cancellation preserve the same public event identity.
+- Resolve general management listing and consultation of other register records. Confirm protected-session, password-change and cross-origin handling in the active contract.
+- Decide other lifecycle transitions and their responses: editing a draft, correcting a name, publishing again apart from a pending reschedule, cancelling an unpublished draft, undoing a cancellation, deleting, and actions on cancelled or already-ended occurrences. Decide repeated-request and concurrent-update behavior. None is implied by a route existing in this draft.
+- Decide how pending changes coexist with the last published slot in the register. A published reschedule and later cancellation preserve the same public event identity.
 - Confirm name and time validation, including empty names, end ordering, past times, overlaps, input offsets and timezone conversion. Decide whether any additional data is optional or required; no such requirement is assumed here.
 - Decide the exact end-instant boundary, retention after cancellation, visibility of previously ended published events and any feed time window. Ensure no window removes a required cancellation before its latest published slot ends.
 - Review the public URL and operational exposure, feed caching, abuse controls, client compatibility and calendar serialization; a shareable link is not a private access control. Decide identity generation and synchronization/concurrency mechanics without promising client refresh timing.
-- Record approved business rules with evidence, action-by-role permissions, acceptance scenarios and a reviewed active OpenAPI contract before runtime work, as required by the project's [requirements](../requirements.md) and architecture. Local review of these files alone does not authorize implementation or publication.
+- Resolve the remaining applicable business rules and permissions and review an active OpenAPI contract before runtime work, as required by the project's [requirements](../requirements.md) and architecture. Local review of these files alone does not authorize implementation or publication.

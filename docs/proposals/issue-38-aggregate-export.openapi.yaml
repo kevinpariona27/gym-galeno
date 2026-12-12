@@ -7,10 +7,10 @@ info:
     implement. All technical choices in this document, including route, method, transport,
     parameters, media type, headers, status codes and representations, are provisional.
     The confirmed issue-specific decisions are S1 “Cierre y control interno de Administración”,
-    S2 “Solo Administración” and S3 “Solo totales ya visibles en el resumen”. The delegated
-    scope uses the existing Admin summary date filters and excludes member-level rows and
-    personal fields. No authoritative export rule, permission or acceptance scenario is
-    assigned here. This standalone draft has no external references.
+    S2 “Solo Administración”, S3 “Solo totales ya visibles en el resumen” and refinement S4
+    “Ningún archivo; informar por qué (recomendado)”. B119/A110 record the rule and scenario.
+    The scope uses the existing Admin summary date filters and excludes member-level rows and
+    personal fields. This standalone draft has no external references.
 servers:
   - url: /api/v1
     description: Provisional relative API prefix.
@@ -36,21 +36,20 @@ paths:
         eligible totals are not additional data dimensions. Which totals and what layout appear
         in the file remain unresolved.
 
-        Apply the existing Admin dashboard's authorization and consistent cash-state snapshot
-        at export time. While any cash session is open, including a retained count, no sales or
-        collection values may be disclosed or inferred, even from an earlier visible snapshot;
-        do not replace unavailable finance with zeroes. Whether this produces an operational-only
-        file or no file is undecided. Fail closed without totals if a safe snapshot cannot be
-        established. CSV serialization, spreadsheet-formula escaping, filename, download and
-        retention policy remain open. The provisional no-store header does not delete a downloaded
-        file. The chosen route does not imply that the operation currently exists.
+        Recheck current authorization and cash state at export time. The snapshot source when
+        cash is closed remains open. While any cash session is open,
+        including a retained count awaiting justification, produce no file and explain why.
+        No sales or collection values may be disclosed or inferred, even from an earlier visible
+        snapshot; do not replace unavailable finance with zeroes. Produce no file or totals if
+        a safe snapshot cannot be established. CSV serialization, spreadsheet-formula escaping,
+        filename, download and retention policy remain open. The provisional no-store header
+        does not delete a downloaded file. The chosen route does not imply that the operation
+        currently exists.
       x-authorization:
         roles: [Admin]
         scope: Existing visible Admin summary aggregates only
-        status: Review only; separate export permission required
       x-traceability:
-        specs: [S1, S2, S3]
-        status: No new requirement or acceptance identifiers assigned
+        specs: [S1, S2, S3, S4]
       parameters:
         - name: from
           in: query
@@ -75,9 +74,8 @@ paths:
       responses:
         '200':
           description: >-
-            Provisional CSV of permitted visible totals only. If a future decision allows a
-            download when finance is unavailable, it contains no finance figures. The CSV
-            grammar, columns, values' textual representation and filename are not yet fixed.
+            Provisional CSV of permitted summary totals only when cash is closed.
+            The CSV grammar, columns, values' textual representation and filename are not yet fixed.
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -108,7 +106,7 @@ paths:
         '503':
           description: >-
             Provisional response when a consistent authorized snapshot cannot be established;
-            no totals disclosed.
+            no file or totals disclosed.
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'

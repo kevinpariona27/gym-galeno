@@ -5,10 +5,11 @@ info:
   description: >-
     Local proposal only; not an approved or implemented contract. Paths, JSON shapes,
     status codes, session transport and calendar serialization are provisional technical
-    choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. Lifecycle,
-    validation, management-read access and the permissions for roles other than Admin
-    remain open as described in the companion proposal. Unlisted permissions in the
-    active matrix are denied. No extra user-entered fields are required.
+    choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. B117
+    confirms Admin-only draft creation, rescheduling and draft consultation; general
+    management-read access, other lifecycle details and validation remain open as
+    described in the companion proposal. Unlisted permissions are denied. No extra
+    user-entered fields are required.
 servers:
   - url: /api/v1
 security:
@@ -19,11 +20,10 @@ paths:
       operationId: createGroupClassDraft
       summary: Save a new group-class occurrence as a draft
       description: >-
-        Admin is an identified actor. Admin-only access is a provisional fail-closed
-        choice for this operation, not a confirmed exclusion of other roles. A new draft
-        is not present in the public feed. Request fields are limited to the name and
-        start/end identified in the source notes; detailed validation is unresolved.
-      x-authorization: { roles: [Admin], status: provisional }
+        Only Admin may create a draft. A new draft is not present in the public feed.
+        Request fields are limited to the name and start/end identified in the source
+        notes; detailed validation is unresolved.
+      x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S1', '#44 S2', '#44 S4', '#90 S3', '#90 S5']
       requestBody:
         required: true
@@ -47,8 +47,9 @@ paths:
       summary: Explicitly publish an occurrence
       description: >-
         Admin only. Explicit publication of a new draft makes it eligible for the
-        public calendar. Whether and how an already published or cancelled occurrence
-        may be published again is unresolved. No publication request body is proposed.
+        public calendar. Republication makes a pending reschedule public. Other repeat
+        publication and publication of a cancelled occurrence remain unresolved. No
+        publication request body is proposed.
       x-authorization: { roles: [Admin], status: confirmed-for-publication }
       x-source-specs: ['#44 S2', '#44 S3', '#44 S4', '#90 S1', '#90 S3']
       responses:
@@ -68,12 +69,10 @@ paths:
       operationId: rescheduleGroupClassOccurrence
       summary: Reschedule an occurrence
       description: >-
-        Admin is an identified actor. Admin-only access is provisional and fail-closed;
-        other role permissions remain open. Supplying both times together is a
-        provisional interface choice. Whether a published reschedule takes effect in
-        the feed immediately or requires another publication is unresolved. Whenever
-        the updated slot is published, the public event retains its identity.
-      x-authorization: { roles: [Admin], status: provisional }
+        Only Admin may reschedule. Supplying both times together is a provisional
+        interface choice. A rescheduled published occurrence keeps its last published
+        slot on the public feed until republication; the event retains its identity.
+      x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S2', '#44 log', '#90 S4']
       requestBody:
         required: true
@@ -128,8 +127,9 @@ paths:
         representation of the #44 register, not a separate source. It contains only
         published group-class events, including previously published cancellations
         marked through the end of their most recently published slot. It never exposes
-        drafts, personal appointments or private records. Event identity is stable
-        across published reschedules and cancellation. The end-instant boundary,
+        drafts, personal appointments or private records. A pending reschedule does
+        not replace the last published slot before republication. Event identity is
+        stable across published reschedules and cancellation. The end-instant boundary,
         subsequent retention, other event windows and client refresh timing are open.
         A provisional RFC 5545 representation uses stable UID, DTSTAMP, SUMMARY,
         DTSTART and DTEND, STATUS:CANCELLED for cancellations, and an advancing
@@ -192,8 +192,9 @@ components:
       type: object
       description: >-
         Provisional server response. Identifier and status are server-generated
-        metadata, not extra user-entered fields. How current register values and a
-        pending change relate to the last published slot remains open.
+        metadata, not extra user-entered fields. Representation of pending changes in
+        the register response remains open; the public feed retains the last published
+        slot until republication.
       required: [id, name, startsAt, endsAt, status]
       properties:
         id: { type: string }
