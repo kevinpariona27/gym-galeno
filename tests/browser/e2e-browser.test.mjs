@@ -231,6 +231,9 @@ async function runFullE2e(t, viewport) {
 
   // 1. Admin first-login password gate and staff account provisioning
   await signInStaff(adminPage, stack.webUrl, adminSeed.email, adminSeed.password, 'Elige tu contraseña');
+  await adminPage.goto(`${stack.webUrl}/admin`);
+  await adminPage.waitForText('Elige tu contraseña');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /Ficha del socio|DNI del socio|Planes y saldo/);
   await adminPage.fill({ label: 'Contraseña temporal' }, adminSeed.password);
   await adminPage.fill({ label: 'Contraseña nueva' }, adminPass);
   await adminPage.click({ role: 'button', name: 'Cambiar contraseña' });
@@ -295,6 +298,95 @@ async function runFullE2e(t, viewport) {
   await receptionPage.click({ within: { selector: 'form:has([name="method"])' }, role: 'checkbox' });
   await receptionPage.click({ role: 'button', name: 'Cobrar S/ 70.00' });
   await receptionPage.waitForText('Cobraste S/ 70.00. Medio de pago: Yape.');
+
+  const openFilePayments = async () => {
+    const selector = '[role=tabpanel][data-state=active] button[aria-pressed=false]';
+    await adminPage.waitForLocator(selector, { mustBeEnabled: true });
+    await adminPage.evaluate(target => document.querySelector(target).click(), selector);
+  };
+  const findFile = async dni => {
+    await adminPage.fill({ label: 'DNI del socio' }, dni);
+    await adminPage.evaluate(() => document.querySelector('[role="tabpanel"][data-state="active"] form').requestSubmit());
+  };
+  // #138: Admin can read a selected member's plan and payments outside the sales workflow.
+  await adminPage.click({ role: 'tab', name: 'Ficha del socio' });
+  await adminPage.fill({ label: 'DNI del socio' }, mateo.dni);
+  await adminPage.click({ role: 'button', name: 'Buscar socio' });
+  await adminPage.waitForText(mateo.name);
+  await openFilePayments();
+  await adminPage.waitForText('YAPE-101');
+  await adminPage.waitForText('Este socio no tiene una rutina activa.');
+
+  // Provide a second scheduled membership with no payments at the browser's API boundary.
+  await adminPage.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (url, ...args) => {
+      if (String(url).endsWith('/memberships/synthetic-second-membership/payments')) {
+        window.fetch = original;
+        return Response.json({ payments: [] });
+      }
+      const response = await original(url, ...args);
+      if (!String(url).endsWith('/balance')) return response;
+      const balance = await response.json();
+      const first = balance.memberships[0];
+      return Response.json({ ...balance, memberships: [first, { ...first, id: 'synthetic-second-membership',
+        status: 'scheduled', plan: 'annual', paidCentimos: 0, balanceCentimos: first.totalCentimos }] });
+    };
+  });
+  await findFile(mateo.dni);
+  await adminPage.waitForText('Anual · Programado');
+  await adminPage.evaluate(() => {
+    const choices = [...document.querySelectorAll('[role="tabpanel"][data-state="active"] button[aria-pressed]')];
+    choices.find(button => button.textContent.includes('Mensual')).click();
+  });
+  await adminPage.waitForText('YAPE-101');
+  await openFilePayments();
+  await adminPage.waitForText('Esta membresía no tiene pagos.');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /YAPE-101/);
+
+  // Hold a real payment response before switching the selected member (#138).
+  await adminPage.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, ...args) => {
+      const response = original(url, ...args);
+      if (!String(url).endsWith('/payments')) return response;
+      window.fetch = original;
+      const hold = new Promise(resolve => { window.releaseMemberPayment = resolve; });
+      return Promise.all([response, hold]).then(([result]) => result);
+    };
+  });
+
+  await findFile(mateo.dni);
+  await openFilePayments();
+  await adminPage.waitForText('Cargando pagos…');
+  await findFile(lucia.dni);
+  await adminPage.waitForText(lucia.name);
+  await openFilePayments();
+  await adminPage.waitForText(/Registrado por:/);
+  assert.equal(await adminPage.evaluate(async () => {
+    if (!window.releaseMemberPayment) return false;
+    window.releaseMemberPayment();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return true;
+  }), true, 'The earlier payment response was held and released');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.querySelector('[role="tabpanel"][data-state="active"]').innerText),
+    /Mateo Rojas|YAPE-101|Asistencia|Notas generales|Datos médicos|Historial de entrenamiento/);
+  await findFile('99999999');
+  await adminPage.waitForText('No se encontró al socio.');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /Lucía Quispe|YAPE-101|Planes y saldo/);
+
+  // Denied balance is not an empty file and leaves no selected member visible.
+  await adminPage.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, ...args) => {
+      if (!String(url).endsWith('/balance')) return original(url, ...args);
+      window.fetch = original;
+      return Promise.resolve(new Response('{"code":"forbidden"}', { status: 403 }));
+    };
+  });
+  await findFile(mateo.dni);
+  await adminPage.waitForText('No tienes acceso a esta ficha.');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /Mateo Rojas|Planes y saldo|Rutina activa/);
 
   // Meaningful Sale Denial (B32 / A28 / A60):
   // (a) Admin UI refuses a 16% manual discount (max 15%); (b) Trainer session is denied selling a plan (403) with unchanged D1 records.
@@ -411,6 +503,14 @@ async function runFullE2e(t, viewport) {
     await trainerPage.waitForText('Mis socios');
   }
 
+  // The Admin file reads the active snapshot, not the trainer's edit screen (#138).
+  await adminPage.goto(`${stack.webUrl}/admin`);
+  await adminPage.click({ role: 'tab', name: 'Ficha del socio' });
+  await findFile(mateo.dni);
+  await adminPage.waitForText('Fuerza A');
+  await adminPage.waitForText('Sentadilla');
+  await adminPage.assertNoOverflow(`${viewport.name}-admin-member-file`);
+
   // Meaningful Workout Denial (B85 / A64): Mateo has routine + active plan, but NO check-in today -> denied!
   await activateAndSignInMember(memberTwoPage, stack.webUrl, mateo.dni, mateoCode, memberTwoPass);
   await memberTwoPage.waitForText('Fuerza A');
@@ -517,6 +617,33 @@ async function runFullE2e(t, viewport) {
   await adminPage.waitForText('S/ 140.00');
   await adminPage.waitForText('Cobros por medio de pago');
   await adminPage.assertNoOverflow(`${viewport.name}-admin-finance-unlocked`);
+
+  // Loss of the staff session on a read removes the selected file (#138).
+  await adminPage.goto(`${stack.webUrl}/admin`);
+  await adminPage.click({ role: 'tab', name: 'Ficha del socio' });
+  await findFile(mateo.dni);
+  await adminPage.waitForText(mateo.name);
+  await adminPage.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, ...args) => {
+      if (!String(url).endsWith('/payments')) return original(url, ...args);
+      window.fetch = original;
+      return Promise.resolve(new Response('{"code":"unauthorized"}', { status: 401 }));
+    };
+  });
+  await openFilePayments();
+  await adminPage.waitForText('Tu sesión terminó. Inicia sesión otra vez.');
+  assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /Mateo Rojas|Planes y saldo|Rutina activa/);
+
+  // Existing role screens worked above; direct Admin navigation must not mount the file (#138).
+  for (const page of [receptionPage, trainerPage]) {
+    await page.goto(`${stack.webUrl}/admin`);
+    await page.waitForText('Acceso restringido');
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Ficha del socio|DNI del socio|Planes y saldo/);
+  }
+  await memberOnePage.goto(`${stack.webUrl}/admin`);
+  await memberOnePage.waitForText('Iniciar sesión');
+  assert.doesNotMatch(await memberOnePage.evaluate(() => document.body.innerText), /Ficha del socio|DNI del socio|Planes y saldo/);
 
   for (const page of [adminPage, receptionPage, trainerPage, memberOnePage, memberTwoPage]) {
     assert.deepEqual(page.errors, [], `Unexpected browser errors on ${viewport.name}: ${page.errors.join(' | ')}`);
