@@ -654,10 +654,25 @@ async function runFullE2e(t, viewport) {
 
   // Finalize close with justification and verify exact figures + unlocked Admin finance
   await receptionPage.click({ role: 'button', name: 'Explicar un conteo guardado' });
-  await receptionPage.fill({ label: 'Motivo de la diferencia' }, 'Faltante en arqueo de prueba');
-  await receptionPage.click({ role: 'button', name: 'Guardar motivo y cerrar' });
+  for (const target of ['Motivo de la diferencia', 'Guardar motivo y cerrar']) {
+    let focused = false;
+    for (let step = 0; step < 40 && !focused; step++) {
+      await receptionPage.pressKey('Tab');
+      focused = await receptionPage.evaluate(name => {
+        const node = document.activeElement;
+        return node.textContent.trim() === name || [...(node.labels ?? [])].some(label => label.textContent.trim() === name);
+      }, target);
+    }
+    assert.ok(focused, `Cash close control is keyboard reachable: ${target}`);
+    if (target === 'Motivo de la diferencia') {
+      await receptionPage.insertText('Faltante en arqueo de prueba');
+    } else await receptionPage.pressKey('Enter');
+  }
   await receptionPage.waitForText('Confirmar motivo y cierre');
-  await receptionPage.click({ role: 'button', name: 'Confirmar cierre' });
+  await receptionPage.waitFor(() => document.activeElement?.textContent.trim() === 'Cancelar');
+  await receptionPage.pressKey('Tab');
+  assert.equal(await receptionPage.evaluate(() => document.activeElement?.textContent.trim()), 'Confirmar cierre');
+  await receptionPage.pressKey('Enter');
   await receptionPage.waitForText('Caja cerrada.');
   await receptionPage.waitForText('S/ 100.00');
   await receptionPage.waitForText('S/ 120.00');

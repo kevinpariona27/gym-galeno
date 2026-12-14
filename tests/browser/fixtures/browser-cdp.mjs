@@ -315,6 +315,17 @@ export async function launchBrowser() {
           await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
           await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
         },
+        async pressKey(key) {
+          const code = { Tab: 9, Enter: 13 }[key];
+          if (!code) throw new Error(`Unsupported test key: ${key}`);
+          const spec = { key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code,
+            ...(key === 'Enter' ? { text: '\r' } : {}) };
+          await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...spec });
+          await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...spec });
+        },
+        async insertText(text) {
+          await cdp.send('Input.insertText', { text });
+        },
         async fill(spec, value) {
           const encoded = serializeSpec(spec);
           await page.waitForLocator(spec, { mustBeEnabled: true });
