@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import type { Hono, MiddlewareHandler } from 'hono';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from './index.js';
 import { allowedStaff, memberIssuer } from './member-onboarding.js';
@@ -52,10 +52,17 @@ export function registerFrontDesk(app: Hono<AppEnv>, authenticate: MiddlewareHan
   app.post('/api/v1/members/lookups', authenticate, allowedStaff, async c => {
     const parsed = lookup.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(invalid, 400);
+    return memberSummary(c, 'dni', parsed.data.dni);
+  });
+
+  app.get('/api/v1/members/:memberId/summary', authenticate, allowedStaff, c =>
+    memberSummary(c, 'id', c.req.param('memberId')));
+
+  async function memberSummary(c: Context<AppEnv>, field: 'id' | 'dni', value: string) {
     const row = await c.env.DB.prepare(`
       SELECT id, dni, name, phone, email, emergency_name, emergency_phone, emergency_relationship,
         password_hash IS NOT NULL AS activated, photo IS NOT NULL AS has_photo
-      FROM members WHERE dni = ?`).bind(parsed.data.dni).first<{
+      FROM members WHERE ${field} = ?`).bind(value).first<{
         id: string; dni: string; name: string; phone: string; email: string | null; emergency_name: string;
         emergency_phone: string; emergency_relationship: string | null; activated: number; has_photo: number;
       }>();
@@ -66,7 +73,7 @@ export function registerFrontDesk(app: Hono<AppEnv>, authenticate: MiddlewareHan
         ...(row.emergency_relationship === null ? {} : { relationship: row.emergency_relationship }) },
       activated: row.activated === 1, hasPhoto: row.has_photo === 1
     }, 200);
-  });
+  }
 
   // The app already authenticates every /staff path.
   app.get('/api/v1/staff', adminOnly, async c => {
