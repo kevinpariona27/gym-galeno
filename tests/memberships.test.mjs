@@ -15,7 +15,7 @@ const invalid = { code: 'invalid_request', message: 'Invalid request.' };
 const unauthorized = { code: 'unauthorized', message: 'Authentication required.' };
 const forbidden = { code: 'forbidden', message: 'Membership operation denied.' };
 
-async function fixture(t, authenticated = false) {
+async function fixture(t, authenticated = false, instant = '2026-02-01T04:59:59Z', beforePasswordChange) {
   const dir = mkdtempSync(join(tmpdir(), 'gym-u3-'));
   let worker;
   t.after(async () => { if (worker) await worker.dispose(); rmSync(dir, { recursive: true, force: true }); });
@@ -34,7 +34,7 @@ async function fixture(t, authenticated = false) {
   const bundle = await build({
     stdin: {
       contents: `import { createStaffIdentityApp } from './apps/api/src/index.ts';
-        export default createStaffIdentityApp({ now: () => Date.parse('2026-02-01T04:59:59Z') });`,
+        export default createStaffIdentityApp({ now: () => Date.parse(${JSON.stringify(instant)}) });`,
       resolveDir: process.cwd(), loader: 'ts'
     },
     bundle: true, format: 'esm', platform: 'browser', write: false
@@ -55,6 +55,7 @@ async function fixture(t, authenticated = false) {
     return response.headers.get('set-cookie').split(';')[0];
   };
   const temporary = await signIn(staffAdmin.email, staffAdmin.password);
+  if (beforePasswordChange) await beforePasswordChange(request, temporary);
   const changed = await request('/me/password', 'PATCH', {
     currentPassword: staffAdmin.password, newPassword: permanent
   }, temporary);
@@ -326,6 +327,88 @@ test('sales use Lima dates and authorized discounts; renewals append without ove
     plan: 'monthly', startDate: '2026-01-31', endDateExclusive: '2026-02-28', listPriceCentimos: 7000,
     appliedDiscountPercent: 15, totalCentimos: 5950
   }));
+});
+
+test('expiring plans respect Lima boundaries, continuity and staff-only access', async t => {
+  const { request, admin, createMember, createStaff, memberSession, database } =
+    await fixture(t, true, '2026-12-12T04:59:59Z', async (request, temporary) => {
+      await expectJson(await request('/memberships/expiring', 'GET', undefined, temporary), 403,
+        { code: 'password_change_required', message: 'Password change required.' });
+    });
+  const reception = await createStaff('Reception', '00002222');
+  const trainer = await createStaff('Trainer', '00003333');
+  const id = await createMember('00004444');
+  const member = await memberSession(id, '00004444');
+  const list = cookie => request('/memberships/expiring', 'GET', undefined, cookie);
+  const denied = async () => {
+    await expectJson(await list(), 401, unauthorized);
+    await expectJson(await list(member), 401, unauthorized);
+    await expectJson(await list(trainer), 403, forbidden);
+  };
+  await denied();
+  const asOfDate = '2026-12-11';
+  const expected = plans => ({ asOfDate, plans, hasMore: false });
+  await expectJson(await list(admin), 200, expected([]));
+  const db = await database();
+  const sale = (memberId, plan, startDate) => request(`/members/${memberId}/memberships`, 'POST',
+    { plan, startDate, paymentDeadline: asOfDate }, admin);
+  const period = await responseBody(await sale(id, 'monthly', asOfDate), 201);
+  const row = { memberId: id, memberName: 'Synthetic Member', planCode: 'monthly', endDateExclusive: '2026-12-18' };
+  for (const [start, end, visible] of [
+    ['2026-11-11', '2026-12-11', false],
+    ['2026-11-19', '2026-12-19', false],
+    ['2026-11-12', '2026-12-12', true],
+    ['2026-11-18', '2026-12-18', true]
+  ]) {
+    await db.prepare('UPDATE memberships SET start_date = ?, end_date_exclusive = ? WHERE id = ?')
+      .bind(start, end, period.id).run();
+    await expectJson(await list(reception), 200, expected(visible ? [{ ...row, endDateExclusive: end }] : []));
+  }
+  const balance = async () => responseBody(await request(`/members/${id}/balance`, 'GET', undefined, admin), 200);
+  const original = await balance();
+  await denied();
+  assert.deepEqual(await balance(), original);
+  const adjacent = await responseBody(await sale(id, 'daily', '2026-12-18'), 201);
+  await expectJson(await list(admin), 200, expected([]));
+  await responseBody(await request(`/memberships/${adjacent.id}/cancellation`, 'POST',
+    { reason: 'Synthetic cancellation' }, admin), 200);
+  await expectJson(await list(admin), 200, expected([row]));
+  const renewal = await responseBody(await request(`/members/${id}/memberships/renewals`, 'POST',
+    { plan: 'daily', paymentDeadline: asOfDate }, admin), 201);
+  await expectJson(await list(reception), 200, expected([]));
+  await responseBody(await request(`/memberships/${renewal.id}/cancellation`, 'POST',
+    { reason: 'Synthetic cancellation' }, admin), 200);
+  await responseBody(await sale(id, 'daily', '2026-12-19'), 201);
+  await expectJson(await list(reception), 200, expected([row]));
+});
+
+test('expiring plans paginate 50 then 1 in exclusive-end and member order', async t => {
+  const { request, admin, createStaff, createMember, database } = await fixture(t, true);
+  const reception = await createStaff('Reception', '00002222');
+  const asOfDate = '2026-01-31';
+  const plans = [];
+  for (let i = 0; i < 51; i++) {
+    const memberId = await createMember(String(10000000 + i));
+    await responseBody(await request(`/members/${memberId}/memberships`, 'POST',
+      { plan: 'daily', paymentDeadline: asOfDate }, admin), 201);
+    plans.push({ memberId, memberName: 'Synthetic Member', planCode: 'daily', endDateExclusive: '2026-02-01' });
+  }
+  plans.sort((a, b) => a.memberId < b.memberId ? -1 : 1);
+  const last = plans.shift();
+  const db = await database();
+  await db.prepare("UPDATE memberships SET plan = 'monthly', start_date = '2026-01-02', end_date_exclusive = '2026-02-02' WHERE member_id = ?")
+    .bind(last.memberId).run();
+  for (const cookie of [admin, reception]) {
+    const list = query => request('/memberships/expiring' + query, 'GET', undefined, cookie);
+    await expectJson(await list(''), 200, { asOfDate, plans, hasMore: true });
+    await expectJson(await list('?page=2'), 200, {
+      asOfDate, plans: [{ ...last, planCode: 'monthly', endDateExclusive: '2026-02-02' }], hasMore: false
+    });
+    await expectJson(await list('?page=3'), 200, { asOfDate, plans: [], hasMore: false });
+    for (const query of ['?page=0', '?page=1.5', '?page=1&page=2']) {
+      await expectJson(await list(query), 400, invalid);
+    }
+  }
 });
 
 const promotionUnavailable = { code: 'promotion_unavailable', message: 'Promotion cannot be used for this sale.' };

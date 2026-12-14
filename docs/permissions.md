@@ -31,6 +31,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | Publish or cancel a group-class occurrence | C | N | N | N | B117, A108: Admin only; public denied; other register actions remain unlisted and denied |
 | Read the public group-class calendar | C | C | C | C | B117, A108: anyone with the link, including without a session; no drafts or private records |
 | Sell or renew membership; set initial payment deadline | C | C | N | N | B04, B06, B08, B79 |
+| Read internal expiring plans | C | C | N | N | B120, A111; `listExpiringPlans`; no contact details, messages or additional file access |
 | Read individual member balance | C | C | N | C: own, including while blocked | B21, B80: no cash totals or financial reports |
 | Apply manual discount with reason | C | N | N | N | B32, B56: whole %, max 15, no stacking |
 | Create or end a promotion | C | N | N | N | B97, B108, A97: own price and dates, managed in Administration |

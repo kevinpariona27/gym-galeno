@@ -234,6 +234,39 @@ export function registerMemberships(app: Hono<AppEnv>, authenticate: MiddlewareH
   app.post('/api/v1/members/:memberId/memberships', authenticate, sell(false));
   app.post('/api/v1/members/:memberId/memberships/renewals', authenticate, sell(true));
 
+  app.get('/api/v1/memberships/expiring', authenticate, async c => {
+    const actor = c.get('actor');
+    if (actor.must_change_password) return c.json(needsPassword, 403);
+    if (actor.role !== 'Admin' && actor.role !== 'Reception') return c.json(forbidden, 403);
+    const pages = c.req.queries('page') ?? ['1'];
+    const offset = (Number(pages[0]) - 1) * 50;
+    if (pages.length !== 1 || !/^[1-9]\d*$/.test(pages[0]) || !Number.isSafeInteger(offset)) {
+      return c.json(invalid, 400);
+    }
+
+    const now = clock();
+    const asOfDate = limaCalendar.format(now);
+    const session = [actor.sessionHash, actor.id, now, actor.password_hash, 0];
+    const db = c.env.DB;
+    const { results } = await db.prepare(`
+      SELECT m.member_id AS memberId, person.name AS memberName, m.plan AS planCode,
+             m.end_date_exclusive AS endDateExclusive
+      FROM memberships AS m JOIN members AS person ON person.id = m.member_id
+      WHERE EXISTS (${salesGuard})
+        AND m.cancelled_at IS NULL AND m.start_date <= ?
+        AND m.end_date_exclusive > ? AND m.end_date_exclusive <= date(?, '+7 days')
+        AND NOT EXISTS (
+          SELECT 1 FROM memberships AS successor
+          WHERE successor.member_id = m.member_id AND successor.cancelled_at IS NULL
+            AND successor.start_date = m.end_date_exclusive
+        )
+      ORDER BY m.end_date_exclusive, m.member_id
+      LIMIT 51 OFFSET ?`).bind(...session, asOfDate, asOfDate, asOfDate, offset).all();
+    if (!results.length && !await db.prepare(salesGuard).bind(...session).first()) return c.json(forbidden, 403);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ asOfDate, plans: results.slice(0, 50), hasMore: results.length > 50 }, 200);
+  });
+
   app.get('/api/v1/members/:memberId/balance', authenticate, async c => {
     const actor = c.get('actor');
     if (actor.must_change_password) return c.json(needsPassword, 403);

@@ -139,6 +139,51 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /memberships/expiring:
+    get:
+      operationId: listExpiringPlans
+      description: >-
+        Active, non-cancelled plans with today < exclusive end <= today + 7 Lima calendar days.
+        Exclude a member's plan if another non-cancelled plan starts on its exclusive end.
+        Sort by exclusive end then member ID ascending. Return up to 50 rows, including an
+        empty list for a page beyond the last. No messages or membership changes.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Admin, Reception], scope: internal expiring plans only }
+      x-traceability: { rules: [B120, B02, B05], acceptance: [A111] }
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: One page of eligible plans, without contact or document details.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [asOfDate, plans, hasMore]
+                properties:
+                  asOfDate: { type: string, format: date }
+                  hasMore: { type: boolean }
+                  plans:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [memberId, memberName, planCode, endDateExclusive]
+                      properties:
+                        memberId: { type: string, minLength: 1 }
+                        memberName: { type: string }
+                        planCode: { $ref: '#/components/schemas/PlanCode' }
+                        endDateExclusive: { type: string, format: date }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /members/{memberId}/balance:
     parameters:
       - $ref: '#/components/parameters/MemberId'
