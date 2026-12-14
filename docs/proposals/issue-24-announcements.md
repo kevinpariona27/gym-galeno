@@ -15,8 +15,9 @@ The confirmed issue decisions include these exact quotations from the recorded s
 | Refinement S6 | “Título y cuerpo obligatorios, ambos en texto plano; sin adjuntos” | Title and body are required plain text; no attachments. |
 | Refinement S7 | “Administración puede retirarlo y publicar otro; no editar el original” | Admin may withdraw a published announcement and publish another, not edit the original. |
 | Refinement S10 | “Lista privada para Administración, solo de anuncios vigentes (recomendado)” | Admin has a private current-announcement list to locate announcements for withdrawal. |
+| Refinement S15 | “Primero el publicado más recientemente (recomendado)” | Current announcements appear newest-published first. |
 
-The end date is the expiry, not a system-selected duration. An announcement remains visible through the end of its chosen America/Lima date unless Admin withdraws it; it is no longer shown after withdrawal or from the start of the following Lima date. Publication for today is allowed; a past Lima date is rejected. No default end date is authorized. Each announcement requires a plain-text title and body and has no attachments. Admin can withdraw a published announcement and publish another instead; the published original cannot be edited. A separate private list lets Admin locate only current announcements for withdrawal; expired and withdrawn announcements do not appear and no history access is granted.
+The end date is the expiry, not a system-selected duration. An announcement remains visible through the end of its chosen America/Lima date unless Admin withdraws it; it is no longer shown after withdrawal or from the start of the following Lima date. Publication for today is allowed; a past Lima date is rejected. No default end date is authorized. Each announcement requires a plain-text title and body and has no attachments. Admin can withdraw a published announcement and publish another instead; the published original cannot be edited. A separate private list lets Admin locate only current announcements for withdrawal; expired and withdrawn announcements do not appear and no history access is granted. Current announcements in both that list and the member app appear newest-published first; tie ordering and pagination remain open.
 
 The task also restricts this draft: no public page or unauthenticated access, no member publishing, no new notification channel, and no additional notification workflow. These are boundaries for this work, not additional quoted business decisions. No push, email, SMS, or other delivery is proposed.
 
@@ -41,7 +42,7 @@ Members have read access in the authenticated app only, not a management grant. 
 - Illustrate publication with `POST /announcements` for an authenticated Admin and member reading with `GET /me/announcements` for an authenticated Member. Paths are relative to the proposed `/api/v1` server. There is no public operation; the confirmed separate Admin current-announcement list has no operation or route in this sketch.
 - Illustrate the existing `session` cookie convention, server-side role checks and `Cache-Control: no-store`. Existing staff password-change and cross-origin protections must not be bypassed. A missing or unrecognized session receives `401`; a recognized but unauthorized principal receives `403`. The exact authentication and error contract remain provisional. Denied or invalid publication must leave stored announcements unchanged.
 - The proposed JSON publication body uses `title`, `body`, and `endDate`. The title and body are required plain text, with no attachments; the wire names and further text validation remain provisional. `endDate` is required and has the illustrative `YYYY-MM-DD` calendar-date format. The publisher supplies it; it is never filled in by the system. Other content and date validation remain open.
-- The member list illustrates an array of announcements with an identifier and the submitted fields. It excludes withdrawn announcements and announcements from the start of the Lima date following their chosen end date.
+- The member list illustrates an array of announcements with an identifier and the submitted fields. It excludes withdrawn announcements and announcements from the start of the Lima date following their chosen end date, and shows current announcements newest-published first.
 - Illustrative responses are `201` with no body for publication, `200` for a member list, `400` for invalid input, and `401`/`403` for denied access. This is not a guarantee of deduplication or retry behavior. Despite the confirmed withdrawal permission, the sketch defines no withdrawal route; it also defines no edit, delete or notification operation. Editing a published original is excluded; deletion remains unresolved.
 
 ## Illustrative acceptance cases — not executed
@@ -53,6 +54,7 @@ These cases are proposals for future acceptance, not assigned acceptance IDs or 
 3. An unauthenticated caller and staff callers, including Admin, cannot use the member-read operation. The separate Admin list shows only current announcements to Admin; Reception, Trainer, Member and unauthenticated callers cannot use it. A member cannot publish or manage announcements.
 4. An announcement ending on a chosen Lima date stops appearing in the member and Admin current lists at the start of the following Lima date. Admin can locate another current announcement in the private list and withdraw it before expiry, so it appears in neither list; Admin may publish another instead and cannot edit the original. No access to expired or withdrawn history is granted.
 5. No announcement is exposed on the public page, and publishing does not send a notification or create a new delivery workflow.
+6. For two current announcements published at different instants, both the member app and the private Admin list show the most recently published first; expired and withdrawn announcements remain absent.
 
 ## Decisions still needed before implementation
 
@@ -60,7 +62,7 @@ These cases are proposals for future acceptance, not assigned acceptance IDs or 
 - What additional content fields, text validation and length limits are appropriate? A plain-text title and body are required and attachments are excluded; wire names remain provisional.
 - How are withdrawal and the separate Admin current-announcement list represented in the final contract? May announcements be deleted, and by whom? What audit, history, privacy, and retention rules apply?
 - Is access to expired or withdrawn history, or any other staff read, permitted? Are there member eligibility or audience restrictions beyond authenticated member access?
-- What ordering or pagination, if any, is needed for either list?
+- How are equal publication instants ordered, and is pagination needed for either list?
 - What happens after an uncertain publication response: is retry safe, and is deduplication required? What final wire errors and transport conventions should be used?
 
 Resolve the remaining applicable decisions and permissions, finalize/review the OpenAPI contract, and obtain separate authorization before runtime work. Structural checks do not prove either authorization or runtime behavior.
