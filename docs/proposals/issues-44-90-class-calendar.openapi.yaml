@@ -6,9 +6,13 @@ info:
     Local proposal only; not an approved or implemented contract. Paths, JSON shapes,
     status codes, session transport and calendar serialization are provisional technical
     choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. B117
-    confirms Admin-only draft creation, rescheduling and draft consultation. In v1 a
-    published-and-cancelled class cannot be reopened or deleted; to offer it again,
-    Admin creates another class as a draft. Classes may overlap; the register neither
+    confirms Admin-only draft creation, rescheduling and draft consultation. Admin may
+    correct the name or discard a never-published draft, which remains absent from the
+    public feed. Discard is not cancellation and does not imply physical deletion or
+    purging; retention and reuse remain open. Name correction after publication is not
+    granted, even with a pending reschedule. This draft defines no discard or name
+    correction route. In v1 a published-and-cancelled class cannot be reopened or
+    deleted; to offer it again, Admin creates another class as a draft. Classes may overlap; the register neither
     assigns rooms nor controls capacity. On creation or rescheduling, the end must be
     after the start and the start at or after the current instant in America/Lima; these
     checks add no publication-time restriction. At or after the last published slot ends,
@@ -143,9 +147,10 @@ paths:
         published group-class events, including previously published cancellations
         marked before the end of their most recently published slot. At or after that end,
         an active or cancelled event is absent, even if a later slot is pending. It never
-        exposes drafts, personal appointments or private records. Before its end, a pending
-        reschedule does not replace the last published slot before republication. Event
-        identity is stable across published reschedules and cancellation. Other feed time
+        exposes drafts, including discarded never-published drafts, personal appointments or
+        private records; discard creates neither a public event nor a cancellation. Before
+        its end, a pending reschedule does not replace the last published slot before
+        republication. Event identity is stable across published reschedules and cancellation. Other feed time
         windows and client refresh timing remain open.
         A provisional RFC 5545 representation uses stable UID, DTSTAMP, SUMMARY,
         DTSTART and DTEND, STATUS:CANCELLED for cancellations, and an advancing
