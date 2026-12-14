@@ -207,7 +207,7 @@ test('entry preflight enforces authorization, single use, private photos and DNI
   }
 });
 
-test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t => {
+async function entryFixture(t, count = 0) {
   const start = Date.parse('2027-01-18T15:00:00Z'); // Monday, 10:00 in Lima.
   const bundle = await build({ stdin: { contents: `
     import { createStaffIdentityApp } from './apps/api/src/index.ts';
@@ -224,16 +224,28 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
   const bucket = await worker.getR2Bucket('ENTRY_PHOTOS', 'entry-boundaries');
   await migrateIdentity(db);
   const digest = value => createHash('sha256').update(value).digest('hex');
-  const tokens = { admin: '55'.repeat(32), qr: '66'.repeat(32), missing: '77'.repeat(32) };
-  await db.prepare(`INSERT INTO staff (id,name,dni,email,role,password_salt,password_hash,created_at)
-    VALUES ('admin','Admin','12345678','admin@example.test','Admin','salt','hash',?)`).bind(start).run();
-  await db.prepare('INSERT INTO staff_sessions (token_hash,staff_id,expires_at) VALUES (?,?,?)')
-    .bind(digest(tokens.admin), 'admin', start + 30 * 86400000).run();
+  const tokens = { admin: '55'.repeat(32), qr: '66'.repeat(32), missing: '77'.repeat(32),
+    reception: '88'.repeat(32), trainer: '99'.repeat(32), gated: 'aa'.repeat(32) };
+  for (const [id, role, dni] of [
+    ['admin', 'Admin', '12345678'], ['reception', 'Reception', '12345679'],
+    ['trainer', 'Trainer', '12345680'], ['gated', 'Reception', '12345681']
+  ]) {
+    await db.prepare(`INSERT INTO staff (id,name,dni,email,role,password_salt,password_hash,must_change_password,created_at)
+      VALUES (?,?,?,?,?,'salt','hash',?,?)`).bind(id, id, dni, `${id}@example.test`, role, Number(id === 'gated'), start).run();
+    await db.prepare('INSERT INTO staff_sessions (token_hash,staff_id,expires_at) VALUES (?,?,?)')
+      .bind(digest(tokens[id]), id, start + 30 * 86400000).run();
+  }
+  const memberDni = i => String(10000000 + i);
+  const extra = Array.from({ length: count }, (_, i) => {
+    tokens[`member-${i}`] = i.toString(16).padStart(64, '0');
+    return [`member-${i}`, memberDni(i), 'monthly', '2027-02-01', 7000, `photo-${i}`];
+  });
   for (const [id, dni, plan, deadline, paid, photo] of [
     ['qr', '00123451', 'monthly', '2027-02-01', 7000, 'qr-photo'],
     ['missing', '00123452', 'monthly', '2027-02-01', 7000, 'missing-photo'],
     ['debt', '00123453', 'monthly', '2027-01-18', 0, null],
-    ['traveler', '00123454', 'traveler', '2027-02-01', 7000, null]
+    ['traveler', '00123454', 'traveler', '2027-02-01', 7000, null],
+    ...extra
   ]) {
     await db.prepare(`INSERT INTO members (id,dni,name,phone,emergency_name,emergency_phone,photo,registration_consent_at)
       VALUES (?,?,'Synthetic Member','555','Contact','556',?,?)`).bind(id, dni, photo, start).run();
@@ -248,10 +260,15 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
         { httpMetadata: { contentType: 'image/png' }, customMetadata: { memberId: id } });
     }
   }
-  const request = (path, actor, time, body, method = 'POST') => worker.dispatchFetch(`http://127.0.0.1/api/v1${path}`, {
+  const request = (path, actor, time = start, body, method = 'POST') => worker.dispatchFetch(`http://127.0.0.1/api/v1${path}`, {
     method, headers: { cookie: `session=${tokens[actor]}`, 'content-type': 'application/json', 'x-test-now': String(time) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   });
+  return { start, request, db, bucket, dni: memberDni };
+}
+
+test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t => {
+  const { start, request, db, bucket } = await entryFixture(t);
   const attendanceCount = async id => (await db.prepare('SELECT count(*) AS n FROM attendance WHERE member_id = ?').bind(id).first()).n;
   const audit = async (from, to, time) => {
     const response = await request(`/entry/rejection-audit?from=${from}&to=${to}`, 'admin', time, undefined, 'GET');
@@ -330,6 +347,7 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
     const attendance = await response.json();
     assert.equal(attendance.method, 'dni');
     assert.equal(attendance.localDate, `2027-01-${day}`);
+    assert.equal((await request('/entry/exits', 'reception', time, { dni: '00123454' })).status, 204);
     if (day === 20) {
       const fourth = Date.parse('2027-01-21T15:00:00Z');
       response = await request('/entry/dni-lookups', 'admin', fourth, { dni: '00123454' });
@@ -375,6 +393,193 @@ test('confirmation rechecks photos, Lima deadlines and Traveler weeks', async t 
   response = await request('/entry/rejection-audit?from=2027-01-01&to=2027-02-01', 'admin', start, undefined, 'GET');
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'rejected' });
+});
+
+async function occupancyFixture(t, size) {
+  const { start, request, dni } = await entryFixture(t, size);
+  const count = async time => {
+    const response = await request('/entry/occupancy', 'reception', time, undefined, 'GET');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  };
+  const history = async (i, time = start) => {
+    const response = await request('/me/attendance?month=2027-01', `member-${i}`, time, undefined, 'GET');
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const lookup = async (i, actor = 'reception', time = start) => {
+    const response = await request('/entry/dni-lookups', actor, time, { dni: dni(i) });
+    assert.equal(response.status, 200);
+    return (await response.json()).checkId;
+  };
+  const confirm = (check, actor = 'reception', time = start) =>
+    request(`/entry/checks/${check}/confirmation`, actor, time, { physicalIdentityConfirmed: true });
+  const admit = async (i, time = start) => {
+    const response = await confirm(await lookup(i, 'reception', time), 'reception', time);
+    assert.equal(response.status, 201);
+    return response.json();
+  };
+  const issue = async (i, time = start) => {
+    const response = await request('/me/entry-qr', `member-${i}`, time);
+    assert.equal(response.status, 201);
+    return (await response.json()).token;
+  };
+  const exit = (body, actor = 'reception', time = start) => request('/entry/exits', actor, time, body);
+  const schedule = async (weeklyHours, closedDates, time = start) => {
+    const response = await request('/opening-hours', 'admin', time, { weeklyHours, closedDates }, 'PUT');
+    assert.equal(response.status, 204);
+  };
+  const advisory = async (time, warning) => {
+    const response = await request('/entry/opening-hours-advisory', 'reception', time, undefined, 'GET');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { warning });
+  };
+  return { start, request, dni, count, history, lookup, confirm, admit, issue, exit, schedule, advisory };
+}
+
+test('occupancy gates concurrent confirmations and exits without changing attendance', async t => {
+  const f = await occupancyFixture(t, 34);
+  for (let i = 0; i < 29; i++) await f.admit(i);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+
+  const checks = await Promise.all([f.lookup(29, 'admin'), f.lookup(30)]);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+  const results = await Promise.all([f.confirm(checks[0], 'admin'), f.confirm(checks[1])]);
+  assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+  const loser = results[0].status === 409 ? 29 : 30;
+  assert.deepEqual(await results.find(r => r.status === 409).json(), { error: 'rejected' });
+  assert.deepEqual(await f.count(), { occupied: 30, capacity: 30 });
+  assert.deepEqual((await f.history(loser)).dates, []);
+
+  const blocked = await Promise.all([f.lookup(31, 'admin'), f.lookup(32)]);
+  for (const [index, actor] of ['admin', 'reception'].entries()) {
+    const response = await f.confirm(blocked[index], actor);
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: 'rejected' });
+  }
+  assert.deepEqual((await f.history(31)).dates, []);
+  assert.deepEqual((await f.history(32)).dates, []);
+  assert.deepEqual(await f.count(), { occupied: 30, capacity: 30 });
+
+  const audit = await f.request('/entry/rejection-audit?from=2027-01-18&to=2027-01-18', 'admin', f.start, undefined, 'GET');
+  assert.equal(audit.status, 200);
+  assert.deepEqual((await audit.json()).rejections.map(r => r.memberId).sort(),
+    [`member-${loser}`, 'member-31', 'member-32'].sort());
+
+  const before = await f.history(0);
+  const token = await f.issue(0);
+  for (const actor of [null, 'admin', 'trainer', 'gated', 'member-0']) {
+    for (const [path, body, method] of [
+      ['/entry/occupancy', undefined, 'GET'], ['/entry/exits', { dni: f.dni(0) }, 'POST'],
+      ['/entry/exits', { token }, 'POST']
+    ]) {
+      const response = await f.request(path, actor, f.start, body, method);
+      assert.equal(response.status, actor === null || actor === 'member-0' ? 401 : 403);
+      const text = await response.text();
+      assert.ok(!text.includes(f.dni(0)) && !text.includes(token) && !text.includes('Synthetic Member'));
+    }
+  }
+  assert.deepEqual(await f.count(), { occupied: 30, capacity: 30 });
+  assert.deepEqual(await f.history(0), before);
+
+  const exits = await Promise.all([f.exit({ token }), f.exit({ token })]);
+  assert.deepEqual(exits.map(r => r.status).sort(), [204, 409]);
+  assert.deepEqual(await exits.find(r => r.status === 409).json(), { error: 'rejected' });
+  assert.equal((await f.request('/entry/qr-scans', 'reception', f.start, { token })).status, 409);
+  assert.deepEqual(await f.history(0), before);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+
+  const duplicate = await f.exit({ dni: f.dni(0) });
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await duplicate.json(), { error: 'rejected' });
+  const reentry = await f.request('/entry/dni-lookups', 'reception', f.start, { dni: f.dni(0) });
+  assert.equal(reentry.status, 409);
+  assert.deepEqual(await reentry.json(), { error: 'rejected' });
+  await f.admit(loser);
+  assert.deepEqual(await f.count(), { occupied: 30, capacity: 30 });
+  assert.deepEqual(await f.history(0), before);
+
+  const beforeDni = await f.history(1);
+  const simultaneous = await Promise.all([f.exit({ dni: f.dni(1) }), f.exit({ dni: f.dni(1) })]);
+  assert.deepEqual(simultaneous.map(r => r.status).sort(), [204, 409]);
+  assert.deepEqual(await simultaneous.find(r => r.status === 409).json(), { error: 'rejected' });
+  assert.deepEqual(await f.history(1), beforeDni);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+
+  // A scan consumes the same token namespace used by exits.
+  const scanToken = await f.issue(2);
+  const scan = await f.request('/entry/qr-scans', 'reception', f.start, { token: scanToken });
+  assert.equal(scan.status, 409); // Already attended today; nevertheless the scan consumes it.
+  assert.deepEqual(await scan.json(), { error: 'rejected' });
+  assert.equal((await f.exit({ token: scanToken })).status, 409);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+
+  // A valid token is consumed even when its owner has no open visit.
+  const absentToken = await f.issue(33);
+  assert.equal((await f.exit({ token: absentToken })).status, 409);
+  assert.equal((await f.request('/entry/qr-scans', 'reception', f.start, { token: absentToken })).status, 409);
+  assert.deepEqual((await f.history(33)).dates, []);
+  assert.deepEqual(await f.count(), { occupied: 29, capacity: 30 });
+});
+
+test('occupancy snapshots the final Lima close and retains manual-only visits', async t => {
+  const f = await occupancyFixture(t, 5);
+  const at = value => Date.parse(value);
+  const noon = at('2027-01-18T17:00:00Z');
+  const beforeClose = at('2027-01-19T02:59:59Z');
+  const close = at('2027-01-19T03:00:00Z');
+  const midnight = at('2027-01-19T05:00:00Z');
+  const intervals = [
+    { weekday: 1, opensAt: '06:00', closesAt: '12:00' },
+    { weekday: 1, opensAt: '16:00', closesAt: '22:00' }
+  ];
+  await f.schedule(intervals, []);
+  await f.advisory(f.start, null);
+  await f.admit(0);
+  await f.admit(1);
+  const history0 = await f.history(0);
+  assert.deepEqual(await f.count(noon), { occupied: 2, capacity: 30 });
+  await f.schedule([{ weekday: 1, opensAt: '06:00', closesAt: '18:00' }], [], noon);
+  assert.equal((await f.exit({ dni: f.dni(1) }, 'reception', noon)).status, 204);
+  assert.equal((await f.exit({ dni: f.dni(1) }, 'reception', noon)).status, 409);
+  assert.deepEqual(await f.count(beforeClose), { occupied: 1, capacity: 30 });
+  assert.deepEqual(await f.count(close), { occupied: 0, capacity: 30 });
+  assert.deepEqual(await f.history(0), history0);
+
+  // Restore 22:00: admission at that exact instant remains advisory and manual-only.
+  await f.schedule(intervals, [], close);
+  await f.advisory(close, 'outside_opening_hours');
+  await f.admit(2, close);
+  assert.deepEqual(await f.count(midnight), { occupied: 1, capacity: 30 });
+  const openCheck = await f.lookup(2, 'reception', midnight);
+  const openDenied = await f.confirm(openCheck, 'reception', midnight);
+  assert.equal(openDenied.status, 409);
+  assert.deepEqual(await openDenied.json(), { error: 'rejected' });
+  assert.deepEqual((await f.history(2, midnight)).dates, ['2027-01-18']);
+  assert.deepEqual(await f.count(midnight), { occupied: 1, capacity: 30 });
+  assert.equal((await f.exit({ dni: f.dni(2) }, 'reception', midnight)).status, 204);
+  await f.admit(2, midnight);
+  assert.deepEqual((await f.history(2, midnight)).dates, ['2027-01-18', '2027-01-19']);
+
+  // Closed-date exception overrides a scheduled close; an omitted weekday has none.
+  await f.schedule([
+    { weekday: 2, opensAt: '06:00', closesAt: '22:00' }
+  ], ['2027-01-19'], midnight);
+  await f.advisory(midnight, 'closed_date');
+  await f.admit(3, midnight);
+  const wednesday = at('2027-01-20T15:00:00Z');
+  assert.deepEqual(await f.count(wednesday), { occupied: 2, capacity: 30 });
+  await f.advisory(wednesday, 'outside_opening_hours');
+  await f.admit(4, wednesday);
+  const thursday = at('2027-01-21T15:00:00Z');
+  assert.deepEqual(await f.count(thursday), { occupied: 3, capacity: 30 });
+  for (const i of [2, 3, 4]) {
+    const before = await f.history(i, thursday);
+    assert.equal((await f.exit({ dni: f.dni(i) }, 'reception', thursday)).status, 204);
+    assert.deepEqual(await f.history(i, thursday), before);
+  }
+  assert.deepEqual(await f.count(thursday), { occupied: 0, capacity: 30 });
 });
 
 test('entry operations require an authenticated session', async t => {
