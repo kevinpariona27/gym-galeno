@@ -78,6 +78,21 @@ The table below maps candidate checklist responsibilities to existing actor labe
 
 ---
 
+### Proposed shift sign-off sheet (#80)
+
+For a supervised synthetic rehearsal, use one sheet per Lima business date and shift. Identify the shift and the incoming and outgoing operators by fictional name. For each applicable row, record the actual operator's name and completion time (America/Lima); leave the row incomplete until verified. This proposal does not grant permissions or create an in-app record.
+
+| When | Task and evidence | Proposed owner | Completed by / time | Status |
+| --- | --- | --- | --- | --- |
+| Opening | Verify the shared daily cash session. Only the first opener records the actual float. | Reception/Cashier or covering Admin | — | Incomplete |
+| Start of shift | Acknowledge unresolved entries, payments and incidents by reference, without member details. | Incoming operator | — | Incomplete |
+| Handover, if applicable | Confirm the drawer remains open and identify who takes over. Do not open another session or close cash for a shift change. | Outgoing and incoming operators | — | Incomplete |
+| Final shift | Review pending transactions and confirm the blind close. A lost response is not confirmation. | Reception/Cashier or covering Admin | — | Incomplete |
+| Exception, if applicable | Hand off an unresolved discrepancy or uncertain result. Record the recipient's acknowledgment separately from resolution. | Outgoing operator and receiving Admin | — | Incomplete |
+| Device handover | Sign out and verify that private information is no longer visible before releasing the device. | Outgoing operator | — | Incomplete |
+
+Example: at 14:00, Alex signs out and Sam acknowledges the handover at 14:02. The handover can be complete while a payment incident remains incomplete. Neither operator closes the shared cash session at that point. These times are illustrative, not shift rules.
+
 ## 5. Unresolved decisions and open gates
 
 Under `AGENTS.md` ("No silent defaults"), none of the following questions should be assumed or converted into confirmed rules without explicit user/owner decision:
