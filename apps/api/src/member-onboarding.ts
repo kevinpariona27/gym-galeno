@@ -135,8 +135,8 @@ export function registerMemberRoutes(app: Hono<AppEnv>, authenticate: Middleware
     const issuer = [actor.sessionHash, actor.id, now, actor.password_hash] as const;
     const [inserted] = await db.batch([
       db.prepare(`INSERT INTO members (id, dni, name, phone, emergency_name, emergency_phone, emergency_relationship,
-        email, birth_date, photo, registration_consent_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (${memberIssuer})
+        email, birth_date, photo, registration_consent_at, registration_consent_version)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registration-local-v1' WHERE EXISTS (${memberIssuer})
         ON CONFLICT(dni) DO NOTHING`).bind(memberId, dni, name, phone, emergencyContact.name, emergencyContact.phone,
         emergencyContact.relationship ?? null, email ?? null, birthDate ?? null, photo ?? null, now, ...issuer),
       db.prepare(`INSERT INTO member_identity_audit (id, actor_staff_id, member_id, action, created_at)

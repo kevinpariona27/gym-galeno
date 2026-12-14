@@ -44,9 +44,9 @@ Local Chromium verified the Admin price editor and public catalog. Monthly chang
 
 ## Privacy and pilot gates
 
-Registration requires consent and records a timestamp, but it does not capture the policy version. Medical information has separate consent, local AES-GCM encryption and access restricted by role and assignment. These controls do not prove production key custody or fulfill the need to approve the notices and retention periods. Automated anonymization and production backup expiry have not been demonstrated.
+Registration records consent time and the academic identifier `registration-local-v1` for new registrations. Earlier versions remain unknown. Medical information has separate consent, local AES-GCM encryption and access restricted by role and assignment. These controls do not prove production key custody or fulfill the need to approve the notices and retention periods. Automated anonymization and production backup expiry have not been demonstrated.
 
-1. Confirm the notices and retention rules with the gym owner and a qualified legal reviewer. Implement and verify registration policy-version capture.
+1. Confirm the notices and retention rules with the gym owner and a qualified legal reviewer. Verify the approved notice against the recorded version before real use.
 2. Verify production roles, secrets and private file storage. Exercise encrypted backups, external-copy restore and retention in an authorized environment.
 3. Measure B72 using server-side timing in an authorized test environment and record the workload and configuration.
 4. Obtain authorization for the academic deployment and submission push. Recheck free-tier usage and sign-in CPU with synthetic data. Use only synthetic data in the demonstration.

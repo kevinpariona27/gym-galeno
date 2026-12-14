@@ -1591,7 +1591,7 @@
           "registrationConsent": {
             "type": "boolean",
             "const": true,
-            "description": "Distinct consent to registration processing; legal wording and basis require validation."
+            "description": "Distinct registration consent. For new registrations the server records the time and registration-local-v1. This academic identifier is not a client field or legal approval."
           },
           "email": {
             "type": "string",

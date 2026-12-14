@@ -47,7 +47,12 @@ async function local(t) {
     return login(admin.email, permanentPassword);
   };
   const setTime = time => worker.dispatchFetch('http://127.0.0.1/__test_clock', { headers: { 'x-time': String(time) } });
-  return { request, temporary, change, login, setTime };
+  const evidence = async () => {
+    const db = await worker.getD1Database('DB');
+    const rows = await db.prepare('SELECT registration_consent_at, registration_consent_version FROM members').all();
+    return rows.results;
+  };
+  return { request, temporary, change, login, setTime, evidence, startTime };
 }
 
 async function expectJson(response, status, body) {
@@ -65,6 +70,21 @@ async function registered(response, input = profile) {
   assert.deepEqual(actual, { id: actual.id, name: input.name, dni: input.dni, phone: input.phone, email: input.email ?? null, emergencyContact: input.emergencyContact });
   return actual.id;
 }
+
+test('registration records server consent evidence only once, never on rejection', async t => {
+  const { request, change, evidence, startTime, setTime } = await local(t);
+  const cookie = await change();
+  for (const input of [{ ...profile, registrationConsent: false }, { ...profile, registrationConsentVersion: 'untrusted' }]) {
+    await expectJson(await request('/members', input, cookie), 400, invalid);
+    assert.deepEqual(await evidence(), []);
+  }
+  await registered(await request('/members', profile, cookie));
+  const expected = [{ registration_consent_at: startTime, registration_consent_version: 'registration-local-v1' }];
+  assert.deepEqual(await evidence(), expected);
+  await setTime(startTime + 1000);
+  await expectJson(await request('/members', profile, cookie), 409, { code: 'duplicate_dni', message: 'Member DNI already exists.' });
+  assert.deepEqual(await evidence(), expected);
+});
 
 test('member registration protects staff access and atomically rejects invalid or duplicate DNI', async t => {
   const { request, temporary, change } = await local(t);
