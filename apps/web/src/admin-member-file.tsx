@@ -3,6 +3,7 @@ import { Field, Notice, Panel } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, failureOf } from './api.js';
+import { ExpiringPlans } from './expiring-plans.js';
 import { day, moment } from './dates.js';
 import { methodNames, planNames, type Method, type Period, type PlanCode } from './reception-utils.js';
 import { money } from './staff-dashboard-utils.js';
@@ -106,13 +107,12 @@ export function AdminMemberFile({ onSignedOut }: { onSignedOut: () => void }) {
     setDenied(true);
     if (status === 401) onSignedOut();
   });
-  async function lookup(event: FormEvent) {
-    event.preventDefault();
+  async function lookup(read: () => Promise<Member>) {
     const current = ++generation.current;
     setDenied(false);
     setResult({ kind: 'loading' });
     try {
-      const data = await api<Member>('POST', '/members/lookups', { dni });
+      const data = await read();
       if (generation.current === current) setResult({ kind: 'ready', data });
     } catch (error) {
       if (generation.current !== current) return;
@@ -123,7 +123,12 @@ export function AdminMemberFile({ onSignedOut }: { onSignedOut: () => void }) {
   }
   return <Panel className="grid gap-4">
     <h2>Ficha del socio</h2>
-    <form onSubmit={event => void lookup(event)} className="grid gap-2">
+    <ExpiringPlans onSignedOut={onSignedOut} opening={result?.kind === 'loading'}
+      onOpen={id => void lookup(() => api<Member>('GET', `/members/${encodeURIComponent(id)}/summary`))} />
+    <form onSubmit={event => {
+      event.preventDefault();
+      void lookup(() => api<Member>('POST', '/members/lookups', { dni }));
+    }} className="grid gap-2">
       <Field label="DNI del socio"><Input required inputMode="numeric" pattern="[0-9]{8}" maxLength={8}
         value={dni} onChange={event => {
           generation.current++;
