@@ -17,6 +17,7 @@ Planning matrix for B38, not implemented authorization. C = granted, N = denied.
 | List active sessions and revoke another session | C: own | C: own | C: own | C: own | B114, A105; `listOwnSessions`, `revokeOwnSession`; temporary staff sessions denied; no cross-account access |
 | Edit member profile (not DNI) | C | C | N | C: own phone, email, emergency contact | B53 |
 | Look up a member by exact DNI | C | C | N | N | B22, B53, B79, B94; `lookupMember` |
+| Read one member summary by ID | C | C | N | N | B94, A73; `readMemberSummary`; same fields as exact DNI lookup, no additional file rights |
 | Set or replace a member's entry photo | C | C | N | N | B35, B46, B53, B94; `replaceMemberPhoto`; no viewing outside an entry check |
 | Correct a member's DNI | C | N | N | N | B53: with reason |
 | Access member medical information | C | N | C: assigned | C: own | B55 |

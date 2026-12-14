@@ -1,6 +1,6 @@
 # Requirements baseline
 
-Version 0.42 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
+Version 0.43 — planning draft. Confirmed decisions reflect explicit user selections; proposed technical rules remain recommendations. Acceptance scenarios below are specifications, not executed tests.
 
 ## Scope and evidence
 
@@ -101,7 +101,7 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B91 | Confirmed | Show membership sales and cancelled sales separately | "Mostrar ventas y canceladas aparte (recomendado)" |
 | B92 | Confirmed | Attribute payment reversals to their reversal date | "En la fecha de la reversión (recomendado)" |
 | B93 | Confirmed | The training dashboard metric counts completed workouts | "Entrenamientos completados (recomendado)" |
-| B94 | Confirmed scope; roles derived from existing rules | The API supports the staff screens with exact-DNI member lookup, staff and trainer lists, one membership's payments, sign-out and member photo upload. Access follows existing duties: Admin and Reception look up members and set photos (B46, B53, B79) and list trainers (B68); only Admin lists staff (B26, B30) and a membership's payments (B12); every account signs out its own session | "Sí, seguí" (answer to "¿Sigo con las operaciones que le faltan a recepción en la API?") |
+| B94 | Confirmed revision | The API supports the staff screens with individual member lookup by exact DNI or member ID, staff and trainer lists, one membership's payments, sign-out and member photo upload. Access follows existing duties: Admin and Reception look up members and set photos (B46, B53, B79) and list trainers (B68); only Admin lists staff (B26, B30) and a membership's payments (B12); every account signs out its own session | "Sí, seguí" (answer to "¿Sigo con las operaciones que le faltan a recepción en la API?"); “Abrir la ficha habitual por ID (recomendado)” — “Ampliar primero el contrato y la API para consultar a un socio por ID con los permisos de cada rol. El listado sigue sin incluir DNI ni teléfono.” |
 | B95 | Confirmed | Every screen for members and staff is in Spanish. Code, specs, API messages and commits stay in English | "Sí, a español" (answer to "¿Paso los textos de las pantallas a español o los dejo en inglés?") |
 | B96 | Confirmed | The pilot gym is Gym Galeno, in Ayacucho; screens show that name. Its logo and contact details are used only once the user supplies or approves them | "esta es la pagina del gym" (with https://www.facebook.com/gimnasio.galeno) |
 | B97 | Confirmed | The administrator creates promotions with their own price and dates; Reception only picks one when selling | "Sí, agregalas" (answer to "¿El sistema tiene que manejar promociones por fechas […]? […] el administrador crearía la promo con su precio y sus fechas, y recepción solo la elegiría al vender") |
@@ -131,6 +131,8 @@ Initial source: `Proyecto_Integrador_Sistema_Gym_Cloudflare (1).docx`, provided 
 | B122 | Confirmed | At confirmation use the final closing time for that Lima date, with date exceptions taking precedence over weekly hours. Release the place at that instant unless already released. Later schedule edits do not change it. On closed dates, without a closing time or at or after the final close, only a manual exit releases the place. B112 remains advisory. | “Excepción de fecha o, si no existe, horario semanal”; “Solo el último cierre del día (recomendado)”; “La vigente al confirmar el ingreso (recomendado)”; “Solo con salida manual (recomendado)” |
 
 ## Revision history
+
+- v0.43 extends B94/A73 from exact DNI alone to an alternative individual lookup by member ID. No change to the DNI request, expiry list fields or access to other file sections.
 
 - v0.42 adds B121–B122 and A112–A113 for occupancy, exits and capacity enforcement without changing the historical attendance rule.
 
@@ -305,7 +307,7 @@ All amounts below are illustrative, not configured plan prices.
 | A70 | B69, B91 | Sales are grouped by sale date with immutable booked gross including cancelled memberships; cancelled cohort count and subtotal are separate, never subtracted from gross. Active today counts distinct currently valid uncancelled members, independently of debt or attendance. |
 | A71 | B60, B69, B92 | Collections show gross payments by payment date and reversals by reversal date, grouped by original method; absent methods are zero and net may be negative. An open cash session reveals none of these values. |
 | A72 | B69, B93 | Trainer aggregates only currently assigned members' authorized attendance and completed workouts, using attendance local date and completion timestamp in Lima; unfinished workouts and individual member data are absent. Admin counts completed workouts across all members and counts rejected entries separately, without raw audit records. |
-| A73 | B22, B53, B79, B94 | Admin or Reception finds a member by exact DNI and receives the identifier and contact data needed to sell, charge and edit, never medical data or credentials; an unknown DNI returns not found, and trainers, members and the public are denied. |
+| A73 | B22, B53, B79, B94 | Admin or Reception finds a member by exact DNI or by individual member ID and receives the identifier and contact data needed to sell, charge and edit, never medical data or credentials; an unknown DNI or ID returns not found, and trainers, members and the public are denied. Both methods return the same summary. Opening one record from the expiry list does not add DNI or phone to the list or grant access to other file sections. |
 | A74 | B26, B30, B68, B94 | Admin lists staff without DNI or credentials. Admin and Reception list trainers with identifier and name only. Every other access is denied. |
 | A75 | B23, B26, B94 | Signing out ends the presented staff or member session and clears its cookie; that session no longer works, other sessions continue, repetition is harmless and a cross-origin request changes nothing. |
 | A76 | B12, B60, B94 | Only Admin lists the payments of one membership, including reference, recorder and any reversal; the identifier can be used to reverse it, and no drawer or period total is returned. |

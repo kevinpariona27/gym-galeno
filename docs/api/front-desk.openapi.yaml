@@ -35,6 +35,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /members/{memberId}/summary:
+    get:
+      operationId: readMemberSummary
+      summary: Open one member by ID with the same fields as exact DNI lookup
+      description: >-
+        Requires a staff session with password setup complete. No listing, partial search,
+        entry authorization or additional file permissions. No medical data, credentials,
+        photo bytes, balances, payment records or routines.
+      x-authorization: { roles: [Admin, Reception], scope: One member by ID }
+      x-traceability: { rules: [B22, B53, B79, B94, B120], acceptance: [A73, A111] }
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: The requested member.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /members/{memberId}/photo:
     parameters:
       - name: memberId
