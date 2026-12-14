@@ -89,6 +89,28 @@ test('A73 Admin and Reception find a member by exact DNI only', async t => {
   }
 });
 
+test('A73 member ID opens only the same individual summary as exact DNI', async t => {
+  const { call, denies } = await setup(t);
+  const path = '/members/member/summary';
+  const original = await call('POST', '/members/lookups', 'admin', { dni: '00123456' });
+  assert.equal(original.status, 200);
+  for (const target of [path, '/members/unknown/summary']) {
+    await denies('GET', target, [null, 'member', 'trainer', 'gated']);
+  }
+  for (const actor of ['admin', 'reception']) {
+    const result = await call('GET', path, actor);
+    assert.equal(result.status, 200);
+    assert.equal(result.cookie, null);
+    assert.deepEqual(result.json, original.json);
+    const missing = await call('GET', '/members/00123456/summary', actor);
+    assert.equal(missing.status, 404);
+    assert.deepEqual(missing.json, { code: 'not_found', message: 'Not found.' });
+  }
+  const after = await call('POST', '/members/lookups', 'admin', { dni: '00123456' });
+  assert.equal(after.status, 200);
+  assert.deepEqual(after.json, original.json);
+});
+
 test('A74 staff and trainer lists expose only role-appropriate fields', async t => {
   const { call, denies } = await setup(t);
   await denies('GET', '/staff', [null, 'member', 'trainer', 'reception', 'gated']);
