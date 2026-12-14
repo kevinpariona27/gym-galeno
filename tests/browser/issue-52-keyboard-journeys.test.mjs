@@ -308,5 +308,19 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="workout-title"] input[type="number"]')].map(input => input.value)), ['22.5', '10']);
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="workout-title"] button')]
       .some(button => button.innerText === 'Terminar entrenamiento')), false);
+
+    await tabTo(page, 'Buscar');
+    await page.pressKey('Enter');
+    await page.waitFor(() => [...document.querySelectorAll('button')].some(button =>
+      button.innerText === 'Ver detalle' && !button.disabled), [], 'saved workout is listed in history');
+    const detailName = await page.evaluate(() =>
+      document.querySelector('button[aria-label^="Ver detalle del día 1,"]')?.getAttribute('aria-label'));
+    assert.match(detailName ?? '', /^Ver detalle del día 1, .+/);
+    await tabTo(page, detailName);
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.querySelector('[aria-labelledby="workout-title"] input[type="number"]')?.value === '22.5',
+      [], 'history shows the previously saved set');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="workout-title"] input[type="number"]')]
+      .map(input => input.value)), ['22.5', '10']);
   });
 });
