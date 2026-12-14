@@ -10,7 +10,7 @@ const confirmEntry = (checkId: string) =>
   api('POST', `/entry/checks/${encodeURIComponent(checkId)}/confirmation`, { physicalIdentityConfirmed: true });
 
 /** Reads entry codes until unmounted. `onText` decides what to do with each one. */
-function Camera({ hint, onText }: { hint: string; onText: (text: string) => void }) {
+export function Camera({ hint, onText }: { hint: string; onText: (text: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const latest = useRef(onText);
   latest.current = onText;
@@ -56,7 +56,7 @@ function Camera({ hint, onText }: { hint: string; onText: (text: string) => void
     : <><p role="status">{hint}</p><video ref={video} className="aspect-4/3 w-full max-w-xl rounded-xl bg-foreground object-cover" muted playsInline aria-label="Vista de la cámara" /></>;
 }
 
-export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSignedOut: () => void }) {
+export function ScanEntry({ onClose, onEntry, onSignedOut }: { onClose: () => void; onEntry: () => void; onSignedOut: () => void }) {
   const [check, setCheck] = useState<Check & { photo: string } | null>(null);
   const [entered, setEntered] = useState('');
   const [strange, setStrange] = useState(false);
@@ -82,6 +82,7 @@ export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSig
   const letIn = (current: Check) => enter.run(async () => {
     try { await confirmEntry(current.checkId); }
     catch (error) { if (!uncertain(error)) setCheck(null); throw error; }
+    onEntry();
     setEntered(current.name);
     setCheck(null);
   });
@@ -107,7 +108,7 @@ export function ScanEntry({ onClose, onSignedOut }: { onClose: () => void; onSig
   </Panel>;
 }
 
-export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string; onSignedOut: () => void }) {
+export function DniEntry({ dni, name, onEntry, onSignedOut }: { dni: string; name: string; onEntry: () => void; onSignedOut: () => void }) {
   const [compared, setCompared] = useState(false);
   const [entered, setEntered] = useState(false);
   const { busy, error, run } = useTask('enter', onSignedOut);
@@ -116,6 +117,7 @@ export function DniEntry({ dni, name, onSignedOut }: { dni: string; name: string
     void run(async () => {
       const { checkId } = await api<Check>('POST', '/entry/dni-lookups', { dni });
       await confirmEntry(checkId);
+      onEntry();
       setEntered(true);
     });
   }}>

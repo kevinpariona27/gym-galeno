@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, failureOf, useTask } from './api.js';
 import { ScanEntry } from './entry-scan.js';
+import { Occupancy } from './occupancy.js';
 import ReceptionCash from './reception-cash.js';
 import { MemberPanel, RegisterMember, type Member } from './reception-member.js';
 import type { Promotion } from './reception-utils.js';
@@ -13,6 +14,8 @@ export default function Reception({ admin, onSignedOut }: { admin: boolean; onSi
   const [member, setMember] = useState<Member | null>(null);
   const [unknownDni, setUnknownDni] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const onEntry = () => setRevision(value => value + 1);
   const { busy, error, run } = useTask('find', onSignedOut);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const loading = useTask('load', onSignedOut);
@@ -51,11 +54,12 @@ export default function Reception({ admin, onSignedOut }: { admin: boolean; onSi
     </form>
     {error && <Notice kind="destructive">{error}</Notice>}
     {loading.error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={loadOffers}>Cargar otra vez</Button>}>No se cargaron las promociones. {loading.error}</Notice>}
-    {scanning && <ScanEntry onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
+    {!admin && <Occupancy revision={revision} scanning={scanning} onSignedOut={onSignedOut} />}
+    {scanning && <ScanEntry onEntry={onEntry} onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}
     {member && <MemberPanel key={member.id} member={member} admin={admin}
-      promotions={promotions} onSignedOut={onSignedOut} />}
+      onEntry={onEntry} promotions={promotions} onSignedOut={onSignedOut} />}
     <div className="mt-6 border-b">
       <ReceptionCash onSignedOut={onSignedOut} />
     </div>
