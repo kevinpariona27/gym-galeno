@@ -72,6 +72,26 @@ The checked-in Lighthouse invocation now also writes `lighthouse-observations.js
 | `/reception` | 85 / 100; 4.36 s | Open cash, collect a payment and close cash by keyboard in the synthetic journey. |
 | `/trainer` default section | 87 / 100; 4.06 s | Enter activates templates and exercises; a temporary probe also submitted `Ver panel` by keyboard and observed the panel results. |
 
+## Local recheck on `9075745`
+
+The same pinned local Lighthouse runner completed on the current application tree. All 11 sampled navigation states scored 100 for automated Accessibility. The authenticated workout snapshot scored 100; its interaction timespan reported CLS 0 and TBT 0 ms. These are local synthetic measurements, not field metrics or evidence of accessibility conformance.
+
+| Screen | Performance | LCP |
+| --- | ---: | ---: |
+| `/` catalog | 76 | 5.561 s |
+| `/inicio` catalog alias | 79 | 5.485 s |
+| `/socios` sign-in | 100 | 655 ms |
+| `/staff` sign-in | 100 | 792 ms |
+| `/clave` without token | 100 | 606 ms |
+| `/api-docs` | 100 | 646 ms |
+| `/clave` with synthetic token | 100 | 635 ms |
+| `/resumen` Admin summary | 89 | 3.764 s |
+| `/admin` default section | 86 | 4.212 s |
+| `/reception` | 84 | 4.360 s |
+| `/trainer` default section | 87 | 4.062 s |
+
+The two catalog URLs remain the slowest measured states. Do not treat small differences from the earlier run as regressions or improvements without repeated comparable measurements. No application or hosted configuration changed for this recheck.
+
 ## Remaining acceptance
 
 Navigation evidence covers the production paths and states above, not every authenticated subview or every interaction. The additional staff dashboard actions were observed in a temporary probe and are not asserted by `npm run test:browser`. Keep the outstanding catalog LCP visible; the measurements do not establish field performance or accessibility conformance. See the [keyboard journeys](issue-52-keyboard-journeys.md), prior [accessibility](../proposals/issue-52-accessibility.md) and [interaction timing](../proposals/issue-52-performance-evidence.md) evidence for the individual checks.
