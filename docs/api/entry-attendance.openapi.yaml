@@ -242,9 +242,14 @@ paths:
         Traveler at most three entry days in the local Monday–Sunday week without carry-over. Reject
         failures, audit known-member rejections distinctly, and create no attendance. Concurrent checks
         cannot create more than one daily entry or exceed the Traveler limit. No staff bypass exists.
+        Atomically open one visit with attendance. Return 409 without either insert if 30 places
+        are occupied or this member already occupies one. Use the last closing time applicable to
+        the Lima admission date at confirmation, honoring explicit closed dates before weekly hours.
+        Release at that instant even if hours later change. If no future close applies that date,
+        keep the visit open until manual exit, including across midnight. Hours remain advisory.
       security: [{ sessionCookie: [] }]
       x-authorization: { roles: [Admin, Reception], scope: same initiating staff and live check }
-      x-traceability: { rules: [B02, B03, B08, B16, B17, B39, B46, B47, B57, B69, P05], acceptance: [A06, A11, A12, A19, A35, A43, A44, A45] }
+      x-traceability: { rules: [B02, B03, B08, B16, B17, B39, B46, B47, B57, B69, P05, B121, B122], acceptance: [A06, A11, A12, A19, A35, A43, A44, A45, A112, A113] }
       requestBody:
         required: true
         content:
@@ -273,6 +278,62 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Rejected' }
         '409': { $ref: '#/components/responses/Rejected' }
+  /entry/occupancy:
+    get:
+      operationId: readOccupancy
+      description: Count confirmed visits not yet released by manual exit or their recorded closing instant. No identities.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Reception], scope: aggregate only }
+      x-traceability: { rules: [B121, B122], acceptance: [A112, A113] }
+      responses:
+        '200':
+          description: Current on-site count and capacity.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [occupied, capacity]
+                properties:
+                  occupied: { type: integer, minimum: 0, maximum: 30 }
+                  capacity: { type: integer, const: 30 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /entry/exits:
+    post:
+      operationId: registerExit
+      description: >-
+        Identify one visit by original DNI or a valid, signed, unexpired single-use member QR.
+        Consume the first valid scan even if no visit is open. Enforce single use across entry and exit. Release only a still-open visit atomically.
+        No new admission check, identity response, token echo or attendance modification.
+        Unknown person, invalid or reused QR and absent or already released visit share one rejection.
+      security: [{ sessionCookie: [] }]
+      x-authorization: { roles: [Reception], scope: individual exit only }
+      x-traceability: { rules: [B39, B121, B122], acceptance: [A112, A113] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [dni]
+                  properties: { dni: { type: string, pattern: '^[0-9]{8}$' } }
+                - type: object
+                  additionalProperties: false
+                  required: [token]
+                  properties: { token: { type: string, minLength: 1 } }
+      responses:
+        '204':
+          description: Released one place.
+          headers: { Cache-Control: { $ref: '#/components/headers/NoStore' } }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Rejected' }
+        '503': { $ref: '#/components/responses/QrUnavailable' }
   /entry/rejection-audit:
     get:
       operationId: readEntryRejectionAudit
