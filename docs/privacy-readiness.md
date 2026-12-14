@@ -1,6 +1,6 @@
 # Privacy readiness: local evidence and production gates
 
-**Production privacy sign-off is pending.** Local evidence supports parts of registration, medical privacy, photo access and browser caching. Registration policy-version capture is missing; retention, anonymization and production backup controls have not been demonstrated. This inventory is not legal advice or a compliance verdict. Evidence uses synthetic data only.
+**Production privacy sign-off is pending.** Local evidence supports parts of registration, medical privacy, photo access and browser caching. New registrations record a local notice version; retention, anonymization and production backup controls have not been demonstrated. This inventory is not legal advice or a compliance verdict. Evidence uses synthetic data only.
 
 ## Data and access inventory
 
@@ -16,7 +16,7 @@
 
 | Control | Evidence available | What remains open |
 | --- | --- | --- |
-| Registration consent (B44, B73, A40) | The API requires `registrationConsent: true` and writes `registration_consent_at`. See [onboarding](../apps/api/src/member-onboarding.ts) and [migration 0004](../packages/db/migrations/0004_member_onboarding.sql). | **Implementation gap:** the observed registration schema does not store a consent policy version. The API boolean is not evidence of approved registration wording or a verified checkbox UI. Define the approved notice/version and capture version plus time before production. |
+| Registration consent (B44, B73, A40) | The [registration form](../apps/web/src/reception-member.tsx) uses the required checkbox “El socio acepta que el gym guarde estos datos.” The [API](../apps/api/src/member-onboarding.ts) requires `registrationConsent: true` and records server time and `registration-local-v1` together. [Migration 0022](../packages/db/migrations/0022_registration_consent_version.sql) leaves older versions unknown (NULL). | This is an academic label for the current declaration, not proof of what a person read. Approve the actual notice and bind future versions to the notice presented before real use. |
 | Medical consent and encryption (B55, B73, B76, A57) | Separate explicit consent is required; the medical record stores the local policy identifier `medical-local-v1` and consent timestamp. Content uses AES-GCM and the route fails closed for a missing or invalid key. Writes have actor attribution. | The local identifier is not an approved notice. Verify production secret custody and rotation; field encryption here does not establish encryption of every store, export or backup. |
 | Offline processing (B42, B71, A55) | [Service-worker tests](../tests/workout-pwa.test.mjs) exercise the static allowlist and API bypass. [U7 Chromium evidence](../odd/tasks/workouts-member-pwa-local.md) shows offline reload without private response caching or queued writes. | Recheck after deployment with the actual origin, cache configuration and supported browsers. No assertion about production telemetry or logs follows from the local browser results. |
 | Retention and anonymization (B73, A56) | B73 records recommended periods of two years of inactivity for member-data anonymization, five years for finance/audits and 30 days for backups, subject to legal confirmation. | **Not implemented or tested:** no demonstrated scheduled anonymization, retention enforcement or deletion process. Confirm what counts as inactivity, affected records/photos and linkage to preserved financial records before designing or running a job. |
@@ -24,14 +24,28 @@
 
 ## Local revalidation
 
-The targeted serial run passed **34/34 tests** with synthetic state: member onboarding, member profile/medical access, entry attendance, PWA caching and the local restore drill. Schema and handler inspection identified the registration-version and retention gaps; these tests do not resolve those gaps or replace legal approval.
+Run after installing locked dependencies, using only synthetic fixtures:
+
+```sh
+npm run build
+node --test --test-concurrency=1 tests/member-onboarding.test.mjs tests/member-profile.test.mjs tests/entry-attendance.test.mjs tests/workout-pwa.test.mjs tests/synthetic-restore-drill.test.mjs
+```
+
+### Academic walkthrough — no real identities
+
+1. Use fictitious identity, contact and emergency details. Explain that registration stores these details for membership administration and contact. Optional email supports recovery. Registration does not authorize medical processing.
+2. Show refusal without consent and success with consent. The onboarding test checks that the client cannot choose the version and a duplicate cannot replace the original time or version.
+3. Explain separate medical consent. Only the member, Administration and the currently assigned trainer may read the record. Show medical access tests including denial to Reception.
+4. Show the photo access and offline cache checks. Demonstrate isolated restoration and corruption detection, not operational encryption or external recovery.
+
+Report the test date and pass/fail counts, not personal data. No inactivity cutoff is applied by this demonstration. Do not run deletion jobs or use real member records.
 
 ## Handoff for production review
 
 Suggested owners are roles for review, not assigned people. A checked item requires dated evidence and a recorded owner decision.
 
 - [ ] **Gym owner and qualified legal reviewer:** confirm applicable duties, purposes and notices, separate medical consent, official policy versions and retention/anonymization periods. Record approval; do not treat B73 recommendations as a legal decision (B44/B73, A40).
-- [ ] **Application maintainer:** implement and verify versioned registration consent, check the actual consent UX and confirm the role-specific medical, photo and audit controls with synthetic cases. Keep denials and diagnostic output free of unnecessary personal data (A40/A57).
+- [ ] **Application maintainer:** verify the approved notice against the registration UI and stored version and confirm the role-specific medical, photo and audit controls with synthetic cases. Keep denials and diagnostic output free of unnecessary personal data (A40/A57).
 - [ ] **Gym owner and application maintainer:** agree how to handle requests about personal data and account access, who approves changes, and how decisions are recorded. Define and test anonymization/deletion on synthetic inactive members while preserving only the approved financial/audit records (A56).
 - [ ] **Operations owner:** before release, verify environment roles and secrets, private object storage, protected backups and external-copy retention/restore. Include an isolated expiry and restoration drill; do not use the local fixture as production evidence (A39/A56).
 
