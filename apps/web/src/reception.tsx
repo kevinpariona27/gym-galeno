@@ -3,6 +3,7 @@ import { Notice } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, failureOf, useTask } from './api.js';
+import { ExpiringPlans } from './expiring-plans.js';
 import { ScanEntry } from './entry-scan.js';
 import { Occupancy } from './occupancy.js';
 import ReceptionCash from './reception-cash.js';
@@ -55,6 +56,11 @@ export default function Reception({ admin, onSignedOut }: { admin: boolean; onSi
     {error && <Notice kind="destructive">{error}</Notice>}
     {loading.error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={loadOffers}>Cargar otra vez</Button>}>No se cargaron las promociones. {loading.error}</Notice>}
     {!admin && <Occupancy revision={revision} scanning={scanning} onSignedOut={onSignedOut} />}
+    {!admin && !scanning && <ExpiringPlans onSignedOut={onSignedOut} opening={busy} onOpen={id => {
+      clear();
+      setDni('');
+      void run(async () => setMember(await api<Member>('GET', `/members/${encodeURIComponent(id)}/summary`)));
+    }} />}
     {scanning && <ScanEntry onEntry={onEntry} onClose={() => setScanning(false)} onSignedOut={onSignedOut} />}
     {unknownDni && <RegisterMember key={unknownDni} dni={unknownDni} onSignedOut={onSignedOut}
       onRegistered={created => { setUnknownDni(''); setMember(created); }} />}

@@ -300,6 +300,47 @@ async function runFullE2e(t, viewport) {
   await receptionPage.click({ role: 'button', name: 'Cobrar S/ 70.00' });
   await receptionPage.waitForText('Cobraste S/ 70.00. Medio de pago: Yape.');
 
+  // Serve deterministic expiry pages, then open the real synthetic summaries by ID.
+  for (const page of [adminPage, receptionPage]) {
+    await page.evaluate(async people => {
+      const original = window.fetch;
+      const plans = await Promise.all(people.map(async person => {
+        const response = await original('/api/v1/members/lookups', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dni: person.dni })
+        });
+        if (!response.ok) throw Error('Could not find synthetic member');
+        const { id } = await response.json();
+        return { memberId: id, memberName: person.name, planCode: 'monthly', endDateExclusive: '2027-01-24' };
+      }));
+      window.fetch = (url, ...args) => {
+        const match = String(url).match(/\/memberships\/expiring\?page=([12])$/);
+        if (!match) return original(url, ...args);
+        return Promise.resolve(Response.json({
+          asOfDate: '2027-01-18', plans: [plans[2 - Number(match[1])]], hasMore: match[1] === '1'
+        }));
+      };
+    }, [lucia, mateo]);
+  }
+  await adminPage.click({ role: 'tab', name: 'Ficha del socio' });
+  for (const page of [adminPage, receptionPage]) {
+    await page.click({ tag: 'summary', text: 'Planes por vencer' });
+    await page.waitForText('Ya no cubre desde');
+    await page.click({ within: { selector: '[aria-label="Planes por vencer"]' }, role: 'button', name: 'Siguiente' });
+    await page.waitForText('Página 2');
+    await page.waitForText(lucia.name);
+    assert.doesNotMatch(await page.evaluate(() =>
+      document.querySelector('[aria-label="Planes por vencer"]').innerText), /DNI|teléfono|44556677|999111222/i);
+    await page.click({ within: { selector: '[aria-label="Planes por vencer"]' }, role: 'button', name: 'Lucía Quispe · Abrir ficha' });
+    const selectedHeading = page === adminPage ? '[role="tabpanel"][data-state="active"] h3' : '#rx-member-name';
+    await page.waitFor((selector, name) => document.querySelector(selector)?.textContent.includes(name),
+      [selectedHeading, lucia.name]);
+    // Leave the expiry list closed before continuing the individual-file checks below.
+    await page.evaluate(() => {
+      document.querySelector('[aria-label="Planes por vencer"]').closest('details').open = false;
+    });
+    await page.waitFor(() => !document.querySelector('[aria-label="Planes por vencer"]'));
+  }
+
   const openFilePayments = async () => {
     const selector = '[role=tabpanel][data-state=active] button[aria-pressed=false]';
     await adminPage.waitForLocator(selector, { mustBeEnabled: true });
