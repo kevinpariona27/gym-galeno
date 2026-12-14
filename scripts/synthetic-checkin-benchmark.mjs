@@ -32,7 +32,7 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
         const duration = performance.now() - started;
         const headers = new Headers(response.headers);
         headers.set('Server-Timing', 'checkin;dur=' + duration);
-        return new Response(body, { status: response.status, headers });
+        return new Response(response.status === 204 ? null : body, { status: response.status, headers });
       } };
     `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', write: false });
     const stats = samples => {
@@ -87,6 +87,10 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
               'x-benchmark-time': String(time) }, ...(body === undefined ? {} : { body: JSON.stringify(body) })
           });
           const bytes = new Uint8Array(await response.arrayBuffer());
+          if (phase === 'exit') {
+            assert(response.status === expected && bytes.length === 0, `exit: unexpected response ${response.status}`);
+            return;
+          }
           statuses[`${phase}:${response.status}`] = (statuses[`${phase}:${response.status}`] || 0) + 1;
           assert(response.status === expected, `${phase}: unexpected status ${response.status}`);
           const timing = /^checkin;dur=(\d+(?:\.\d+)?)$/.exec(response.headers.get('server-timing') ?? '');
@@ -144,6 +148,7 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
             while (next < population.length) {
               const m = population[next++];
               records.push(await flow(m, s, time, measured, tokens));
+              await request('/entry/exits', s.token, time, { dni: m.dni }, 'exit', 204);
             }
           }));
           const failed = results.find(r => r.status === 'rejected');
@@ -182,7 +187,7 @@ if (args.length > 1 || (args.length && !['--help', '--smoke'].includes(args[0]))
     console.log(JSON.stringify({ scope: 'Synthetic local simulator with separate Node and Worker elapsed timings',
       units: 'milliseconds; nearest-rank percentiles',
       serverTimingScope: 'Sum of local Worker elapsed time through response body completion for lookup, optional photo and confirmation; excludes browser, network, operator time, QR issuance and warm-up; no cloud performance claim',
-      throughputDenominator: 'elapsed wall time for all measured desk lanes; excludes QR issuance and warm-up',
+      throughputDenominator: 'elapsed wall time for all measured desk lanes including synthetic exits; excludes QR issuance and warm-up',
       environment: { node: process.version, platform: platform(), architecture: arch(), osRelease: release(),
         cpuCount: cpus().length, miniflareCompatibilityDate: '2026-12-04', freshIndependentRuntimes: runs.length }, runs }));
   } catch (error) {

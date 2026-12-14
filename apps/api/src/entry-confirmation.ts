@@ -2,7 +2,7 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from './index.js';
-import { dates, eligibilityReasonSql } from './entry-preflight.js';
+import { dates, openVisits, eligibilityReasonSql } from './entry-preflight.js';
 
 const rejected = { error: 'rejected' } as const;
 const originalDni = { error: 'use_original_dni' } as const;
@@ -50,7 +50,11 @@ export function registerEntryConfirmation(app: Hono<AppEnv>, authenticate: Middl
           (SELECT 1 FROM members m WHERE m.id = entry_checks.member_id AND m.photo = entry_checks.photo_ref
             AND entry_checks.photo_ref = ?10 AND entry_checks.photo_etag = ?11
             AND entry_checks.photo_viewed_at IS NOT NULL)) THEN 'photo_unavailable' ELSE
-          (SELECT ${eligibilityReasonSql} FROM members m WHERE m.id = entry_checks.member_id) END
+          COALESCE(
+            (SELECT ${eligibilityReasonSql} FROM members m WHERE m.id = entry_checks.member_id),
+            (SELECT CASE WHEN count(*) >= 30 OR max(present.member_id = entry_checks.member_id)
+              THEN 'ineligible' END FROM (${openVisits('?5')}) AS present)
+          ) END
         WHERE id = ?9 AND staff_id = ?4 AND consumed_at IS NULL AND expires_at > ?5 AND EXISTS (${guard})`)
         .bind(today, monday, actor.sessionHash, actor.id, now, actor.password_hash, marker,
           photoOk ? 1 : 0, id, check.photo_ref, check.photo_etag),
@@ -58,6 +62,15 @@ export function registerEntryConfirmation(app: Hono<AppEnv>, authenticate: Middl
         SELECT ?,member_id,staff_id,id,method,?,? FROM entry_checks
         WHERE command_marker = ? AND decision_reason IS NULL`)
         .bind(attendanceId, today, now, marker),
+      // Snapshot the final Lima close in the attendance transaction. NULL requires a manual exit.
+      db.prepare(`INSERT INTO entry_visits (attendance_id, closes_at)
+        SELECT a.id, (
+          SELECT max(unixepoch(a.local_date || 'T' || (slot.value ->> 'closesAt') || ':00-05:00') * 1000)
+          FROM opening_hours h, json_each(h.schedule, '$.weeklyHours') slot
+          WHERE h.id = 1 AND (slot.value ->> 'weekday') = ((strftime('%w', a.local_date) + 6) % 7) + 1
+            AND NOT EXISTS (SELECT 1 FROM json_each(h.schedule, '$.closedDates') WHERE value = a.local_date)
+            AND unixepoch(a.local_date || 'T' || (slot.value ->> 'closesAt') || ':00-05:00') * 1000 > a.created_at
+        ) FROM attendance a WHERE a.id = ?`).bind(attendanceId),
       db.prepare(`INSERT INTO entry_rejections (id,member_id,staff_id,method,reason,created_at)
         SELECT ?,member_id,staff_id,method,decision_reason,? FROM entry_checks
         WHERE command_marker = ? AND decision_reason IS NOT NULL`).bind(crypto.randomUUID(), now, marker)

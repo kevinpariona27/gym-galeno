@@ -41,6 +41,10 @@ async function keyFor(value: string | undefined) {
   return crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
 }
 
+export const openVisits = (time: '?1' | '?5') => `
+  SELECT v.attendance_id, a.member_id FROM entry_visits v JOIN attendance a ON a.id = v.attendance_id
+  WHERE v.exited_at IS NULL AND (v.closes_at IS NULL OR v.closes_at > ${time})`;
+
 export function registerEntryPreflight(app: Hono<AppEnv>, authenticate: MiddlewareHandler<AppEnv>, clock: () => number) {
   for (const path of ['/api/v1/entry/qr-scans', '/api/v1/entry/dni-lookups', '/api/v1/entry/checks/:checkId/photo']) {
     app.use(path, authenticate);
@@ -62,6 +66,21 @@ export function registerEntryPreflight(app: Hono<AppEnv>, authenticate: Middlewa
   }
   type Actor = AppEnv['Variables']['actor'];
   const auth = (actor: Actor, now: number) => [actor.sessionHash, actor.id, now, actor.password_hash] as const;
+  const receptionGuard = `${guard} AND a.role = 'Reception'`;
+  const receptionOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
+    const actor = c.get('actor');
+    if (actor.must_change_password || actor.role !== 'Reception') {
+      return c.json({ code: 'forbidden', message: 'Entry operation denied.' }, 403);
+    }
+    await next();
+  };
+  app.get('/api/v1/entry/occupancy', authenticate, receptionOnly, async c => {
+    const now = clock();
+    const row = await c.env.DB.prepare(`SELECT (SELECT count(*) FROM (${openVisits('?1')})) AS occupied
+      WHERE EXISTS (${receptionGuard})`).bind(now, ...auth(c.get('actor'), now)).first<{ occupied: number }>();
+    if (!row) return c.json({ code: 'forbidden', message: 'Entry operation denied.' }, 403);
+    return c.json({ occupied: row.occupied, capacity: 30 }, 200);
+  });
   async function preflight(c: import('hono').Context<AppEnv>, memberId: string, method: 'qr' | 'dni', now: number) {
     const db = c.env.DB, actor = c.get('actor');
     const [today, monday] = dates(now);
@@ -86,17 +105,49 @@ export function registerEntryPreflight(app: Hono<AppEnv>, authenticate: Middlewa
     if (result.meta.changes !== 1) return c.json(rejected, 409);
     return c.json({ checkId: id, name: member.name, method, expiresAt: new Date(expires).toISOString() }, 200);
   }
-  app.post('/api/v1/entry/qr-scans', async c => {
-    let body: unknown;
-    try { body = await c.req.json(); } catch { return c.json(rejected, 400); }
-    const parsed = z.strictObject({ token: z.string().regex(/^[0-9a-f]{64}\.[0-9a-f]{64}$/) }).safeParse(body);
-    if (!parsed.success) return c.json(rejected, 400);
+  const scan = z.strictObject({ token: z.string().regex(/^[0-9a-f]{64}\.[0-9a-f]{64}$/) });
+  async function verifyScan(c: import('hono').Context<AppEnv>, token: string) {
     const key = await keyFor(c.env.QR_SIGNING_KEY_HEX);
     if (!key) return c.json({ code: 'qr_unavailable', message: 'QR signing unavailable.' }, 503);
-    const [handle, signature] = parsed.data.token.split('.');
+    const [handle, signature] = token.split('.');
     if (!await crypto.subtle.verify('HMAC', key, Uint8Array.from(signature.match(/../g)!, x => parseInt(x, 16)), encoder.encode(handle))) {
       return c.json(rejected, 409);
     }
+  }
+
+  const exit = z.union([scan, z.strictObject({ dni: z.string().regex(/^[0-9]{8}$/) })]);
+  app.post('/api/v1/entry/exits', authenticate, receptionOnly, async c => {
+    const parsed = exit.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(rejected, 400);
+    const db = c.env.DB, actor = c.get('actor');
+    const input = parsed.data;
+    if ('token' in input) {
+      const error = await verifyScan(c, input.token);
+      if (error) return error;
+    }
+    const identifier = 'token' in input ? await sha256(input.token) : input.dni;
+    const member = 'token' in input
+      ? 'SELECT member_id FROM entry_qr_tokens WHERE token_hash = ?2 AND consumed_at IS NULL AND expires_at > ?1'
+      : 'SELECT id FROM members WHERE dni = ?2';
+    const now = clock();
+    const statements = [db.prepare(`UPDATE entry_visits SET exited_at = ?1 WHERE attendance_id IN (
+      SELECT attendance_id FROM (${openVisits('?1')}) WHERE member_id = (${member})
+    ) AND EXISTS (${receptionGuard})`).bind(now, identifier, ...auth(actor, now))];
+    // Consume a valid scan even if there is no open visit, in the same transaction as release.
+    if ('token' in input) statements.push(db.prepare(`UPDATE entry_qr_tokens SET consumed_at = ?1
+      WHERE token_hash = ?2 AND consumed_at IS NULL AND expires_at > ?1 AND EXISTS (${receptionGuard})`)
+      .bind(now, identifier, ...auth(actor, now)));
+    const [released] = await db.batch(statements);
+    return released.meta.changes === 1 ? c.body(null, 204) : c.json(rejected, 409);
+  });
+
+  app.post('/api/v1/entry/qr-scans', async c => {
+    let body: unknown;
+    try { body = await c.req.json(); } catch { return c.json(rejected, 400); }
+    const parsed = scan.safeParse(body);
+    if (!parsed.success) return c.json(rejected, 400);
+    const error = await verifyScan(c, parsed.data.token);
+    if (error) return error;
     const now = clock(), actor = c.get('actor');
     const member = await c.env.DB.prepare(`UPDATE entry_qr_tokens SET consumed_at = ?
       WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ? AND EXISTS (${guard}) RETURNING member_id`)

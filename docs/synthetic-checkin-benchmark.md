@@ -17,6 +17,8 @@ The default command runs three independent populated synthetic Miniflare D1/R2 r
 
 On 2026-12-09, three fresh runtimes each ran 500 synthetic check-ins across five logical desks. The mixed Worker-side p95 was **80, 37 and 37 ms**, with zero errors. QR p95 was 84, 40 and 39 ms. DNI p95 was 62, 32 and 32 ms. [Raw Worker-side report](evidence/synthetic-checkin-server-timing.json)
 
+After each warm-up and measured confirmation, the same Reception session records a DNI exit and requires an empty HTTP 204 before continuing. This releases the place without deleting attendance or bypassing capacity. Exit time is outside the check-in samples and check-in status counts, but inside measured wall-clock throughput. Historical runs without exits are not directly comparable for throughput.
+
 The benchmark wrapper measures elapsed time from entry into the local Worker application through reading its response body. For each check-in, it sums the lookup or scan, optional photo and confirmation timings. The measurement excludes HTTP transit, browser work, operator time, token issuance and warm-up. The timing header exists only inside the local benchmark. For hosted verification, use provider request timing over the same phases. Hosted Worker clocks follow different timing rules. [Workers timing documentation](https://developers.cloudflare.com/workers/runtime-apis/performance/)
 
 ## Original request-to-response results

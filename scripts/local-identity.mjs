@@ -44,7 +44,8 @@ export const localIdentityMigrations = [
   '0019_staff_deactivation.sql',
   '0020_opening_hours.sql',
   '0021_own_sessions.sql',
-  '0022_registration_consent_version.sql'
+  '0022_registration_consent_version.sql',
+  '0023_entry_visits.sql'
 ];
 
 export async function migrateIdentity(db) {
