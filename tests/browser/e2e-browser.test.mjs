@@ -704,6 +704,34 @@ async function runFullE2e(t, viewport) {
   await adminPage.waitForText('Tu sesión terminó. Inicia sesión otra vez.');
   assert.doesNotMatch(await adminPage.evaluate(() => document.body.innerText), /Mateo Rojas|Planes y saldo|Rutina activa/);
 
+  // Mateo's no-attendance and workout denial were verified above. Now give him
+  // an independent open visit so positive QR exit does not replace Lucía's DNI case.
+  await receptionPage.fill({ label: 'DNI del socio' }, mateo.dni);
+  await receptionPage.click({ role: 'button', name: 'Buscar socio' });
+  await receptionPage.waitForText(mateo.name);
+  await receptionPage.click({ tag: 'label', text: 'Comparé el DNI original con la persona.' });
+  await receptionPage.click({ role: 'button', name: 'Registrar ingreso con DNI' });
+  await receptionPage.waitForText('Mateo Rojas puede entrar.');
+  await receptionPage.waitForText('1 de 30');
+
+  await memberTwoPage.click({ role: 'button', name: 'Mostrar mi QR' });
+  await memberTwoPage.waitForLocator('svg[aria-label="Código QR de ingreso"]');
+  const mateoQr = await memberTwoPage.evaluate(() => document.querySelector('svg[aria-label="Código QR de ingreso"]').outerHTML);
+  await receptionPage.evaluate(svg => { window.__qrSvgMarkup = svg; }, mateoQr);
+  if (!await receptionPage.evaluate(() => !!document.querySelector('#exit-dni'))) {
+    await receptionPage.click({ role: 'button', name: 'Registrar salida' });
+  }
+  await receptionPage.click({ role: 'button', name: 'Leer QR de salida' });
+  await receptionPage.waitForText('Salida registrada.');
+  await receptionPage.waitForText('0 de 30');
+  await memberTwoPage.goto(`${stack.webUrl}/socios`);
+  await memberTwoPage.waitForText('Inicia sesión');
+  await memberTwoPage.fill({ label: 'DNI' }, mateo.dni);
+  await memberTwoPage.fill({ label: 'Contraseña' }, memberTwoPass);
+  await memberTwoPage.click({ role: 'button', name: 'Iniciar sesión' });
+  await memberTwoPage.waitForLocator('#member-attendance td time + svg');
+  assert.equal(await memberTwoPage.evaluate(() => document.querySelectorAll('#member-attendance td time + svg').length), 1);
+
   // Existing role screens worked above; direct Admin navigation must not mount the file (#138).
   for (const page of [receptionPage, trainerPage]) {
     await page.goto(`${stack.webUrl}/admin`);
