@@ -252,6 +252,23 @@ test('local keyboard journeys for token recovery, Reception and member workouts'
       term.innerText === 'Diferencia' && /^S\/\s*0\.00$/.test(term.nextElementSibling.innerText))));
   });
 
+  await t.test('a used staff recovery link is rejected by keyboard in a fresh browser', async t => {
+    const page = await openCdpBrowser(t);
+    await page.goto(`${webUrl}/clave#${token}`);
+    await page.waitFor(() => document.querySelector('h1')?.innerText === 'Crea tu contraseña', [], 'recovery form');
+    assert.equal(await page.evaluate(() => location.hash === ''), true);
+    await tabTo(page, 'Contraseña nueva');
+    await enterText(page, receptionPassword + '2');
+    await tabTo(page, 'Repite la contraseña', 1);
+    await enterText(page, receptionPassword + '2');
+    await tabTo(page, 'Guardar contraseña', 1);
+    await page.pressKey('Enter');
+    await page.waitFor(() => document.body.innerText.includes('Este enlace ya se usó o venció. Pide otro a administración.'),
+      [], 'used recovery link refusal');
+    assert.equal(await page.evaluate(() => document.querySelector('h1')?.innerText), 'Crea tu contraseña');
+    assert.equal(await page.evaluate(() => location.hash === ''), true);
+  });
+
   await t.test('an authenticated member saves a set and finishes a workout by keyboard', async t => {
     const page = await openCdpBrowser(t);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

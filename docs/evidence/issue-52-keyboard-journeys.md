@@ -28,4 +28,6 @@ The [browser test](../../tests/browser/issue-52-keyboard-journeys.test.mjs) uses
 
 ## Remaining coverage
 
-Staff token issuance in the Admin UI, expired and reused tokens, and token handoff by QR remain outside this run. The payment journey does not cover partial payments, digital methods or payment failures. Reception discrepancy justification and camera interaction remain unverified by keyboard here. Workout history and additional browser and assistive-technology combinations remain to be exercised. The [earlier Lighthouse and keyboard evidence](issue-52-lighthouse.md) covers a separate run.
+The browser suite also exercises a previously consumed staff recovery link in a fresh browser. It checks fragment removal, keyboard submission and the refusal message without printing the token.
+
+Staff token issuance in the Admin UI, expired tokens, and token handoff by QR remain outside this run. The payment journey does not cover partial payments, digital methods or payment failures. Reception discrepancy justification and camera interaction remain unverified by keyboard here. Workout history and additional browser and assistive-technology combinations remain to be exercised. The [earlier Lighthouse and keyboard evidence](issue-52-lighthouse.md) covers a separate run.
