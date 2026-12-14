@@ -3,7 +3,7 @@
   "info": {
     "title": "Proposed local member-app announcements contract",
     "version": "0.1.0-draft",
-    "description": "Review-only, non-final sketch, not an active API or authorization to implement. The quoted scope decisions are S1: Solo Administración; S2: En la app privada del socio; and S3: En una fecha de fin que elige quien publica. Admin alone publishes, authenticated members read in the private app, and the publisher chooses the end date. Public access, member publication and unconfirmed staff reads are denied; no public-page display or new notification channel is proposed. All technical details in this document are provisional, including paths, authentication transport, field names, formats, validation, responses and headers; required fields other than the publisher-chosen end date are illustrative. Time zone, expiry boundary, date bounds, content requirements, staff reading, editing and withdrawal remain unresolved. This incomplete draft cannot authorize implementation."
+    "description": "Review-only, non-final sketch, not an active API or authorization to implement. The quoted scope decisions are S1: Solo Administración; S2: En la app privada del socio; and S3: En una fecha de fin que elige quien publica. B118/A109 record these decisions: Admin alone publishes, authenticated members read the same current announcements in the private app even when their membership is blocked, and the publisher chooses an end date without a default. Reading grants no gym access or additional functions and does not change existing authentication, role or visibility rules or previously permitted functions. Visibility lasts through that America/Lima date unless Admin withdraws the announcement; today is allowed and past dates are rejected. A plain-text title and body are required, without attachments. Admin may withdraw a published announcement and publish another, not edit the original. Admin has a separate private list of only current announcements to locate them for withdrawal, with no expired or withdrawn history grant; this sketch defines neither a list nor a withdrawal route. Current announcements in both lists appear newest-published first; tie ordering and pagination remain unresolved. Public access, member publication and other unconfirmed staff reads are denied; no public-page display or new notification channel is proposed. Technical details remain provisional, including paths, authentication transport, field names, formats, other validation, responses and headers. Other staff reading, history access, deletion and other contract choices remain unresolved. V1 does not expose history of expired or withdrawn announcements; retention and deletion remain unresolved. This incomplete draft cannot authorize implementation."
   },
   "servers": [{ "url": "/api/v1" }],
   "security": [{ "sessionCookie": [] }],
@@ -12,16 +12,16 @@
       "post": {
         "operationId": "publishAnnouncement",
         "summary": "Publish an announcement as Admin",
-        "description": "Provisional direct-publication sketch. Only an authenticated Admin may publish. The publisher supplies endDate; it is never defaulted. Existing staff password-change and cross-origin protections must not be bypassed. Denied or invalid requests leave stored announcements unchanged. No notification channel or workflow is added. Retry and deduplication behavior are unresolved.",
+        "description": "Provisional direct-publication sketch. Only an authenticated Admin may publish. A plain-text title and body are required, without attachments. The publisher supplies endDate; it is never defaulted. Today's Lima date is allowed; a past Lima date is rejected. Existing staff password-change and cross-origin protections must not be bypassed. Denied or invalid requests leave stored announcements and their count unchanged. No notification channel or workflow is added. Retry and deduplication behavior are unresolved.",
         "x-authorization": { "roles": ["Admin"], "scope": "publish only; all other roles and public denied" },
-        "x-traceability": { "specs": ["S1", "S3"], "status": "scope only; authoritative rules and acceptance not assigned" },
+        "x-traceability": { "specs": ["S1", "S3"] },
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnnouncementInput" } } }
         },
         "responses": {
           "201": {
-            "description": "Provisional: announcement published; no response body or separate Admin read permission.",
+            "description": "Provisional: announcement published; no response body. The confirmed separate Admin current-announcement list is not sketched here.",
             "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
           },
           "400": { "$ref": "#/components/responses/Invalid" },
@@ -34,9 +34,9 @@
       "get": {
         "operationId": "listMemberAnnouncements",
         "summary": "Read announcements in the authenticated member app",
-        "description": "Provisional member-only list. Public callers and all staff roles, including Admin, are denied while staff read permission is unconfirmed. Expired announcements are not returned; the time zone and exact inclusive or exclusive expiry boundary are unresolved. This does not grant members a publication or management action.",
-        "x-authorization": { "roles": ["Member"], "scope": "authenticated member app; public and staff denied pending confirmation" },
-        "x-traceability": { "specs": ["S2", "S3"], "status": "scope only; authoritative rules and acceptance not assigned" },
+        "description": "Provisional member-only list, distinct from Admin's confirmed private list of current announcements. Authenticated members with blocked memberships see the same current announcements as other authenticated members under the existing visibility rules. Reading grants no gym access or additional functions and does not change existing authentication, role or visibility rules or previously permitted functions. Public callers and all staff roles, including Admin, are denied this member operation. Announcements remain visible through the chosen America/Lima end date unless withdrawn, and are not returned after withdrawal or from the start of the following Lima date. Current announcements appear newest-published first; tie ordering and pagination remain unresolved. This does not grant members a publication or management action.",
+        "x-authorization": { "roles": ["Member"], "scope": "authenticated member app, including blocked membership; public and staff denied" },
+        "x-traceability": { "specs": ["S2", "S3"] },
         "responses": {
           "200": {
             "description": "Provisional list of announcements visible to the member.",
@@ -69,7 +69,7 @@
     },
     "responses": {
       "Invalid": {
-        "description": "Provisional invalid or missing publication input; no announcement is written.",
+        "description": "Provisional invalid or missing publication input, including a missing title, body or end date, or a past end date; no announcement is written and the count is unchanged.",
         "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
       },
       "Unauthorized": {
@@ -84,25 +84,25 @@
     "schemas": {
       "AnnouncementInput": {
         "type": "object",
-        "description": "Provisional fields. Title and body are illustrative required inputs, not confirmed content requirements; date bounds and content rules are unresolved.",
+        "description": "Provisional wire fields. A plain-text title and body are required, without attachments; other date validation and content rules are unresolved.",
         "additionalProperties": false,
         "required": ["title", "body", "endDate"],
         "properties": {
-          "title": { "type": "string", "description": "Provisional content field; requirements and limits are open." },
-          "body": { "type": "string", "description": "Provisional content field; requirements and limits are open." },
-          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen end date; proposed YYYY-MM-DD wire format. No default. Time zone, cutoff and accepted date range are unresolved." }
+          "title": { "type": "string", "description": "Required plain-text title; the wire name and length limits are provisional." },
+          "body": { "type": "string", "description": "Required plain-text body; the wire name and length limits are provisional." },
+          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen Lima end date; proposed YYYY-MM-DD wire format. No default. Today is allowed, past dates are rejected, and visibility lasts through the chosen date unless withdrawn." }
         }
       },
       "Announcement": {
         "type": "object",
-        "description": "Provisional member-visible representation; no staff-read grant is implied.",
+        "description": "Provisional member-visible representation with a plain-text title and body and no attachments; the separate Admin current-announcement list is not defined here.",
         "additionalProperties": false,
         "required": ["id", "title", "body", "endDate"],
         "properties": {
           "id": { "type": "string", "description": "Provisional identifier." },
-          "title": { "type": "string", "description": "Provisional content field." },
-          "body": { "type": "string", "description": "Provisional content field." },
-          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen end date; exact expiry interpretation remains open." }
+          "title": { "type": "string", "description": "Plain-text title; the wire name is provisional." },
+          "body": { "type": "string", "description": "Plain-text body; the wire name is provisional." },
+          "endDate": { "type": "string", "format": "date", "description": "Publisher-chosen end date, inclusive through the end of the America/Lima date unless withdrawn." }
         }
       }
     }

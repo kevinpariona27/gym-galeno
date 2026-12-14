@@ -5,10 +5,21 @@ info:
   description: >-
     Local proposal only; not an approved or implemented contract. Paths, JSON shapes,
     status codes, session transport and calendar serialization are provisional technical
-    choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. Lifecycle,
-    validation, management-read access and the permissions for roles other than Admin
-    remain open as described in the companion proposal. Unlisted permissions in the
-    active matrix are denied. No extra user-entered fields are required.
+    choices. Sources are #44 S1–S4 and #90 S1–S5 and their recorded context. B117
+    confirms Admin-only draft creation, rescheduling and draft consultation. Admin may
+    correct the name or discard a never-published draft, which remains absent from the
+    public feed. Discard is not cancellation and does not imply physical deletion or
+    purging; retention and reuse remain open. Name correction after publication is not
+    granted, even with a pending reschedule. This draft defines no discard or name
+    correction route. In v1 a published-and-cancelled class cannot be reopened or
+    deleted; to offer it again, Admin creates another class as a draft. Classes may overlap; the register neither
+    assigns rooms nor controls capacity. On creation or rescheduling, the end must be
+    after the start and the start at or after the current instant in America/Lima; these
+    checks add no publication-time restriction. At or after the last published slot ends,
+    the feed excludes the event whether active or cancelled, even if a later slot is pending.
+    General management-read access, other lifecycle details and remaining validation
+    remain open as described in the companion proposal. Unlisted permissions are denied.
+    No extra user-entered fields are required.
 servers:
   - url: /api/v1
 security:
@@ -19,11 +30,12 @@ paths:
       operationId: createGroupClassDraft
       summary: Save a new group-class occurrence as a draft
       description: >-
-        Admin is an identified actor. Admin-only access is a provisional fail-closed
-        choice for this operation, not a confirmed exclusion of other roles. A new draft
-        is not present in the public feed. Request fields are limited to the name and
-        start/end identified in the source notes; detailed validation is unresolved.
-      x-authorization: { roles: [Admin], status: provisional }
+        Only Admin may create a draft. A new draft is not present in the public feed.
+        Request fields are limited to the name and start/end identified in the source
+        notes. Overlap with another class is allowed without assigning rooms or controlling
+        capacity. The end must be strictly after the start and the start at or after the
+        current instant in America/Lima. Other detailed validation is unresolved.
+      x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S1', '#44 S2', '#44 S4', '#90 S3', '#90 S5']
       requestBody:
         required: true
@@ -47,8 +59,11 @@ paths:
       summary: Explicitly publish an occurrence
       description: >-
         Admin only. Explicit publication of a new draft makes it eligible for the
-        public calendar. Whether and how an already published or cancelled occurrence
-        may be published again is unresolved. No publication request body is proposed.
+        public calendar. Republication makes a pending reschedule public. In v1 a
+        published-and-cancelled occurrence cannot be reopened; to offer it again, Admin
+        creates another class as a draft. Other repeat publication and publication of
+        an occurrence cancelled without prior publication remain unresolved. No
+        publication request body is proposed.
       x-authorization: { roles: [Admin], status: confirmed-for-publication }
       x-source-specs: ['#44 S2', '#44 S3', '#44 S4', '#90 S1', '#90 S3']
       responses:
@@ -68,12 +83,13 @@ paths:
       operationId: rescheduleGroupClassOccurrence
       summary: Reschedule an occurrence
       description: >-
-        Admin is an identified actor. Admin-only access is provisional and fail-closed;
-        other role permissions remain open. Supplying both times together is a
-        provisional interface choice. Whether a published reschedule takes effect in
-        the feed immediately or requires another publication is unresolved. Whenever
-        the updated slot is published, the public event retains its identity.
-      x-authorization: { roles: [Admin], status: provisional }
+        Only Admin may reschedule. Supplying both times together is a provisional
+        interface choice. Overlap with another class is allowed without assigning rooms or
+        controlling capacity. The end must be strictly after the start and the start at or
+        after the current instant in America/Lima. Before its end, a rescheduled published
+        occurrence keeps its last published slot on the feed until republication; at or after
+        that end it is absent even if a later slot is pending. The event retains its identity.
+      x-authorization: { roles: [Admin] }
       x-source-specs: ['#44 S2', '#44 log', '#90 S4']
       requestBody:
         required: true
@@ -100,9 +116,11 @@ paths:
       description: >-
         Admin only. A previously published occurrence remains the same public event,
         using its most recently published slot rather than an unpublished edit and
-        marked cancelled until that slot ends. A draft that was never published must
-        not become public through cancellation. Whether draft, ended or already-cancelled
-        occurrences can be cancelled is unresolved. No cancellation request body or
+        marked cancelled before that slot ends; at or after the end it is absent from
+        the feed. A draft that was never published must not become public through
+        cancellation. Admin cannot cancel at or after the last published slot ends,
+        even if a later slot is pending. Whether never-published or already-cancelled occurrences can be
+        cancelled is unresolved. No cancellation request body or
         reason is proposed.
       x-authorization: { roles: [Admin], status: confirmed-for-cancellation }
       x-source-specs: ['#44 S3', '#90 S4', '#90 log']
@@ -127,10 +145,13 @@ paths:
         Accessible to anyone with the link, with no session required. The feed is a
         representation of the #44 register, not a separate source. It contains only
         published group-class events, including previously published cancellations
-        marked through the end of their most recently published slot. It never exposes
-        drafts, personal appointments or private records. Event identity is stable
-        across published reschedules and cancellation. The end-instant boundary,
-        subsequent retention, other event windows and client refresh timing are open.
+        marked before the end of their most recently published slot. At or after that end,
+        an active or cancelled event is absent, even if a later slot is pending. It never
+        exposes drafts, including discarded never-published drafts, personal appointments or
+        private records; discard creates neither a public event nor a cancellation. Before
+        its end, a pending reschedule does not replace the last published slot before
+        republication. Event identity is stable across published reschedules and cancellation. Other feed time
+        windows and client refresh timing remain open.
         A provisional RFC 5545 representation uses stable UID, DTSTAMP, SUMMARY,
         DTSTART and DTEND, STATUS:CANCELLED for cancellations, and an advancing
         SEQUENCE for published changes; calendar metadata is server-generated.
@@ -156,7 +177,7 @@ components:
       schema: { type: string }
   responses:
     Invalid:
-      description: Invalid input; the occurrence and feed are unchanged. Detailed validation and error bodies are unresolved.
+      description: Invalid input; the occurrence and feed are unchanged. Timing requirements apply on creation and rescheduling; remaining validation and error bodies are unresolved.
     Unauthenticated:
       description: No valid staff session; the occurrence and feed are unchanged.
     Forbidden:
@@ -192,8 +213,9 @@ components:
       type: object
       description: >-
         Provisional server response. Identifier and status are server-generated
-        metadata, not extra user-entered fields. How current register values and a
-        pending change relate to the last published slot remains open.
+        metadata, not extra user-entered fields. Representation of pending changes in
+        the register response remains open; before its end, the public feed retains the
+        last published slot until republication. At or after that end, the event is absent.
       required: [id, name, startsAt, endsAt, status]
       properties:
         id: { type: string }

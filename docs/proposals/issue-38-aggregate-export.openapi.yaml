@@ -5,12 +5,17 @@ info:
   description: >-
     Local review-only draft, not an active contract, implemented API or authorization to
     implement. All technical choices in this document, including route, method, transport,
-    parameters, media type, headers, status codes and representations, are provisional.
+    parameters, media type, headers, status codes and other representation details, are provisional.
+    CSV with the selected range and one row per indicator is confirmed.
     The confirmed issue-specific decisions are S1 “Cierre y control interno de Administración”,
-    S2 “Solo Administración” and S3 “Solo totales ya visibles en el resumen”. The delegated
-    scope uses the existing Admin summary date filters and excludes member-level rows and
-    personal fields. No authoritative export rule, permission or acceptance scenario is
-    assigned here. This standalone draft has no external references.
+    S2 “Solo Administración”, S3 “Solo totales ya visibles en el resumen”, refinement S4
+    “Ningún archivo; informar por qué (recomendado)”, refinement S8 “Consultar un resumen
+    nuevo al descargar, con los mismos filtros (recomendado)”, refinement S11 “Todos los totales
+    visibles para los filtros elegidos; sin agregar datos nuevos (recomendado)” and refinement S12
+    “No, se genera al descargar y no queda copia en el sistema (recomendado)” and refinement S16
+    “CSV con el rango seleccionado y una fila por indicador (recomendado)”. B119/A110 record
+    the rule and scenario. The scope uses the existing Admin summary date filters and excludes
+    member-level rows and personal fields. This standalone draft has no external references.
 servers:
   - url: /api/v1
     description: Provisional relative API prefix.
@@ -33,24 +38,29 @@ paths:
         by the existing cash, Yape and Plin methods. Cancelled sales are separate from booked
         gross; reversals use the reversal date. No new totals, dimensions, member-level rows,
         personal fields, raw audit records or drawer figures are allowed. Labels identifying
-        eligible totals are not additional data dimensions. Which totals and what layout appear
-        in the file remain unresolved.
+        eligible totals are not additional data dimensions. All eligible totals already visible
+        for the selected filters must appear in CSV with the selected range and one row per
+        indicator. Other layout and representation details remain unresolved.
 
-        Apply the existing Admin dashboard's authorization and consistent cash-state snapshot
-        at export time. While any cash session is open, including a retained count, no sales or
-        collection values may be disclosed or inferred, even from an earlier visible snapshot;
-        do not replace unavailable finance with zeroes. Whether this produces an operational-only
-        file or no file is undecided. Fail closed without totals if a safe snapshot cannot be
-        established. CSV serialization, spreadsheet-formula escaping, filename, download and
-        retention policy remain open. The provisional no-store header does not delete a downloaded
-        file. The chosen route does not imply that the operation currently exists.
+        At download, query a fresh Admin summary with the same filters and recheck current
+        authorization and cash state. Generate the file at download without retaining a copy
+        in the system or on the server. Do not use an earlier displayed summary as the export
+        snapshot. While any cash session is open, including a retained count awaiting
+        justification, produce no file and explain why.
+        No sales or collection values may be disclosed or inferred, even from an earlier visible
+        snapshot; do not replace unavailable finance with zeroes. Produce no file or totals if
+        a safe snapshot cannot be established. CSV serialization, spreadsheet-formula escaping,
+        filename, download, downloaded-file retention and disposal, and legal review remain open.
+        Administration may keep the downloaded CSV only in authorized Administration storage
+        and may not share it outside Administration. This is custody policy, not software
+        enforcement after delivery.
+        The provisional no-store header does not delete a downloaded file. The chosen route does not imply that the operation
+        currently exists.
       x-authorization:
         roles: [Admin]
-        scope: Existing visible Admin summary aggregates only
-        status: Review only; separate export permission required
+        scope: All eligible visible Admin summary aggregates under the selected filters only
       x-traceability:
-        specs: [S1, S2, S3]
-        status: No new requirement or acceptance identifiers assigned
+        specs: [S1, S2, S3, S4, S8, S11, S12, S16]
       parameters:
         - name: from
           in: query
@@ -75,9 +85,10 @@ paths:
       responses:
         '200':
           description: >-
-            Provisional CSV of permitted visible totals only. If a future decision allows a
-            download when finance is unavailable, it contains no finance figures. The CSV
-            grammar, columns, values' textual representation and filename are not yet fixed.
+            Provisional response containing CSV of all eligible visible summary totals only when
+            cash is closed, including the selected range and one row per indicator; no file copy
+            remains in the system or on the server. The remaining CSV grammar, columns, values'
+            textual representation and filename are not yet fixed.
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -86,8 +97,8 @@ paths:
               schema:
                 type: string
                 description: >-
-                  Provisional CSV text; this generic string schema does not define the CSV
-                  layout or waive the content and privacy restrictions described above.
+                  CSV text; this generic string schema does not define the remaining layout
+                  details or waive the confirmed range, row, content and privacy restrictions.
         '400':
           description: Provisional invalid or unsupported query response; no totals disclosed.
           headers:
@@ -108,7 +119,7 @@ paths:
         '503':
           description: >-
             Provisional response when a consistent authorized snapshot cannot be established;
-            no totals disclosed.
+            no file or totals disclosed.
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
