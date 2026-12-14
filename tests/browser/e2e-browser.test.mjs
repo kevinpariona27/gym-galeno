@@ -259,6 +259,7 @@ async function runFullE2e(t, viewport) {
 
   await activateAndSignInStaff(receptionPage, stack.webUrl, receptionLink, 'recepcion@example.test', receptionPass, 'DNI del socio');
   await activateAndSignInStaff(trainerPage, stack.webUrl, trainerLink, 'entrenador@example.test', trainerPass, 'Mis socios');
+  await receptionPage.waitForText('0 de 30');
   await receptionPage.assertNoOverflow(`${viewport.name}-reception-home`);
   await trainerPage.assertNoOverflow(`${viewport.name}-trainer-home`);
 
@@ -392,6 +393,7 @@ async function runFullE2e(t, viewport) {
   // (a) Admin UI refuses a 16% manual discount (max 15%); (b) Trainer session is denied selling a plan (403) with unchanged D1 records.
   await adminPage.click({ role: 'link', name: 'Recepción' });
   await adminPage.waitForText('DNI del socio');
+  assert.equal(await adminPage.evaluate(() => document.querySelector('#rx-occupancy') === null), true);
   await adminPage.fill({ label: 'DNI del socio' }, mateo.dni);
   await adminPage.click({ role: 'button', name: 'Buscar socio' });
   await adminPage.waitForText(mateo.name);
@@ -446,7 +448,18 @@ async function runFullE2e(t, viewport) {
   assert.equal(photoLoaded, true, 'Private member photo from R2 must render in Reception check-in');
   await receptionPage.click({ role: 'button', name: 'Es la misma persona, puede entrar' });
   await receptionPage.waitForText('Lucía Quispe puede entrar.');
+  await receptionPage.waitForText('1 de 30');
   await receptionPage.click({ role: 'button', name: 'Cerrar lector' });
+  await receptionPage.click({ role: 'button', name: 'Registrar salida' });
+  // The entry scan already consumed this QR. Exit must reject it and leave the count intact.
+  await receptionPage.click({ role: 'button', name: 'Leer QR de salida' });
+  await receptionPage.waitForText('No se registró la salida. Verifica el DNI o usa un QR nuevo.');
+  await receptionPage.waitForText('1 de 30');
+  await receptionPage.fill({ label: 'DNI para registrar salida' }, lucia.dni);
+  await receptionPage.click({ role: 'button', name: 'Registrar salida con DNI' });
+  await receptionPage.waitForText('Salida registrada.');
+  await receptionPage.waitForText('0 de 30');
+  await receptionPage.assertNoOverflow(`${viewport.name}-exit`);
 
   // Meaningful Check-in Denial (B16 / A11): Same-day second entry via DNI fallback is denied and attendance stays at 1.
   await receptionPage.fill({ label: 'DNI del socio' }, lucia.dni);

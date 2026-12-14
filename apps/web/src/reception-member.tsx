@@ -222,7 +222,7 @@ function periodDebt(period: Membership) {
   return period.status === 'cancelled' ? 'Sin deuda' : 'Pagado';
 }
 
-export function MemberPanel({ member, admin, promotions, onSignedOut }: { member: Member; admin: boolean; promotions: Promotion[]; onSignedOut: () => void }) {
+export function MemberPanel({ member, admin, promotions, onEntry, onSignedOut }: { member: Member; admin: boolean; promotions: Promotion[]; onEntry: () => void; onSignedOut: () => void }) {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -277,7 +277,7 @@ export function MemberPanel({ member, admin, promotions, onSignedOut }: { member
       <p>Emergencia: {member.emergencyContact.name}, {member.emergencyContact.phone}</p>
       <EntryPhoto memberId={member.id} initial={member.hasPhoto} onSignedOut={onSignedOut} />
     </div>
-      <DniEntry dni={member.dni} name={member.name} onSignedOut={onSignedOut} />
+      <DniEntry onEntry={onEntry} dni={member.dni} name={member.name} onSignedOut={onSignedOut} />
     </div>
     {result && <Notice kind={result.kind === 'done' ? 'success' : 'destructive'}>{result.text}</Notice>}
     {loading.error && <Notice kind="destructive" action={<Button type="button" variant="outline" onClick={() => void load()}>Cargar otra vez</Button>}>{loading.error}</Notice>}
