@@ -50,7 +50,10 @@ paths:
         No sales or collection values may be disclosed or inferred, even from an earlier visible
         snapshot; do not replace unavailable finance with zeroes. Produce no file or totals if
         a safe snapshot cannot be established. CSV serialization, spreadsheet-formula escaping,
-        filename, download, downloaded-file custody and retention, and legal review remain open.
+        filename, download, downloaded-file retention and disposal, and legal review remain open.
+        Administration may keep the downloaded CSV only in authorized Administration storage
+        and may not share it outside Administration. This is custody policy, not software
+        enforcement after delivery.
         The provisional no-store header does not delete a downloaded file. The chosen route does not imply that the operation
         currently exists.
       x-authorization:

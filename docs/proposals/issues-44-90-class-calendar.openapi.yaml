@@ -114,7 +114,8 @@ paths:
         using its most recently published slot rather than an unpublished edit and
         marked cancelled before that slot ends; at or after the end it is absent from
         the feed. A draft that was never published must not become public through
-        cancellation. Whether draft, ended or already-cancelled occurrences can be
+        cancellation. Admin cannot cancel at or after the last published slot ends,
+        even if a later slot is pending. Whether never-published or already-cancelled occurrences can be
         cancelled is unresolved. No cancellation request body or
         reason is proposed.
       x-authorization: { roles: [Admin], status: confirmed-for-cancellation }

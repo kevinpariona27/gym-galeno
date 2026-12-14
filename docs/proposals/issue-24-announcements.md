@@ -33,7 +33,7 @@ This table records the scoped interpretation, not a change to the authoritative 
 | Edit a published announcement | Deny | Deny | Deny | Deny | Deny |
 | Read in member app | Deny | Deny | Deny | Scope (S2) | Deny |
 
-Members have read access in the authenticated app only, not a management grant. Admin's current-only private list is distinct from the member read and does not grant expired or withdrawn history. Other staff reads remain unconfirmed and denied pending decision. Admin's publication response in the sketch has no announcement body, and the sketch does not yet define the Admin list. Nothing here grants public access or a public-page display.
+Members have read access in the authenticated app only, not a management grant. Admin's current-only private list is distinct from the member read and v1 offers no expired or withdrawn history in the UI or API. This does not decide retention or deletion. Other staff reads remain unconfirmed and denied pending decision. Admin's publication response in the sketch has no announcement body, and the sketch does not yet define the Admin list. Nothing here grants public access or a public-page display.
 
 ## Provisional contract sketch
 
@@ -60,8 +60,8 @@ These cases are proposals for future acceptance, not assigned acceptance IDs or 
 
 - What other date bounds or validation rules apply?
 - What additional content fields, text validation and length limits are appropriate? A plain-text title and body are required and attachments are excluded; wire names remain provisional.
-- How are withdrawal and the separate Admin current-announcement list represented in the final contract? May announcements be deleted, and by whom? What audit, history, privacy, and retention rules apply?
-- Is access to expired or withdrawn history, or any other staff read, permitted? Are there member eligibility or audience restrictions beyond authenticated member access?
+- How are withdrawal and the separate Admin current-announcement list represented in the final contract? May announcements be deleted, and by whom? What audit, privacy, and retention rules apply?
+- Is any other staff read permitted? Are there member eligibility or audience restrictions beyond authenticated member access?
 - How are equal publication instants ordered, and is pagination needed for either list?
 - What happens after an uncertain publication response: is retry safe, and is deduplication required? What final wire errors and transport conventions should be used?
 
