@@ -314,6 +314,16 @@ test('public, member and staff screens satisfy keyboard, heading, landmark and l
   await page.evaluate(() => document.querySelector('details summary').click());
   await assertScreenAccessibility(page, 'trainer-home-with-dashboard');
 
+  await tabActivate(page, 'button', 'Ver panel');
+  await page.waitFor(() => {
+    const results = document.querySelector('#staff-results')?.closest('section');
+    return results?.innerText.includes('Solo cuenta a los socios que tienes asignados ahora.') &&
+      results.innerText.includes('Entrenamientos terminados');
+  }, [], 'trainer dashboard results loaded using keyboard');
+  assert.doesNotMatch(await page.evaluate(() =>
+    document.querySelector('#staff-results')?.closest('section')?.innerText ?? ''),
+  /Total vendido|Cobros por medio de pago/);
+
   await tabActivate(page, 'nav[aria-label="Secciones"] button', 'Plantillas');
   await assertScreenAccessibility(page, 'trainer-templates');
   await tabActivate(page, 'nav[aria-label="Secciones"] button', 'Ejercicios');
