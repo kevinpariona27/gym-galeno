@@ -654,16 +654,22 @@ async function runFullE2e(t, viewport) {
 
   // Finalize close with justification and verify exact figures + unlocked Admin finance
   await receptionPage.click({ role: 'button', name: 'Explicar un conteo guardado' });
+  await receptionPage.waitForLocator({ label: 'Motivo de la diferencia' }, { mustBeEnabled: true });
   for (const target of ['Motivo de la diferencia', 'Guardar motivo y cerrar']) {
+    const visited = [];
     let focused = false;
     for (let step = 0; step < 40 && !focused; step++) {
       await receptionPage.pressKey('Tab');
-      focused = await receptionPage.evaluate(name => {
+      const state = await receptionPage.evaluate(() => {
         const node = document.activeElement;
-        return node.textContent.trim() === name || [...(node.labels ?? [])].some(label => label.textContent.trim() === name);
-      }, target);
+        const label = node.labels?.[0];
+        return { tag: node.tagName, name: (node.getAttribute('aria-label') ??
+          (label?.querySelector('span') ?? label)?.textContent ?? node.textContent).trim() };
+      });
+      visited.push(state.tag === 'BODY' ? 'BODY' : state.name || state.tag);
+      focused = state.name === target;
     }
-    assert.ok(focused, `Cash close control is keyboard reachable: ${target}`);
+    assert.ok(focused, `Cash close control is keyboard reachable: ${target}; visited ${visited.join(' → ')}`);
     if (target === 'Motivo de la diferencia') {
       await receptionPage.insertText('Faltante en arqueo de prueba');
     } else await receptionPage.pressKey('Enter');
