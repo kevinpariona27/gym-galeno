@@ -2,6 +2,10 @@
 
 Short, current snapshot for anyone (human or agent) resuming work. Update it at the end of each session; details live in `docs/`.
 
+## AI software factory kit (2026-12-21)
+
+Claude Code setup for agent-assisted work: [CLAUDE.md](CLAUDE.md) imports AGENTS.md and lists the commands and the issue → plan → tests → build → review → PR flow; `.claude/agents/` holds read-only `planner` and `reviewer` subagents and a `test-writer`; `.claude/settings.json` runs the typecheck before Claude finishes and blocks deploys, wrangler config edits, secret files and pushes to `main`. GitHub has a Feature issue template with "Done means" and a pull request template. No workflow, deploy or branch-protection change.
+
 ## Staff navigation package 1 (2026-12-10)
 
 B107/A96, requirements v0.30. The shared staff shell restores the authenticated name and role, routes staff to their landing screen and retains the local price editor. Tested locally through HTTP and Chromium with synthetic D1 sessions, including the temporary-password gate and all three dashboards.

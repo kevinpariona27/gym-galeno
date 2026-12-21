@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(./wrangler.demo.jsonc)",
+      "Edit(./wrangler.academic-api.jsonc)",
+      "Edit(./apps/web/wrangler.jsonc)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./.dev.vars)",
+      "Read(./.dev.vars.*)",
+      "Bash(wrangler deploy*)",
+      "Bash(npx wrangler deploy*)",
+      "Bash(npm exec -- wrangler deploy*)",
+      "Bash(git push origin main*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "npm run typecheck 1>&2 || exit 2" }
+        ]
+      }
+    ]
+  }
+}
