@@ -1,0 +1,32 @@
+name: Feature
+description: One small, testable piece of work for a person or an agent
+labels: [feature]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Who needs this (member, reception, trainer, admin) and what problem it solves.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rules
+      description: B and A ids from docs/requirements.md, and the OpenAPI contract if one exists.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done means
+      description: One observable result per line. Each line becomes a test.
+      placeholder: |
+        - [ ] Reception finds a member by DNI and sees the active plan
+        - [ ] An unknown DNI shows "No encontramos a esta persona" and changes nothing
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
